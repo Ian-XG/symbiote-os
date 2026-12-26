@@ -16,7 +16,6 @@ Item {
     Item {
         id: scene
         anchors.fill: parent
-        visible: !Fx.rich
 
         Rectangle { anchors.fill: parent; color: Fx.rich ? "#ffffff" : Theme.bgVoid }
 
@@ -98,13 +97,16 @@ Item {
         Spider {
             id: spider
             anchors.fill: parent
-            visible: Prefs.spider
+            shown: Prefs.spider
         }
     }
 
     ShaderEffectSource {
         id: sceneTexture
         sourceItem: Fx.rich ? scene : null
+        /* Kept off the screen this way and not with `visible: false`, which
+           everything inside the scene would inherit. */
+        hideSource: true
         live: true
         mipmap: true
         smooth: true

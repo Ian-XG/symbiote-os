@@ -58,13 +58,26 @@ Item {
         feet = out
         draw(1)
     }
-    onUnitChanged: settle()
-    onCentreXChanged: settle()
-    onCentreYChanged: settle()
+    /* Later, and once. A change of size moves the unit, the middle and the
+       scale one after another, and settling in between used the new size with
+       the old scale. At the start that scale is nought, and so was the spider. */
+    onUnitChanged: Qt.callLater(settle)
+    onCentreXChanged: Qt.callLater(settle)
+    onCentreYChanged: Qt.callLater(settle)
+    onRatioChanged: Qt.callLater(settle)
     Component.onCompleted: settle()
+    // Back from being hidden: stand where it should be now, not where it was.
+    onShownChanged: if (shown) Qt.callLater(settle)
+
+    /* Asked for, rather than `visible`: what is drawn only into a texture has
+       every right to call itself invisible, and it stood still whenever there
+       was a graphics card to draw it with. */
+    property bool shown: true
+    opacity: shown ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Prefs.dur(420); easing.type: Easing.InOutQuad } }
 
     function step(dt) {
-        if (!body || paused || !visible) return
+        if (!body || paused || !shown) return
         wander += dt * (0.35 + 1.3 * load)
         var reach = 0.05 + 0.16 * load
         var mx = 0, my = 0

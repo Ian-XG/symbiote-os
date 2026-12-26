@@ -429,7 +429,7 @@ void AppLauncher::scanDesktopEntries()
             /* Everything the filter may match on besides the name, flattened
                into one string. Semicolons are separators in a desktop entry;
                spaces here so a search for one word does not have to know it. */
-            row["search"] = (keywords + QLatin1Char(';') + generic + QLatin1Char(';') + bin)
+            row["search"] = QString(keywords + QLatin1Char(';') + generic + QLatin1Char(';') + bin)
                                 .replace(QLatin1Char(';'), QLatin1Char(' ')).simplified();
             row["glyph"] = glyphFor(bin, categories, name);
             // Empty when the theme has nothing: QML falls back to the glyph.

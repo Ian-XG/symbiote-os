@@ -216,4 +216,10 @@ target_link_libraries(symbiote-shell-qt PRIVATE
     PkgConfig::WAYLAND_CLIENT
 )
 
+# Only for checking the shell by script; see main.cpp.
+option(SYMBIOTE_TESTING "Let SYMBIOTE_STEPS drive the interface" OFF)
+if(SYMBIOTE_TESTING)
+    target_compile_definitions(symbiote-shell-qt PRIVATE SYMBIOTE_TESTING)
+endif()
+
 install(TARGETS symbiote-shell-qt RUNTIME DESTINATION /opt/symbiote/shell-qt)

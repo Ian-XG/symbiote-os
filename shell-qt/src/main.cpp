@@ -1,6 +1,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#ifdef SYMBIOTE_TESTING
+#include <QQmlExpression>
+#endif
 #include <QFont>
 #include <QScreen>
 #include <QSurfaceFormat>
@@ -239,6 +242,29 @@ int main(int argc, char *argv[])
             });
         }
     }
+
+#ifdef SYMBIOTE_TESTING
+    /* "900 Prefs.spider = false\n1500 win.openSettings()": lines of the
+       interface's own language run at a moment after start. How a sequence of
+       clicks is checked without a person to click. Never in the shipped build. */
+    if (!engine.rootObjects().isEmpty()) {
+        QObject *top = engine.rootObjects().first();
+        const QStringList steps = QString::fromUtf8(qgetenv("SYMBIOTE_STEPS")).split('\n', Qt::SkipEmptyParts);
+        for (const QString &line : steps) {
+            const QString js = line.section(' ', 1);
+            QTimer::singleShot(line.section(' ', 0, 0).toInt(), &app, [&engine, top, js] {
+                if (js.startsWith(QLatin1String("shot "))) {
+                    qobject_cast<QQuickWindow *>(top)->grabWindow().save(js.mid(5));
+                    return;
+                }
+                QQmlExpression e(qmlContext(top), top, js);
+                const QVariant v = e.evaluate();
+                qInfo().noquote() << "step:" << js << "->"
+                                  << (e.hasError() ? e.error().toString() : v.toString());
+            });
+        }
+    }
+#endif
 
     return app.exec();
 }
