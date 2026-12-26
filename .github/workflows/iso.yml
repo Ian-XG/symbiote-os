@@ -34,14 +34,44 @@ permissions:
   contents: write        # needed to create the release; nothing else
 
 jobs:
+  # Publishing a draft creates its tag, and the tag used to start this again: a
+  # second image, uploaded over the one that had been checked and published, and
+  # the release turned back into a draft. A tag whose release already carries an
+  # ISO has nothing left to build.
+  wanted:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          build=true
+          if [ -n "$TAG" ]; then
+            if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>&1); then
+              isos=$(printf '%s' "$out" | jq '[.assets[] | select(.name | contains(".iso"))] | length')
+              [ "$isos" -eq 0 ] || build=false
+            else
+              # Only "no such release" means build. Anything else stops here
+              # rather than risk writing over one.
+              printf '%s\n' "$out" | grep -q 'HTTP 404' || { printf '%s\n' "$out" >&2; exit 1; }
+            fi
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: wanted
     runs-on: ubuntu-latest
     # A tag, a hand-run, or a branch push whose commit asked for it. Without
     # this guard every push to every branch would start a forty-minute build.
     if: >-
+      needs.wanted.outputs.build == 'true' && (
       startsWith(github.ref, 'refs/tags/') ||
       github.event_name == 'workflow_dispatch' ||
-      contains(github.event.head_commit.message, '[iso]')
+      contains(github.event.head_commit.message, '[iso]'))
     # A Debian live image is a long build: debootstrap, a few hundred packages,
     # squashfs, then xorriso. The default 360-minute ceiling is plenty, but an
     # explicit one turns a hung mount into a failure rather than six wasted hours.
@@ -81,7 +111,7 @@ jobs:
       - name: Name, checksum and split it
         id: iso
         env:
-          # The commit message, so a [release:X.Y.Z] marker can name the release
+          # The commit message, so a [release:X.Y] marker can name the release
           # something a person recognises rather than "Build N". Passed through
           # the environment rather than interpolated into the script, so a
           # multi-line message cannot break the shell.
@@ -90,13 +120,13 @@ jobs:
           set -euo pipefail
 
           # A version from the commit marker names the release "Symbiote OS
-          # X.Y.Z" and tags it vX.Y.Z; without one it falls back to the build
+          # X.Y" and tags it vX.Y; without one it falls back to the build
           # number, so an ordinary [iso] build still publishes, just unnamed.
           # `|| true` because no marker means grep finds nothing, and under
           # pipefail that used to end the job after the image was built.
           ver=$(printf '%s' "$COMMIT_MSG" \
-                | grep -oE '\[release:[0-9]+\.[0-9]+\.[0-9]+\]' | head -1 \
-                | sed -E 's/.*\[release:([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/' || true)
+                | grep -oE '\[release:[0-9]+\.[0-9]+(\.[0-9]+)?\]' | head -1 \
+                | sed -E 's/.*\[release:([0-9.]+)\].*/\1/' || true)
           if [ -n "$ver" ]; then
             echo "reltag=v$ver" >> "$GITHUB_OUTPUT"
             echo "relname=Symbiote OS $ver" >> "$GITHUB_OUTPUT"
