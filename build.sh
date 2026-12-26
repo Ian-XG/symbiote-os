@@ -108,6 +108,14 @@ mkdir -p "$WORK/distro/config/includes.chroot/etc"
 printf '%s (%s, %s)\n' "$VER" "$COMMIT" "$(date -u +%Y-%m-%d)" \
 	> "$WORK/distro/config/includes.chroot/etc/symbiote-version"
 echo "I: image stamped $(cat "$WORK/distro/config/includes.chroot/etc/symbiote-version")"
+# The installer names the version too. It said 1.0 through every release up to
+# 2.3, for the reason above: it was typed in by hand.
+DESC="$WORK/distro/config/includes.chroot/etc/calamares/branding/symbiote/branding.desc"
+sed -i "s/@VERSION@/$VER/g" "$DESC"
+if ! grep -q "versionedName:.*$VER" "$DESC"; then
+	echo "E: could not stamp the version into $DESC" >&2
+	exit 1
+fi
 
 step "Configuring live-build"
 cd "$WORK/distro"

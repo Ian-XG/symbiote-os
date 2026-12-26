@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/img/wordmark.png" width="480" alt="Symbiote OS">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/wordmark-dark.png">
+    <img src="docs/img/wordmark.png" width="420" alt="Symbiote OS">
+  </picture>
 </p>
 
 <p align="center">
@@ -34,6 +37,10 @@ The visual design originates in a Claude Design project (`../symbiote-os-design`
 this repository turns it into an operating system that boots.
 
 ## What it looks like
+
+The boot menu, the installer and the icons are black on white, with the spider.
+The desktop has not caught up yet: these screenshots are what it looks like
+today, and they will change when it does.
 
 | | |
 | --- | --- |
@@ -112,6 +119,7 @@ and will be removed once Qt has been proven on real hardware for a while.
 | `shell-qt/` | The desktop shell: C++ services, QML interface |
 | `distro/` | live-build configuration — packages, hooks, session scripts |
 | `shell/` | The retired Electron shell, kept until the Qt one is trusted |
+| `branding/` | The spider, and `build.py`, which renders every icon and splash from it |
 | `build.sh` | Runs inside the build container; produces the ISO |
 | `Makefile` | Everything you actually invoke |
 | `docs/img/` | The screenshots above, rendered headlessly by `make qt-shot` |
@@ -150,6 +158,18 @@ OPEN=launcher:tools make qt-shot       # in the tools drawer
 OPEN=media make qt-shot                # volume and brightness
 ACCENT=signal make qt-shot             # in the blue accent
 ```
+
+### Changing the mark
+
+`branding/spider.png` is the only drawing. After editing it:
+
+```sh
+python3 branding/build.py    # Pillow, numpy, scipy, potrace, fonts-inter
+```
+
+That rewrites the icons at every size, the boot splashes, the installer's
+images and the wordmark above. The results are committed, so building the ISO
+needs none of those tools.
 
 ## Running it
 

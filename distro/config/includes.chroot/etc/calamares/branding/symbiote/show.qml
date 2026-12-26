@@ -15,48 +15,67 @@ Presentation {
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; color: "#080808" }
+        Rectangle { anchors.fill: parent; color: "#ffffff" }
+        Image {
+            anchors.fill: parent
+            source: "slide.png"
+            fillMode: Image.PreserveAspectCrop
+        }
         Column {
-            anchors.centerIn: parent
-            spacing: 18
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.68
+            spacing: 10
             Text {
-                text: "SYMBIOTE OS"
-                color: "#00ff88"
-                font.family: "JetBrains Mono"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "symbiote"
+                color: "#000000"
+                font.family: "Inter"
+                font.weight: Font.Thin
                 font.pixelSize: 34
-                font.letterSpacing: 8
             }
             Text {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: "Debian underneath. Everything the interface shows is measured."
-                color: "#c8c8c8"
-                font.family: "JetBrains Mono"
-                font.pixelSize: 14
+                color: "#444444"
+                font.family: "Inter"
+                font.weight: Font.Light
+                font.pixelSize: 13
             }
         }
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; color: "#080808" }
+        Rectangle { anchors.fill: parent; color: "#ffffff" }
         Column {
             anchors.centerIn: parent
-            spacing: 14
+            spacing: 22
             Text {
-                text: "AFTER INSTALLING"
-                color: "#00ff88"
-                font.family: "JetBrains Mono"
-                font.pixelSize: 22
-                font.letterSpacing: 5
+                text: "After installing"
+                color: "#000000"
+                font.family: "Inter"
+                font.weight: Font.Thin
+                font.pixelSize: 26
             }
-            Text {
-                text: "Super            applications\n" +
-                      "Ctrl+Alt+T       terminal\n" +
-                      "Super+W          wireless\n" +
-                      "Super+L          session and power\n" +
-                      "Escape           close the top panel"
-                color: "#c8c8c8"
-                font.family: "JetBrains Mono"
-                font.pixelSize: 14
-                lineHeight: 1.6
+            Grid {
+                columns: 2
+                columnSpacing: 36
+                rowSpacing: 10
+                Repeater {
+                    model: [
+                        "Super", "applications",
+                        "Ctrl+Alt+T", "terminal",
+                        "Super+W", "wireless",
+                        "Super+L", "session and power",
+                        "Escape", "close the top panel"
+                    ]
+                    Text {
+                        text: modelData
+                        color: index % 2 ? "#444444" : "#000000"
+                        font.family: index % 2 ? "Inter" : "JetBrains Mono"
+                        font.weight: Font.Light
+                        font.pixelSize: 13
+                    }
+                }
             }
         }
     }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Render every icon and boot splash from one drawing.
 
-    python3 branding/build.py        needs Pillow, numpy, scipy and potrace
+    python3 branding/build.py        needs Pillow, numpy, scipy, potrace
+                                    and the Inter fonts (fonts-inter)
 
 branding/spider.png is the master: the spider, cut out, black on transparent.
 Everything else with the mark on it is an output of this script. The previous
@@ -15,13 +16,15 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
+INTER = Path("/usr/share/fonts/opentype/inter")
 BRANDING = ROOT / "branding"
 CHROOT = ROOT / "distro/config/includes.chroot"
 BINARY = ROOT / "distro/config/includes.binary"
+CALAMARES = CHROOT / "etc/calamares/branding/symbiote"
 HICOLOR = CHROOT / "usr/share/icons/hicolor"
 
 MASTER = Image.open(BRANDING / "spider.png").convert("RGBA")
@@ -116,7 +119,26 @@ def svg():
             f"{group}\n</g>\n</svg>\n")
 
 
-def splash(width, height, mark_height, centre_y, quiet_below):
+def wordmark(height, colour):
+    """Spider and name, transparent. `height` is the spider's."""
+    font = ImageFont.truetype(str(INTER / "InterDisplay-Thin.otf"), round(height * 0.62))
+    mark = spider(height, 0.4)
+    if colour == "white":
+        a = np.asarray(mark).copy()
+        a[..., :3] = 255 - a[..., :3]
+        mark = Image.fromarray(a)
+    gap = round(height * 0.22)
+    box = font.getbbox("symbiote", anchor="ls")
+    img = Image.new("RGBA", (mark.width + gap + box[2] + 2, height))
+    img.alpha_composite(mark)
+    # Centred on the x-height, so the ascenders do not push the word down.
+    x = font.getbbox("x", anchor="ls")
+    ImageDraw.Draw(img).text((mark.width + gap, height / 2 - x[1] / 2), "symbiote",
+                             font=font, fill=colour, anchor="ls")
+    return img
+
+
+def splash(width, height, mark_height, centre_y, quiet_below, vignette=False):
     """White ground with a television raster that bends around the spider.
 
     Nothing is drawn at full strength below `quiet_below`: that is where the
@@ -143,6 +165,11 @@ def splash(width, height, mark_height, centre_y, quiet_below):
     on = np.kron(rng.random((rows, cols)), np.ones((unit, 6 * unit)))[:height, :width]
     band = np.exp(-((y - centre_y) / (height * 0.018)) ** 2)
     ground = np.maximum(ground, (on > 1 - 0.38 * band) * 0.38 * band)
+
+    if vignette:
+        # For images placed on a white page: no visible edge.
+        ground *= np.clip(np.minimum(np.minimum(x, width - 1 - x) / (width * 0.25),
+                                     np.minimum(y, height - 1 - y) / (height * 0.25)), 0, 1)
 
     # Scan lines cut into the spider itself.
     ink = ink * np.where((y // unit) % 3 == 2, 0.72, 1.0)
@@ -175,6 +202,20 @@ def main():
     # grub crops this to the screen; its menu starts at 52% of the height.
     save(splash(1920, 1080, 400, 285, 520),
          BRANDING / "splash-1920.png", BINARY / "boot/grub/splash.png")
+    save(wordmark(440, "black"), BRANDING / "wordmark.png")
+    save(wordmark(440, "white"), BRANDING / "wordmark-dark.png")
+    # GitHub shows the README on white or near-black, so it needs both.
+    save(wordmark(180, "black"), ROOT / "docs/img/wordmark.png")
+    save(wordmark(180, "white"), ROOT / "docs/img/wordmark-dark.png")
+    save(icon(256), ROOT / "docs/img/logo.png", CALAMARES / "logo.png")
+    save(splash(640, 300, 200, 150, 300, vignette=True), CALAMARES / "welcome.png")
+    save(splash(1600, 900, 420, 330, 640, vignette=True), CALAMARES / "slide.png")
+    # Drop-down arrow for the installer's stylesheet.
+    arrow = Image.new("RGBA", (9, 5))
+    for y in range(5):
+        for x in range(y, 9 - y):
+            arrow.putpixel((x, y), (0, 0, 0, 255))
+    save(arrow, CALAMARES / "arrow.png")
     # Selection bar of the grub menu: centre, and side slices for padding.
     for part in "cwe":
         save(Image.new("RGB", (8, 8)), BINARY / f"boot/grub/symbiote/select_{part}.png")
