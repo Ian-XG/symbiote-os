@@ -214,24 +214,17 @@ QtObject {
      * the attack phases in AppLauncher.cpp, so that a tool found here and a tool found on PATH land in the
      * same drawer. */
     readonly property var apps: [
-        /* No iconName. The file manager happens to be Nautilus, but what the
-           operator is clicking is this desktop's Files — a system concept, so
-           it stays in the line vocabulary like Settings and Trash.
-           It carried iconName: "org.gnome.Nautilus" and appeared to be drawn,
-           which was an accident: Qt could not decode the SVG and fell through
-           to the glyph. Installing the SVG plugin fixed the decoding and the
-           blue GNOME icon appeared in the dock, looking like a regression
-           because it was one. Firefox is drawn too: one logo in a row of
-           drawings was a different size and weight from all the rest. */
+        /* Without an iconName it is the system's own and is drawn. With one it
+           is somebody else's program, and wears the icon it is known by. */
         { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "nautilus folder" },
         { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "", search: "foot console shell" },
-        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet" },
+        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet", iconName: "firefox-esr" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
         { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
         { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
         { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "", search: "calamares disk" },
-        { id: "nmap",     glyph: "radar",    title: "Network scan", short: "Scan",     code: "REC_10", kind: "tool", category: "Reconnaissance" },
-        { id: "vuln",     glyph: "bug",      title: "Vuln scanner", short: "Vuln",     code: "REC_11", kind: "tool", category: "Reconnaissance" },
+        { id: "nmap",     glyph: "radar",    title: "nmap",         short: "nmap",     code: "REC_10", kind: "tool", category: "Reconnaissance", iconName: "nmap", search: "network scan ports" },
+        { id: "vuln",     glyph: "bug",      title: "Lynis",        short: "Lynis",    code: "REC_11", kind: "tool", category: "Defense", iconName: "lynis", search: "vulnerability audit harden" },
         { id: "firewall", glyph: "shield",   title: "Firewall",     short: "Firewall", code: "DEF_20", kind: "tool", category: "Defense" },
         { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" }
     ]
@@ -250,7 +243,11 @@ QtObject {
     function appById(id) {
         for (var i = 0; i < apps.length; i++)
             if (apps[i].id === id) return apps[i]
-        return null
+        /* Anything in the launcher can be pinned, not only what is above. A
+           program that has been removed since is simply not there. */
+        if (String(id).indexOf(":") === -1) return null
+        var e = Apps.entry(id)
+        return e.id ? e : null
     }
 
     // What the operator has chosen to keep where. Both are editable.

@@ -131,7 +131,7 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
-    engine.addImageProvider(QStringLiteral("ink"), new InkProvider);
+    engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("System"), &system);
     ctx->setContextProperty(QStringLiteral("Security"), &security);

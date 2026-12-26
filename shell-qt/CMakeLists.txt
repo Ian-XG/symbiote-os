@@ -173,6 +173,8 @@ set(SYMBIOTE_QML
     qml/components/BatteryGauge.qml
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml
+    qml/components/BarCard.qml
+    qml/components/WindowButton.qml
     qml/components/MediaPopup.qml
     qml/components/DropPopup.qml
     qml/components/Notifications.qml

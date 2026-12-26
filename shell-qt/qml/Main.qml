@@ -143,33 +143,67 @@ Window {
         return ""
     }
 
-    /* What a click on a dock tile does.
+    /* What asking for a program does, from anywhere: its window if it has one,
+     * otherwise a new one.
      *
-     * It used to close the application. Clicking the tile of something already
-     * running is how everyone raises a window — on Ubuntu, on macOS, on
-     * Windows — and here it killed it, which meant a misplaced click threw
-     * away whatever was in that terminal. Now it raises the window; closing is
-     * an explicit choice in the context menu, and a second window is a middle
-     * click or that same menu.
-     */
-    function activateOrLaunch(id) {
+     * The bar raised it, the desktop and the launcher closed it, and a click
+     * in the wrong place threw away whatever was in that terminal. Closing is
+     * now something you say: a cross, a middle click, or the menu. */
+    function openEntry(id, again) {
         if (id === "settings") { win.openSettings(); return }
-        if (Apps.openIds.indexOf(id) === -1) { Apps.launch(id); return }
-
-        /* Raise it through the compositor. The shell knows it started the
-           process; only the compositor knows which surface belongs to it, so
-           match on the toplevel's app id. */
-        var wins = Windows.windows
-        for (var i = 0; i < wins.length; i++) {
-            var w = wins[i]
-            var app = String(w.appId || "").toLowerCase()
-            if (app.indexOf(id.toLowerCase()) !== -1) {
-                Windows.activate(w.key)
-                return
-            }
+        var wins = taskbar.windowsOf(id)
+        if (wins.length && !again) {
+            // Only the bar puts a window away; anywhere else means "show me".
+            wins.sort(function (a, b) { return b.fronted - a.fronted })
+            Windows.activate(wins[0].key)
+            return
         }
-        /* Running but with no surface the compositor will own up to — a tool
-           still starting, or one that never draws. Nothing to raise. */
+        // A second click while the first is still on its way is not a second copy.
+        if (!again && Apps.startingIds.indexOf(id) !== -1) return
+        var e = Apps.entry(id)
+        if (e.bin !== undefined) Apps.launchTool(id)
+        else if (e.exec !== undefined) Apps.launchEntry(id)
+        else Apps.launchNew(id)
+    }
+    readonly property var shownIds: Windows.available
+        ? taskbar.windows.map(function (w) { return w.app }) : Apps.openIds
+    function pressPinned(id) {
+        var wins = taskbar.windowsOf(id)
+        if (id !== "settings" && wins.length) taskbar.press(wins)
+        else openEntry(id)
+    }
+
+    // ── the menu of a window on the bar ────────────────────────
+    property string menuKeys: ""
+    function openWindowMenu(app, keys, gx, gy) {
+        desktopMenu.dismiss()
+        win.menuTargetPid = 0
+        win.menuTargetId = app
+        win.menuKeys = keys
+        var wins = taskbar.windowsIn(keys)
+        if (!wins.length) return
+        var rows = []
+        if (wins.length > 1) {
+            for (var i = 0; i < wins.length; i++)
+                rows.push({ label: wins[i].title, action: "raise " + wins[i].key })
+            rows.push({ separator: true })
+        } else {
+            var w = wins[0]
+            rows.push({ label: w.minimized ? "Restore" : "Minimise",
+                        action: (w.minimized ? "raise " : "lower ") + w.key })
+            rows.push({ label: w.maximized ? "Unmaximise" : "Maximise", action: "maximise " + w.key })
+            rows.push({ separator: true })
+        }
+        if (Prefs.appById(app)) {
+            rows.push({ label: "New window", action: "another" })
+            rows.push({ label: Prefs.taskbarIds.indexOf(app) !== -1 ? "Unpin from taskbar" : "Pin to taskbar",
+                        action: "pinbar" })
+            rows.push({ separator: true })
+        }
+        rows.push({ label: wins.length > 1 ? "Close all " + wins.length : "Close",
+                    action: "shut", danger: true })
+        iconMenu.entries = rows
+        iconMenu.popup(gx, gy)
     }
 
     property string menuTargetId: ""
@@ -221,15 +255,19 @@ Window {
         var onDesktop = Prefs.desktopIds.indexOf(id) !== -1
         var onTaskbar = Prefs.taskbarIds.indexOf(id) !== -1
         desktopMenu.dismiss()
-        var running = Apps.openIds.indexOf(id) !== -1
-        var copies = Apps.instanceCount(id)
+        var wins = taskbar.windowsOf(id)
+        win.menuKeys = wins.map(function (w) { return w.key }).join(" ")
+        var rows = []
+        for (var i = 0; wins.length > 1 && i < wins.length; i++)
+            rows.push({ label: wins[i].title, action: "raise " + wins[i].key })
+        if (rows.length) rows.push({ separator: true })
         /* A new window appears only once something is running — offering it on a
            closed application would just be Open under a second name. */
-        var rows = [{ label: running ? "Open another window" : "Open", action: "open" }]
-        if (running) {
-            rows.push({ label: copies > 1 ? "Close newest of " + copies : "Close",
-                        action: "close", danger: true })
-        }
+        rows.push(wins.length ? { label: "New window", action: "another" }
+                              : { label: "Open", action: "open" })
+        if (wins.length)
+            rows.push({ label: wins.length > 1 ? "Close all " + wins.length : "Close",
+                        action: "shut", danger: true })
         rows.push({ separator: true })
         rows.push({ label: onTaskbar ? "Unpin from taskbar" : "Pin to taskbar", action: "pinbar" })
         rows.push({ label: onDesktop ? "Remove from desktop" : "Add to desktop",
@@ -322,8 +360,8 @@ Window {
 
     // Super on its own is what most desktops use for "show me everything".
     Shortcut { sequences: ["Meta", "Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
-    Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: Apps.launch("terminal") }
-    Shortcut { sequences: ["Meta+E"]; onActivated: Apps.launch("files") }
+    Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: win.openEntry("terminal", true) }
+    Shortcut { sequences: ["Meta+E"]; onActivated: win.openEntry("files", true) }
     Shortcut { sequences: ["Meta+I"]; onActivated: win.openSettings() }
     Shortcut { sequences: ["Meta+L"]; onActivated: win.powerOpen = true }
     // The tray's Wi-Fi menu, without hunting for an 18px icon.
@@ -541,16 +579,11 @@ Window {
            would sit on top and swallow every click on an icon. */
         z: 2
         width: win.iconColWidth
-        openIds: Apps.openIds
+        openIds: win.shownIds
         startingIds: Apps.startingIds
         onContextRequested: function (id, sx, sy) { win.openIconMenu(id, sx, sy) }
         onActivated: function (id) {
-            if (id === "settings")
-                win.settingsOpen = !win.settingsOpen
-            else if (Apps.openIds.indexOf(id) !== -1)
-                Apps.close(id)
-            else
-                Apps.launch(id)
+            win.openEntry(id)
         }
     }
 
@@ -575,6 +608,7 @@ Window {
             }
             desktopMenu.dismiss()
             iconMenu.dismiss()
+            Windows.leaveFront()
             ox = mouse.x; oy = mouse.y
             marquee.x = mouse.x; marquee.y = mouse.y
             marquee.width = 0; marquee.height = 0
@@ -839,6 +873,7 @@ Window {
     // ── app launcher ───────────────────────────────────────────
     AppLauncher {
         id: launcherPanel
+        openIds: win.shownIds
         parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
@@ -847,19 +882,15 @@ Window {
         z: 55
         onLaunched: function (id, exec) {
             win.launcherOpen = false
-            if (id === "settings") win.openSettings()
-            // Discovered entries carry their own command; curated ones do not.
-            else if (exec) Apps.launchCommand(id, exec)
-            else if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
-            else Apps.launch(id)
+            win.openEntry(id)
         }
         /* A command-line tool has no window of its own, so the shell gives it
            one that stays open after the command exits. */
         onLaunchedTool: function (id, title, probe) {
             win.launcherOpen = false
-            if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
-            else Apps.launchInTerminal(id, title, probe)
+            win.openEntry(id)
         }
+        onContextRequested: function (id, sx, sy) { win.openIconMenu(id, sx, sy) }
         onDismissed: win.launcherOpen = false
     }
 
@@ -936,7 +967,7 @@ Window {
         z: 70
         onPicked: function (action) {
             switch (action) {
-            case "terminal":  Apps.launch("terminal"); break
+            case "terminal":  win.openEntry("terminal", true); break
             case "launcher":  win.launcherOpen = true; break
             case "dark":      Prefs.setDark(!Prefs.dark); break
             case "scanline":  Prefs.scanline = !Prefs.scanline; break
@@ -975,15 +1006,21 @@ Window {
                            : why, why !== "")
                 return
             }
+            var words = action.split(" ")
+            if (words.length > 1) {
+                if (words[0] === "raise") Windows.activate(words[1])
+                else if (words[0] === "lower") Windows.minimize(words[1])
+                else if (words[0] === "maximise") Windows.toggleMaximized(words[1])
+                return
+            }
             var id = win.menuTargetId
             if (!id) return
             switch (action) {
-            case "open":
-                if (id === "settings") win.openSettings()
-                else if (Apps.openIds.indexOf(id) !== -1) Apps.launchNew(id)
-                else Apps.launch(id)
+            case "open": win.launcherOpen = false; win.openEntry(id); break
+            case "another": win.launcherOpen = false; win.openEntry(id, true); break
+            case "shut":
+                String(win.menuKeys).split(" ").forEach(function (k) { Windows.closeWindow(k) })
                 break
-            case "close": Apps.close(id); break
             case "pinbar":  Prefs.toggleIn("taskbar", id); break
             case "pindesk": Prefs.toggleIn("desktop", id); break
             }
@@ -1142,8 +1179,10 @@ Window {
         battery: Power.percent
         batteryPresent: Power.present
         batteryCharging: Power.onAc
-        onLaunched: function (id) { win.activateOrLaunch(id) }
-        onNewWindowRequested: function (id) { Apps.launchNew(id) }
+        onLaunched: function (id) { win.pressPinned(id) }
+        onNewWindowRequested: function (id) { win.openEntry(id, true) }
+        onWindowMenuRequested: function (app, keys, sx, sy) { win.openWindowMenu(app, keys, sx, sy) }
+        launcherOpen: win.launcherOpen
         onMenuToggled: win.launcherOpen = !win.launcherOpen
         onWifiRequested: win.wifiOpen = !win.wifiOpen
         onPowerRequested: win.powerOpen = !win.powerOpen

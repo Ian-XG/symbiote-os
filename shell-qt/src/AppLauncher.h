@@ -11,10 +11,13 @@
  * Real application launching.
  *
  * Arguments are passed as a list, never through a shell, so there is no
- * quoting to get wrong and no injection surface. Processes are detached so
- * restarting the shell does not close the user's windows, and stderr is kept
- * rather than discarded — silently dropping it is what made a failed launch
- * look like a dead icon.
+ * quoting to get wrong and no injection surface.
+ *
+ * What is started here outlives the shell. Each program is in a session of its
+ * own and writes to a file, not to a pipe: a pipe whose reader has gone kills
+ * whoever writes to it next, so a shell that crashed or was restarted used to
+ * take every open window with it. The file is also what a failed launch is
+ * explained from.
  */
 class AppLauncher : public QObject
 {
@@ -28,6 +31,17 @@ class AppLauncher : public QObject
 
 public:
     explicit AppLauncher(QObject *parent = nullptr);
+    ~AppLauncher() override;
+
+    /* Which program a window belongs to: its id in the catalogue or among the
+       discovered entries, with the name and the icon to show for it. The
+       compositor only knows the name a window gives itself, and every program
+       has its own idea of what that is. */
+    Q_INVOKABLE QVariantMap describeWindow(const QString &appId) const;
+    /** A discovered program or a tool, by its id. Empty when there is none. */
+    Q_INVOKABLE QVariantMap entry(const QString &id) const;
+    /** Its window is there: stop saying that it is starting. */
+    Q_INVOKABLE void appeared(const QString &id);
 
     /* Unique ids, not one entry per window: the taskbar shows one tile per
        application however many of its windows are open. */
@@ -45,6 +59,9 @@ public:
      * killed it instead. Wanting two terminals side by side is not an exotic
      * request; it is most of what a terminal is for. */
     Q_INVOKABLE void launchNew(const QString &id);
+    /** The same two for what the launcher discovered, by its id. */
+    Q_INVOKABLE void launchEntry(const QString &id);
+    Q_INVOKABLE void launchTool(const QString &id);
     /** How many copies of this application the shell has running. */
     Q_INVOKABLE int instanceCount(const QString &id) const;
     /* Closes the most recently started copy, not all of them. Closing every
@@ -122,6 +139,16 @@ private:
     QVariantList m_tools;
     QStringList m_toolCategories;
     QSet<QString> m_starting;
+
+    /** The one way anything is started. `name` is what a message calls it. */
+    void start(const QString &id, const QString &name, const QString &program,
+               const QStringList &args);
+    void ended(QProcess *p, const QString &id, const QString &name, int code, bool killed);
+    static QString logFor(const QString &id);
+    void complain(const QString &why);
+
+    /** What a window may call itself, in lower case, and whose it is. */
+    QHash<QString, QVariantMap> m_byWindow;
 
     void scanDesktopEntries();
     void scanCommandLineTools();

@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
+#include <QPainter>
 #include <QQuickImageProvider>
 #include <QUrl>
 
@@ -13,7 +14,7 @@
  * image pixel per cell. QML scales it up by a whole number with smoothing off,
  * so a cell always lands on whole screen pixels.
  *
- * "image://ink/<path>" is an application's own icon reduced to black dots.
+ * "image://art/<path>" is an application's own icon, in its own colours.
  * Programs bring logos in every colour there is; on a white screen where
  * everything else is black, one orange fox is all anybody sees. Dithered to one
  * ink the fox is still a fox.
@@ -429,66 +430,62 @@ private:
     }
 };
 
-class InkProvider : public QQuickImageProvider
+/* Other people's icons, in their own colours.
+ *
+ * "<0|1>/<percent-encoded path>". With a 1 it is going on black: an icon that is
+ * mostly black itself (hashcat's cat, for one) gets a thin pale edge there, as
+ * a sticker has, or it would be a hole in the shape of a cat. */
+class ArtProvider : public QQuickImageProvider
 {
 public:
-    InkProvider() : QQuickImageProvider(QQuickImageProvider::Image,
+    ArtProvider() : QQuickImageProvider(QQuickImageProvider::Image,
                                         QQmlImageProviderBase::ForceAsynchronousImageLoading) {}
 
-    // "<rrggbbaa>/<percent-encoded path>", at sourceSize dots square.
     QImage requestImage(const QString &id, QSize *size, const QSize &wanted) override
     {
-        // One output pixel per dot; QML scales by a whole number, as above.
-        const int N = wanted.width() > 0 ? qBound(8, wanted.width(), 128) : 32;
-        const uint c = id.left(8).toUInt(nullptr, 16);
-        const QRgb ink = qPremultiply(qRgba(c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255));
-        const QString path = QUrl::fromPercentEncoding(id.mid(9).toUtf8());
+        const int N = wanted.width() > 0 ? qBound(8, wanted.width(), 512) : 64;
+        const QString path = QUrl::fromPercentEncoding(id.mid(2).toUtf8());
 
         QImageReader reader(path);
+        // Only a drawing is told the size; a photograph is better shrunk below.
         const QSize natural = reader.size();
-        if (natural.isValid())
+        if (natural.isValid() && path.endsWith(QLatin1String(".svg")))
             reader.setScaledSize(natural.scaled(N, N, Qt::KeepAspectRatio));
         QImage src = reader.read();
         if (src.isNull())
             return {};                      // AppIcon falls back to a drawing
-        src = src.scaled(N, N, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-                 .convertToFormat(QImage::Format_ARGB32);
+        const bool black = id.startsWith(QLatin1Char('1'));
+        const int edge = black ? qMax(1, N / 26) : 0;
+        src = src.scaled(N - 2 * edge, N - 2 * edge, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                 .convertToFormat(QImage::Format_ARGB32_Premultiplied);
 
-        /* Stretch the tones to the full range first. A pale logo would
-           otherwise print as three dots and a dark one as a solid tile. */
-        int lo = 255, hi = 0;
-        for (int y = 0; y < src.height(); ++y)
-            for (int x = 0; x < src.width(); ++x) {
-                const QRgb p = src.pixel(x, y);
-                if (qAlpha(p) < 128)
-                    continue;
-                lo = qMin(lo, qGray(p));
-                hi = qMax(hi, qGray(p));
-            }
-        const bool flat = hi - lo < 24;     // one tone: it is a silhouette
+        qint64 light = 0, solid = 0;
+        for (int y = 0; y < src.height(); ++y) {
+            const QRgb *row = reinterpret_cast<const QRgb *>(src.constScanLine(y));
+            for (int x = 0; x < src.width(); ++x)
+                if (qAlpha(row[x]) > 127) {
+                    light += qGray(qUnpremultiply(row[x]));
+                    ++solid;
+                }
+        }
 
-        static const int bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
         QImage out(N, N, QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::transparent);
-        int dots = 0;
-        const int ox = (N - src.width()) / 2, oy = (N - src.height()) / 2;
-        for (int y = 0; y < src.height(); ++y)
-            for (int x = 0; x < src.width(); ++x) {
-                const QRgb p = src.pixel(x, y);
-                if (qAlpha(p) < 128)
-                    continue;
-                const int g = flat ? 0 : (qGray(p) - lo) * 255 / (hi - lo);
-                if (g < bayer[y & 3][x & 3] * 14 + 24) {
-                    out.setPixel(ox + x, oy + y, ink);
-                    ++dots;
-                }
-            }
-        /* Too pale or too thin to read as anything: the drawing says more.
-           One empty dot rather than no image, which Qt logs as a failure. */
-        if (dots * 12 < N * N) {
-            out = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
-            out.fill(Qt::transparent);
+        QPainter p(&out);
+        const QPoint at((N - src.width()) / 2, (N - src.height()) / 2);
+        if (black && solid && light / solid < 96) {
+            QImage pale = src;
+            QPainter q(&pale);
+            q.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            q.fillRect(pale.rect(), QColor(235, 235, 235));
+            q.end();
+            for (int dy = -edge; dy <= edge; ++dy)
+                for (int dx = -edge; dx <= edge; ++dx)
+                    if (dx * dx + dy * dy <= edge * edge + 1)
+                        p.drawImage(at + QPoint(dx, dy), pale);
         }
+        p.drawImage(at, src);
+        p.end();
         if (size)
             *size = out.size();
         return out;

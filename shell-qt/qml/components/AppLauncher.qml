@@ -24,6 +24,9 @@ Item {
     /** A command-line tool: no window of its own, so the shell opens one. */
     signal launchedTool(string id, string title, string probe)
     signal dismissed()
+    signal contextRequested(string id, real sx, real sy)
+    /** What has a window open. */
+    property var openIds: []
 
     property string query: ""
 
@@ -350,7 +353,7 @@ Item {
                    by construction. Settings lives inside the shell and has no
                    binary to find. */
                 readonly property bool installed: root.canOpen(cell.modelData)
-                readonly property bool isOpen: Apps.openIds.indexOf(cell.modelData.id) !== -1
+                readonly property bool isOpen: root.openIds.indexOf(cell.modelData.id) !== -1
 
                 Item {
                     id: tile
@@ -363,6 +366,14 @@ Item {
                         onTapped: {
                             Fx.burst(tile, 26)
                             root.open(cell.modelData)
+                        }
+                    }
+                    TapHandler {
+                        enabled: cell.installed
+                        acceptedButtons: Qt.RightButton
+                        onTapped: function (point) {
+                            var g = tile.mapToItem(null, point.position.x, point.position.y)
+                            root.contextRequested(cell.modelData.id, g.x, g.y)
                         }
                     }
 

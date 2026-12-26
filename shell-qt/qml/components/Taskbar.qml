@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Symbiote
 
 /* The taskbar, on whichever edge it has been put.
@@ -77,82 +78,142 @@ Item {
     property string wifiSsid: ""
     property bool wifiOpen: false
 
-    // Icon buttons scale with the bar rather than staying 46px on a 88px bar.
-    /* Windows, grouped by the application that owns them.
+    /* ── what is open ───────────────────────────────────────────
      *
-     * The bar listed every window flat. Three terminals meant three tiles all
-     * called foot, each squeezed to 46px and none of them saying which was
-     * which — and that is with three. This is what Ubuntu's dock and the macOS
-     * Dock both do instead: one tile per application, a count when there is
-     * more than one, and clicking cycles through them.
-     */
-    readonly property var windowGroups: {
-        var order = []
-        var byApp = {}
-        var list = Windows.windows
-        for (var i = 0; i < list.length; i++) {
-            var w = list[i]
-            /* Fall back to the title when the surface reports no app id.
-               Grouping every anonymous window together under "" would collect
-               unrelated programs into one tile. */
-            var k = String(w.appId || ("title:" + w.title))
-            if (byApp[k] === undefined) {
-                byApp[k] = { key: k, name: String(w.appId || w.title), wins: [],
-                             activated: false, minimized: true }
-                order.push(k)
-            }
-            var g = byApp[k]
-            g.wins.push(w)
-            if (w.activated) g.activated = true
-            // A group counts as minimised only when every window in it is.
-            if (!w.minimized) g.minimized = false
-        }
+     * A button for every window, as long as each still has room for a name.
+     * After that, one for every program, with a count. The order is the order
+     * they were opened in, until a button is dragged somewhere else; nothing
+     * else moves one but a window closing.
+     *
+     * The list is kept and changed in place. It used to be replaced as a whole,
+     * and a terminal that rewrites its title with every command threw away the
+     * button you were about to press. */
+    ListModel { id: tiles }
+
+    /** Every window, with the program it belongs to. */
+    readonly property var windows: Windows.windows.map(function (w) {
+        var who = Apps.describeWindow(w.appId)
+        var own = Prefs.appById(who.id)
+        var name = own ? own.short : who.title || w.title
+        // A window that only gives its program's name gets the one we call it by.
+        var title = w.title === w.appId ? name : w.title
+        // "Inbox - Mozilla Firefox", next to Firefox's icon, is "Inbox".
+        var tail = title.match(/^(.+?)\s+[-–—]\s+([^-–—]+)$/)
+        if (tail && (tail[2].indexOf(name) !== -1 || tail[2] === who.title)) title = tail[1]
+        return { key: w.key, title: title, activated: w.activated, minimized: w.minimized,
+                 maximized: w.maximized, fronted: w.fronted, app: who.id,
+                 name: name,
+                 glyph: own ? own.glyph : who.glyph || "app",
+                 icon: own ? (Prefs.iconPaths[who.id] || own.icon || "") : who.icon || "" }
+    })
+    function windowsOf(id) {
+        return root.windows.filter(function (w) { return w.app === id })
+    }
+    function windowsIn(keys) {
+        var set = String(keys).split(" ")
+        return root.windows.filter(function (w) { return set.indexOf(w.key) !== -1 })
+    }
+
+    /** The narrowest a button can be and still say something. */
+    readonly property int tileLeast: 112
+    readonly property bool grouped: vertical
+        || root.windows.length * (tileLeast + 4) > windowZone.width - 12
+
+    /* Where each window was put, by key. The order buttons are in has to
+       outlive them: they come and go when the bar starts or stops grouping. */
+    property var order: []
+    function remember() {
         var out = []
-        for (var j = 0; j < order.length; j++) {
-            var grp = byApp[order[j]]
-            /* The label is the focused window's title when one of them has
-               focus, so the bar says what you are actually looking at rather
-               than the application's name over and over. */
-            var label = grp.name
-            for (var m = 0; m < grp.wins.length; m++)
-                if (grp.wins[m].activated) label = grp.wins[m].title
-            if (grp.wins.length === 1) label = grp.wins[0].title
-            grp.label = label
-            grp.count = grp.wins.length
-            out.push(grp)
+        for (var i = 0; i < tiles.count; i++)
+            if (tiles.get(i).keys !== "") out = out.concat(tiles.get(i).keys.split(" "))
+        root.order = out
+    }
+    /** The button being dragged, and nothing is rearranged under the hand. */
+    property bool dragging: false
+    onDraggingChanged: if (!dragging) { remember(); sync() }
+
+    function sync() {
+        if (root.dragging) return
+        var want = [], at = {}
+        var open = root.windows.slice()
+        var place = function (w) {
+            var p = root.order.indexOf(w.key)
+            return p === -1 ? root.order.length + root.windows.indexOf(w) : p
         }
-        return out
-    }
-
-    /* Click a group: raise the next of its windows.
-       No cursor is stored anywhere. Which window has focus is the position in
-       the cycle, and the compositor already knows it — keeping a second copy
-       here would only be something to get out of step. */
-    function cycleGroup(group) {
-        var focused = -1
-        for (var i = 0; i < group.count; i++)
-            if (group.wins[i].activated) focused = i
-
-        // The only window, and it is in front: put it away, as everywhere else.
-        if (group.count === 1 && focused === 0) {
-            Windows.minimize(group.wins[0].key)
-            return
+        open.sort(function (a, b) { return place(a) - place(b) })
+        for (var i = 0; i < open.length; i++) {
+            var w = open[i]
+            var k = root.grouped ? "app " + w.app : w.key
+            if (at[k] === undefined) {
+                at[k] = want.length
+                want.push({ key: k, app: w.app, keys: w.key, count: 1, label: w.title,
+                            glyph: w.glyph, icon: w.icon, front: w.activated,
+                            resting: w.minimized, starting: false })
+                continue
+            }
+            var t = want[at[k]]
+            t.keys += " " + w.key
+            t.count++
+            t.label = w.name
+            t.front = t.front || w.activated
+            t.resting = t.resting && w.minimized
         }
-        Windows.activate(group.wins[(focused + 1) % group.count].key)
+        /* On its way. A program that takes ten seconds to show itself is
+           announced where its window will be, or the click looks lost. */
+        for (var s = 0; s < root.startingIds.length; s++) {
+            var id = root.startingIds[s]
+            if (root.windowsOf(id).length) { Qt.callLater(Apps.appeared, id); continue }
+            if (Prefs.taskbarIds.indexOf(id) !== -1) continue
+            var e = Prefs.appById(id)
+            if (e) want.push({ key: "start " + id, app: id, keys: "", count: 0,
+                               label: e.short || e.title, glyph: e.glyph || "app",
+                               icon: Prefs.iconPaths[id] || e.icon || "", front: false,
+                               resting: true, starting: true })
+        }
+
+        for (var n = 0; n < want.length; n++) {
+            var j = n
+            while (j < tiles.count && tiles.get(j).key !== want[n].key) j++
+            if (j === tiles.count) { tiles.insert(n, want[n]); continue }
+            if (j !== n) tiles.move(j, n, 1)
+            var have = tiles.get(n)
+            for (var role in want[n])
+                if (have[role] !== want[n][role]) tiles.setProperty(n, role, want[n][role])
+        }
+        if (tiles.count > want.length) tiles.remove(want.length, tiles.count - want.length)
+        remember()
+        // The last window went while its card was up.
+        if (root.tipKeys !== "" && !root.tipWindows.length) root.hideTip()
+    }
+    Connections {
+        target: Windows
+        // Super and a number: the button at that place, as if it were clicked.
+        function onNumberPressed(n) {
+            if (n >= 1 && n <= tiles.count) root.press(root.windowsIn(tiles.get(n - 1).keys))
+        }
+    }
+    onWindowsChanged: sync()
+    onGroupedChanged: sync()
+    onStartingIdsChanged: sync()
+    Component.onCompleted: sync()
+
+    /* A click on a program or on its windows. One window comes to the front,
+       or goes away if it is there already. Of several, the last one used comes
+       first and every further click brings the next. */
+    function press(list) {
+        if (!list.length) return
+        var front = -1, last = 0
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].activated) front = i
+            if (list[i].fronted > list[last].fronted) last = i
+        }
+        if (front === -1) Windows.activate(list[last].key)
+        else if (list.length === 1) Windows.minimize(list[0].key)
+        else Windows.activate(list[(front + 1) % list.length].key)
     }
 
-    /* What stands for a window where its name does not fit: the drawing its
-       program already has on the bar, else the program's own icon. */
-    function windowGlyph(appId) {
-        var id = String(appId).toLowerCase()
-        if (id === "foot") return Prefs.appById("terminal").glyph
-        if (id.indexOf("nautilus") !== -1) return Prefs.appById("files").glyph
-        if (id.indexOf("firefox") !== -1) return Prefs.appById("browser").glyph
-        return "app"
-    }
-    function windowIcon(appId) {
-        return windowGlyph(appId) === "app" ? Apps.findIcon(String(appId)) : ""
-    }
+    /** Right click on a button: `keys` are its windows, `app` its program. */
+    signal windowMenuRequested(string app, string keys, real sx, real sy)
 
     readonly property int cell: Math.round(root.band * 0.70)
     /* Whole pixels to a cell of the drawing, and the same number for every icon
@@ -177,37 +238,59 @@ Item {
     /** Across the bar: the thickness of the glass itself. */
     readonly property int depth: thickness - gap * 2
 
-    // ── the name of what is under the pointer ──────────────────
+    // ── what is under the pointer ──────────────────────────────
+    /* Asked for by resting on a button, not by crossing it. Once one is up the
+       next is immediate, and it waits a moment before going, so that the hand
+       can get from the button to the card. */
     property Item tipFor: null
     property string tipText: ""
-    function tip(item, text) { tipFor = item; tipText = text }
-    function untip(item) { if (tipFor === item) tipFor = null }
+    /** The windows it is about, when it is about windows. */
+    property string tipKeys: ""
+    property string tipApp: ""
+    readonly property var tipWindows: tipKeys !== "" ? windowsIn(tipKeys)
+                                    : tipApp !== "" ? windowsOf(tipApp) : []
+    property bool tipUp: false
+    /** The pointer is on the button itself. Leaving the card for it is heard
+     *  after arriving on it, so the one must not undo the other. */
+    property bool tipHeld: false
+    function tip(item, text, app, keys) {
+        tipFor = item
+        tipText = text
+        tipApp = app || ""
+        tipKeys = keys || ""
+        tipHeld = true
+        tipGoes.stop()
+        if (!tipUp) tipComes.restart()
+    }
+    function untip(item) { if (tipFor === item) { tipHeld = false; tipComes.stop(); tipGoes.restart() } }
+    function hideTip() { tipComes.stop(); tipGoes.stop(); tipUp = false }
+    Timer { id: tipComes; interval: 380; onTriggered: root.tipUp = !!root.tipFor }
+    Timer { id: tipGoes; interval: 220; onTriggered: if (!card.hovered && !root.tipHeld) root.hideTip() }
 
-    Item {
-        id: tipBox
-        readonly property point at: root.tipFor
-            ? root.tipFor.mapToItem(root, root.tipFor.width / 2, root.tipFor.height / 2)
-            : Qt.point(0, 0)
-        visible: opacity > 0
-        opacity: root.tipFor && root.tipText !== "" ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
-        width: tipLabel.implicitWidth + 22
-        height: 24
-        x: Math.round(root.edge === "left" ? root.width + 4
-                    : root.edge === "right" ? -width - 4
-                    : Math.max(root.gap, Math.min(root.width - width - root.gap, at.x - width / 2)))
-        y: Math.round(root.edge === "top" ? root.height + 2
-                    : root.edge === "bottom" ? -height - 2
-                    : at.y - height / 2)
-        Glass { radius: 12; clarity: Math.min(0.5, Prefs.clarity) }
-        Text {
-            id: tipLabel
-            anchors.centerIn: parent
-            text: root.tipText
-            color: Theme.textBody
-            font.family: Theme.face
-            font.pixelSize: Theme.sizeXs
+    BarCard {
+        id: card
+        desktop: root.Window.window
+        edge: root.edge
+        bar: Qt.rect(root.x, root.y, root.width, root.height)
+        shown: root.tipUp && (root.tipText !== "" || rich)
+        words: root.tipText
+        list: root.tipWindows
+        name: list.length ? list[0].name : ""
+        glyph: list.length ? list[0].glyph : ""
+        icon: list.length ? list[0].icon : ""
+        /* Worked out when it is asked for, and again when the button moves. */
+        at: {
+            var it = root.tipFor
+            if (!it) return 0
+            var q = it.x + it.y + it.width + winList.contentX + winList.contentY + winList.x + winList.y
+            var c = it.mapToItem(root, it.width / 2, it.height / 2)
+            return q === undefined ? 0 : root.vertical ? c.y : c.x
         }
+        onHoveredChanged: if (!hovered) tipGoes.restart(); else tipGoes.stop()
+        onRaise: function (key) { root.hideTip(); Windows.activate(key) }
+        onLower: function (key) { Windows.minimize(key) }
+        onMaximise: function (key) { Windows.toggleMaximized(key) }
+        onShut: function (key) { Windows.closeWindow(key) }
     }
 
     // ── zone one: the mark, then what is pinned ────────────────
@@ -262,7 +345,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onHoveredChanged: hovered ? root.tip(parent, "Applications") : root.untip(parent)
                 }
-                TapHandler { onTapped: { Fx.burst(parent, 20); root.menuToggled() } }
+                TapHandler { onTapped: { root.hideTip(); Fx.burst(parent, 20); root.menuToggled() } }
 
                 /* No frame. The mark is a shape with its own silhouette, and
                    boxing it made the corner look like a button with a sticker
@@ -305,9 +388,13 @@ Item {
                     width: root.cell
                     height: root.cell
 
-                    readonly property bool isOpen: root.openIds.indexOf(pin.modelData.id) !== -1
+                    readonly property var wins: root.windowsOf(pin.modelData.id)
+                    /* A window on the screen is what "open" means. Whether the
+                       process is one the shell started is nobody's concern. */
+                    readonly property bool isOpen: Windows.available
+                        ? wins.length > 0 : root.openIds.indexOf(pin.modelData.id) !== -1
+                    readonly property bool inFront: wins.some(function (w) { return w.activated })
                     readonly property bool isStarting: root.startingIds.indexOf(pin.modelData.id) !== -1
-                    readonly property bool lit: pinHover.hovered || isOpen || isStarting
 
                     /* How near the pointer is, 0..1. The neighbours of the one
                        being pointed at rise with it, less the further off they
@@ -326,9 +413,10 @@ Item {
                         id: pinHover
                         cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: hovered && !(root.vertical && Prefs.taskbarLabels)
-                            ? root.tip(pin, pin.modelData.title) : root.untip(pin)
+                            || (hovered && pin.wins.length)
+                            ? root.tip(pin, pin.modelData.title, pin.modelData.id) : root.untip(pin)
                     }
-                    TapHandler { onTapped: { Fx.burst(pin, 18); root.launched(pin.modelData.id) } }
+                    TapHandler { onTapped: { root.hideTip(); Fx.burst(pin, 18); root.launched(pin.modelData.id) } }
                     TapHandler {
                         acceptedButtons: Qt.MiddleButton
                         onTapped: root.newWindowRequested(pin.modelData.id)
@@ -336,6 +424,7 @@ Item {
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: function (point) {
+                            root.hideTip()
                             var g = pin.mapToItem(null, point.position.x, point.position.y)
                             root.contextRequested(pin.modelData.id, g.x, g.y)
                         }
@@ -352,8 +441,7 @@ Item {
                             : Math.round((root.edge === "left" ? 5 : -5) * pin.lift)
                         width: root.iconSize; height: root.iconSize
                         glyph: pin.modelData.glyph
-                        source: Prefs.iconPaths[pin.modelData.id] || ""
-                        lit: pin.lit
+                        source: Prefs.iconPaths[pin.modelData.id] || pin.modelData.icon || ""
                         stroke: Theme.accent
                     }
 
@@ -366,18 +454,22 @@ Item {
                      * same, which is the one thing a running indicator must
                      * not do. Now the mark exists only while the app does. */
                     Rectangle {
+                        id: mark
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 1
-                        width: (pin.isOpen || pin.isStarting) ? 10 : 0
+                        // Longest under the one you are in.
+                        width: pin.inFront ? 18 : (pin.isOpen || pin.isStarting) ? 7 : 0
                         height: 2
                         color: Theme.accent
                         Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
-                        SequentialAnimation on opacity {
+                        SequentialAnimation {
                             running: pin.isStarting && Prefs.motionOn
                             loops: Animation.Infinite
-                            NumberAnimation { to: 0.25; duration: 520 }
-                            NumberAnimation { to: 1.0;  duration: 520 }
+                            // Stopped halfway it stayed as faint as it was.
+                            onStopped: mark.opacity = 1
+                            NumberAnimation { target: mark; property: "opacity"; to: 0.25; duration: 520 }
+                            NumberAnimation { target: mark; property: "opacity"; to: 1.0;  duration: 520 }
                         }
                     }
 
@@ -560,6 +652,18 @@ Item {
                        the am or pm go on a line of their own. */
                     readonly property var parts: root.clock.match(/^(\d+:\d+)(?::(\d+))?\s*(.*)$/)
                     text: root.vertical && parts ? parts[1] : root.clock
+                    /* As wide as the widest time there is. A one is narrower
+                       than an eight, and with every second the whole bar
+                       moved over a little and back. */
+                    width: Math.ceil(widest.advanceWidth)
+                    horizontalAlignment: Text.AlignRight
+                    TextMetrics {
+                        id: widest
+                        font.family: Theme.face
+                        font.pixelSize: root.vertical ? Theme.navText : Theme.sizeMd
+                        font.weight: Theme.navWeight
+                        text: (root.vertical ? root.clock.slice(0, 5) : root.clock).replace(/[0-9]/g, "0")
+                    }
                     color: Theme.accent
                     font.family: Theme.face
                     font.pixelSize: root.vertical ? Theme.navText : Theme.sizeMd
@@ -608,7 +712,7 @@ Item {
         y: root.vertical ? from : root.gap
         width: root.vertical ? root.depth : Math.max(0, to - from)
         height: root.vertical ? Math.max(0, to - from) : root.depth
-        visible: Windows.available && root.windowGroups.length > 0
+        visible: tiles.count > 0
 
         // As wide as the windows in it, and no wider than there is room for.
         Item {
@@ -622,12 +726,15 @@ Item {
             id: winList
             anchors.centerIn: parent
             width: root.vertical ? parent.width - 12 : Math.min(parent.width - 12, contentWidth)
-            height: root.vertical ? Math.min(parent.height - 12, contentHeight) : 30
+            height: root.vertical ? Math.min(parent.height - 12, contentHeight) : root.cell
             orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
-            model: root.windowGroups
+            model: tiles
             spacing: 4
             clip: true
-            interactive: root.vertical ? contentHeight > height : contentWidth > width
+            // Dragging moves a button; what is out of sight comes with the wheel.
+            interactive: false
+            readonly property bool overflows: root.vertical ? contentHeight > height + 1
+                                                            : contentWidth > width + 1
             boundsBehavior: Flickable.StopAtBounds
 
             displaced: Transition {
@@ -638,91 +745,246 @@ Item {
                 NumberAnimation { property: "opacity"; from: 0; to: 1
                                   duration: Prefs.dur(Theme.durFast) }
             }
+            remove: Transition {
+                NumberAnimation { property: "opacity"; to: 0; duration: Prefs.dur(Theme.durInstant) }
+            }
+            moveDisplaced: displaced
+
+            // The one in front is never the one off the end.
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: function (event) {
+                    if (!winList.overflows) return
+                    var d = event.angleDelta.y || event.angleDelta.x
+                    if (root.vertical)
+                        winList.contentY = Math.max(0, Math.min(winList.contentHeight - winList.height,
+                                                                winList.contentY - d))
+                    else
+                        winList.contentX = Math.max(0, Math.min(winList.contentWidth - winList.width,
+                                                                winList.contentX - d))
+                }
+            }
 
             delegate: Item {
                 id: winButton
-                required property var modelData
+                required property int index
+                required property string key
+                required property string app
+                required property string keys
+                required property int count
+                required property string label
+                required property string glyph
+                required property string icon
+                required property bool front
+                required property bool resting
+                required property bool starting
 
-                /* Elastic, within limits. One window gets a readable name;
-                   nine get abbreviations rather than nine windows of which
-                   four are off the end of the bar. */
-                readonly property real ideal: winLabel.implicitWidth + 24
-                width: root.vertical
-                       ? winList.width
-                       : Math.max(46, Math.min(168, Math.min(ideal,
-                              (windowZone.width - 12 - (root.windowGroups.length - 1) * 4)
-                              / Math.max(1, root.windowGroups.length))))
-                height: root.vertical ? 28 : 30
+                /* All the same width, whatever they are called. Cut to the
+                   length of their names they were a ragged row, and a title
+                   changing in one pushed all the others about. */
+                readonly property real share: (windowZone.width - 12 - (tiles.count - 1) * 4)
+                                              / Math.max(1, tiles.count)
+                // Three letters and dots are not a name. Then it is the icon alone.
+                width: root.vertical ? winList.width : share < 88 ? 46 : Math.min(172, Math.floor(share))
+                Behavior on width {
+                    enabled: !root.vertical
+                    NumberAnimation { duration: Prefs.dur(Theme.durFast); easing.type: Theme.easeOut }
+                }
+                height: root.vertical ? 40 : root.cell
 
                 // A slim dock has no room for a name, so there it is an icon.
-                readonly property bool iconOnly: root.vertical && !Prefs.taskbarLabels
-                readonly property string label: modelData.count > 1
-                    // "foot ·3" rather than three tiles all called foot.
-                    ? modelData.label + "  ·" + modelData.count : modelData.label
-                readonly property color ink: modelData.activated ? Theme.paper
-                    : modelData.minimized ? Theme.textMuted : Theme.textBody
+                readonly property bool iconOnly: root.vertical ? !Prefs.taskbarLabels : share < 88
+                readonly property color ink: resting ? Theme.textMuted
+                                           : front ? Theme.accent : Theme.textBody
+                onFrontChanged: if (front) winList.positionViewAtIndex(index, ListView.Contain)
+                z: carry.active ? 2 : 0
 
                 HoverHandler {
                     id: winHover
                     cursorShape: Qt.PointingHandCursor
-                    onHoveredChanged: hovered && winButton.iconOnly
-                        ? root.tip(winButton, winButton.label) : root.untip(winButton)
+                    onHoveredChanged: hovered && !root.dragging
+                        ? root.tip(winButton, winButton.label, "", winButton.keys) : root.untip(winButton)
                 }
-                TapHandler { onTapped: root.cycleGroup(winButton.modelData) }
                 TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    /* Closes the focused window of the group, or the first when
-                       none has focus. Closing all of them from one click is not
-                       something to do by accident. */
-                    onTapped: {
-                        var g = winButton.modelData
-                        var pick = g.wins[0]
-                        for (var i = 0; i < g.count; i++)
-                            if (g.wins[i].activated) pick = g.wins[i]
-                        Windows.closeWindow(pick.key)
+                    onTapped: if (!shut.hovered) {
+                        root.hideTip()
+                        root.press(root.windowsIn(winButton.keys))
                     }
                 }
+                TapHandler {
+                    acceptedButtons: Qt.MiddleButton
+                    onTapped: winButton.shutOne()
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: function (point) {
+                        if (winButton.starting) return
+                        root.hideTip()
+                        var g = winButton.mapToItem(null, point.position.x, point.position.y)
+                        root.windowMenuRequested(winButton.app, winButton.keys, g.x, g.y)
+                    }
+                }
+                /* Picked up and put down elsewhere. The button follows the
+                   hand and the others step aside as it passes their middle. */
+                DragHandler {
+                    id: carry
+                    target: null
+                    enabled: !winButton.starting
+                    xAxis.enabled: !root.vertical
+                    yAxis.enabled: root.vertical
+                    property real grip: 0
+                    onActiveChanged: {
+                        if (active) {
+                            root.hideTip()
+                            var p = winButton.mapFromItem(null, centroid.scenePressPosition)
+                            grip = root.vertical ? p.y : p.x
+                        }
+                        root.dragging = active
+                        follow()
+                    }
+                    onCentroidChanged: if (active) follow()
+                    function follow() {
+                        if (!active) { winButton.carried = 0; return }
+                        var p = winList.contentItem.mapFromItem(null, centroid.scenePosition)
+                        var size = root.vertical ? winButton.height : winButton.width
+                        var here = winButton.index * (size + winList.spacing)
+                        var want = Math.max(0, Math.min((tiles.count - 1) * (size + winList.spacing),
+                                                        (root.vertical ? p.y : p.x) - grip))
+                        var to = Math.round(want / (size + winList.spacing))
+                        if (to !== winButton.index) {
+                            tiles.move(winButton.index, to, 1)
+                            here = to * (size + winList.spacing)
+                        }
+                        winButton.carried = want - here
+                    }
+                }
+                property real carried: 0
 
-                // The one in front is printed solid. Hovering another fills it
-                // halfway, which says "this one next" and not "this one".
-                ScanFill {
+                /** One window, never the lot: the one in front, or the last used. */
+                function shutOne() {
+                    var list = root.windowsIn(keys)
+                    if (!list.length) return
+                    list.sort(function (a, b) { return b.activated - a.activated || b.fronted - a.fronted })
+                    Windows.closeWindow(list[0].key)
+                }
+
+                // A hairline between two that are both at rest, as between tabs.
+                Rectangle {
+                    visible: !root.vertical && winButton.index > 0 && !winButton.quiet
+                    x: -3
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1; height: 16
+                    color: Theme.line
+                }
+                readonly property bool quiet: {
+                    var before = winButton.index > 0 && winButton.index <= tiles.count
+                        ? winList.itemAtIndex(winButton.index - 1) : null
+                    return raised || root.dragging || !!(before && before.raised)
+                }
+                readonly property bool raised: front || winHover.hovered
+
+                Item {
+                id: face
+                width: parent.width
+                height: parent.height
+                x: root.vertical ? 0 : Math.round(winButton.carried)
+                y: root.vertical ? Math.round(winButton.carried) : 0
+
+                Rectangle {
+                    anchors { fill: parent; topMargin: 4; bottomMargin: 5 }
                     radius: 10
-                    level: winButton.modelData.activated ? 1 : winHover.hovered ? hint : 0
-                    opacity: winButton.modelData.activated ? 1 : hintOpacity
-                    Behavior on level { NumberAnimation { duration: Prefs.dur(200) } }
+                    // Lifted, it is over others and must not show them through.
+                    color: carry.active ? Theme.sheet(0.94) : "transparent"
+                    border { width: carry.active ? 1 : 0; color: Theme.line }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: Theme.tint(winButton.front ? 0.10 : winHover.hovered || carry.active ? 0.05 : 0)
+                        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }
+                    }
+                }
+                /* The same mark as under the pinned icons, meaning the same:
+                   long for the one in front, short for open, none for put away. */
+                Rectangle {
+                    // Under the icon, where the bar stands and the pins have theirs.
+                    x: Math.round((root.vertical ? winIcon.x + winIcon.width / 2 : parent.width / 2) - width / 2)
+                    anchors { bottom: parent.bottom; bottomMargin: 1 }
+                    width: winButton.front ? 18 : winButton.resting ? 0 : 7
+                    height: 2
+                    color: Theme.accent
+                    Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durFast)
+                                                          easing.type: Theme.easeOut } }
                 }
 
                 AppIcon {
-                    visible: winButton.iconOnly
-                    anchors.centerIn: parent
+                    id: winIcon
+                    x: root.vertical ? Math.round((root.band - root.gap * 2 - width) / 2) - 6
+                       : winButton.iconOnly ? Math.round((parent.width - width) / 2) : 9
+                    anchors.verticalCenter: parent.verticalCenter
                     width: Theme.navIcon
                     height: width
-                    source: winButton.iconOnly ? root.windowIcon(winButton.modelData.key) : ""
-                    glyph: root.windowGlyph(winButton.modelData.key)
+                    source: winButton.icon
+                    glyph: winButton.glyph
                     stroke: winButton.ink
+                    // Put away: still there, further back.
+                    property real pulse: 1
+                    opacity: (winButton.resting ? 0.55 : 1) * pulse
+                    SequentialAnimation {
+                        running: winButton.starting && Prefs.motionOn
+                        loops: Animation.Infinite
+                        onStopped: winIcon.pulse = 1
+                        NumberAnimation { target: winIcon; property: "pulse"; to: 0.35; duration: 520 }
+                        NumberAnimation { target: winIcon; property: "pulse"; to: 1.4; duration: 520 }
+                    }
                 }
                 Text {
                     id: winLabel
-                    anchors { left: parent.left; leftMargin: 11
-                              right: parent.right; rightMargin: 11
+                    anchors { left: winIcon.right
+                              // On a side bar, under the names of the pins.
+                              leftMargin: root.vertical ? (root.cell - winIcon.width) / 2 + 8 : 7
+                              right: parent.right
+                              rightMargin: shut.shown ? 28 : tally.visible && !tally.small ? 26 : root.vertical ? 4 : 10
                               verticalCenter: parent.verticalCenter }
                     visible: !winButton.iconOnly
                     text: winButton.label
+                    textFormat: Text.PlainText
                     color: winButton.ink
                     font.family: Theme.face
                     font.pixelSize: Theme.navText
-                    font.weight: Theme.navWeight
+                    font.weight: winButton.front ? Font.Medium : Theme.navWeight
                     elide: Text.ElideRight
-                    // Minimised is stated by the label going quiet, not by an
-                    // extra badge competing with the open-app marks.
-                    font.italic: winButton.modelData.minimized
+                }
+                // How many, when it stands for more than one.
+                Text {
+                    id: tally
+                    visible: winButton.count > 1 && (small || !shut.shown)
+                    // Up by the icon where there is no room beside the name.
+                    readonly property bool small: winButton.iconOnly || root.vertical
+                    x: small ? winIcon.x + winIcon.width + 1 : parent.width - width - 10
+                    y: small ? 5 : Math.round((parent.height - height) / 2)
+                    text: winButton.count
+                    color: winButton.ink
+                    font.family: Theme.face
+                    font.pixelSize: Theme.size2xs
+                }
+                // The way to close it, where every tab has it.
+                WindowButton {
+                    id: shut
+                    readonly property bool shown: winHover.hovered && !winButton.iconOnly
+                                                  && !winButton.starting && !root.dragging
+                                                  // In a narrow one it would be all there is to hit.
+                                                  && winButton.width >= 120
+                    visible: shown
+                    anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                    onClicked: winButton.shutOne()
+                }
                 }
             }
         }
 
         // More windows than fit. Better than silently dropping them.
         Text {
-            visible: winList.interactive
+            visible: winList.overflows
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: "›"
             color: Theme.textMuted
@@ -762,7 +1024,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onHoveredChanged: hovered ? root.tip(tb, tb.hint) : root.untip(tb)
         }
-        TapHandler { onTapped: { Fx.burst(tb, 14); tb.clicked() } }
+        TapHandler { onTapped: { root.hideTip(); Fx.burst(tb, 14); tb.clicked() } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: tb.secondaryClicked() }
 
         Rectangle {

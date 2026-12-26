@@ -79,6 +79,38 @@
     <keybind key="W-Return">
       <action name="Execute"><command>foot</command></action>
     </keybind>
+    <!-- The windows on the bar, counted from the left: Super and the number is
+         a click on that button. Super+D puts everything away, and back. -->
+    <keybind key="W-1">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 1</command></action>
+    </keybind>
+    <keybind key="W-2">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 2</command></action>
+    </keybind>
+    <keybind key="W-3">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 3</command></action>
+    </keybind>
+    <keybind key="W-4">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 4</command></action>
+    </keybind>
+    <keybind key="W-5">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 5</command></action>
+    </keybind>
+    <keybind key="W-6">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 6</command></action>
+    </keybind>
+    <keybind key="W-7">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 7</command></action>
+    </keybind>
+    <keybind key="W-8">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 8</command></action>
+    </keybind>
+    <keybind key="W-9">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Press i 9</command></action>
+    </keybind>
+    <keybind key="W-d">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows ShowDesktop</command></action>
+    </keybind>
     <!-- Lock and screenshots. Print is where every desktop puts the capture,
          and Super+Escape locks without going through the session menu. -->
     <keybind key="W-Escape">
