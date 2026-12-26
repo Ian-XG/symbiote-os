@@ -107,6 +107,7 @@ qt_add_executable(symbiote-shell-qt
     ${GAMMA_HEADER}
     ${GAMMA_SOURCE}
     src/NightLight.cpp
+    src/DropService.cpp
     src/ThemeService.h
     src/PowerService.cpp
     src/AppLauncher.cpp
@@ -173,6 +174,7 @@ set(SYMBIOTE_QML
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml
     qml/components/MediaPopup.qml
+    qml/components/DropPopup.qml
     qml/components/Notifications.qml
     qml/components/MicroReadout.qml
     qml/components/StatusList.qml

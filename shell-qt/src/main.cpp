@@ -32,6 +32,7 @@
 #include "WorkArea.h"
 #include "LiveMedium.h"
 #include "NightLight.h"
+#include "DropService.h"
 #include "ThemeService.h"
 
 /*
@@ -123,6 +124,7 @@ int main(int argc, char *argv[])
     LiveMedium medium;
     NightLight nightLight;
     ThemeService themeService;
+    DropService drop;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
@@ -147,6 +149,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
     ctx->setContextProperty(QStringLiteral("NightLight"), &nightLight);
+    ctx->setContextProperty(QStringLiteral("Drop"), &drop);
     ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
     /* Whether there are shaders at all. The software renderer has none, and the

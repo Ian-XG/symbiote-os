@@ -66,9 +66,11 @@ Item {
     signal wifiRequested()
     signal powerRequested()
     signal mediaRequested()
+    signal dropRequested()
     signal menuToggled()
 
     property bool mediaOpen: false
+    property bool dropOpen: false
     property bool powerOpen: false
     property bool wifiConnected: false
     property bool wifiAvailable: false
@@ -481,6 +483,15 @@ Item {
                     return n ? String(n) : ""
                 }
                 onClicked: root.bluetoothRequested()
+            }
+
+            // Files to and from the phone. Lit while this machine can be seen.
+            TrayButton {
+                active: root.dropOpen
+                glyph: "drop"
+                hint: Drop.state.on ? "Drop, visible" : "Drop"
+                lit: Drop.state.on === true
+                onClicked: root.dropRequested()
             }
 
             /* Volume and brightness. Neither existed anywhere in the

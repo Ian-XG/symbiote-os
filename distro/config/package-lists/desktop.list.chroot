@@ -191,3 +191,6 @@ wlopm
 # rather than each needing compositor privileges.
 xdg-desktop-portal-wlr
 xdg-desktop-portal
+
+# Drop: the code a phone scans to reach the page that sends and receives.
+qrencode

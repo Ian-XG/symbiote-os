@@ -47,6 +47,7 @@ Window {
     property bool wifiOpen: false
     property bool powerOpen: false
     property bool mediaOpen: false
+    property bool dropOpen: false
     property bool btOpen: false
     property string clockText: ""
 
@@ -59,6 +60,7 @@ Window {
      * front. On a bare desktop they stay in this window, because the glass can
      * only bend what is drawn in the same one. */
     readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
+                                   || dropOpen
                                    || desktopMenu.visible || iconMenu.visible
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
@@ -94,6 +96,7 @@ Window {
     onPowerOpenChanged: if (powerOpen) lift()
     onMediaOpenChanged: if (mediaOpen) lift()
     onBtOpenChanged: if (btOpen) lift()
+    onDropOpenChanged: if (dropOpen) lift()
     onSettingsOpenChanged: if (settingsOpen) lift()
     readonly property bool frontNeeded: menuUp || settingsOpen
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
@@ -259,6 +262,8 @@ Window {
             btOpen = true
         } else if (parts[0] === "media") {
             mediaOpen = true
+        } else if (parts[0] === "drop") {
+            dropOpen = true
         } else if (parts[0] === "edge") {
             /* Capture-only: move the bar *after* the desktop has settled.
                Starting up on an edge and moving to it are different code
@@ -298,6 +303,8 @@ Window {
             powerOpen = false
         } else if (mediaOpen) {
             mediaOpen = false
+        } else if (dropOpen) {
+            dropOpen = false
         } else if (wifiOpen) {
             wifiOpen = false
         } else if (btOpen) {
@@ -893,6 +900,25 @@ Window {
         onDismissed: win.mediaOpen = false
     }
 
+    DropPopup {
+        parent: win.deck
+        anchors.fill: parent
+        edge: Prefs.taskbarEdge
+        inset: win.barSize
+        visible: win.dropOpen
+        z: 61
+        onDismissed: win.dropOpen = false
+    }
+    Connections {
+        target: Drop
+        // Somebody is at the door, or the file manager has something to send.
+        function onWanted() {
+            win.launcherOpen = win.wifiOpen = win.mediaOpen = win.btOpen = false
+            win.dropOpen = true
+        }
+        function onFailed(message) { win.notify(message, true) }
+    }
+
     PowerMenu {
         parent: win.deck
         anchors.fill: parent
@@ -1124,6 +1150,8 @@ Window {
         powerOpen: win.powerOpen
         onMediaRequested: win.mediaOpen = !win.mediaOpen
         mediaOpen: win.mediaOpen
+        onDropRequested: win.dropOpen = !win.dropOpen
+        dropOpen: win.dropOpen
         wifiOpen: win.wifiOpen
         wifiAvailable: Network.available
         wifiConnected: win.wifiOn

@@ -1,0 +1,893 @@
+#!/usr/bin/python3 -I
+"""Files between this machine and the ones near it.
+
+    symbiote-drop FILE...     offer files; the shell asks who they are for
+    symbiote-drop --serve     what the shell runs. One JSON object per line:
+                              requests in, the whole state out.
+
+Two ways in, on one port:
+
+  * The LocalSend protocol, version 2, for phones and computers that have that
+    free app. They find each other by multicast. Traffic is encrypted, and the
+    certificate has to be the one the other side announced.
+  * A web page, for a phone with nothing installed: it scans the code on the
+    screen and sends or fetches files in its browser. The address ends in a
+    secret made for that occasion. Plain HTTP, because a certificate no browser
+    knows would only teach people to press "continue anyway".
+
+Nothing is accepted without a yes on this machine, the port is open in the
+firewall only while Drop is on, and it turns itself off. The certificate and
+the name on the network are new each time.
+
+AirDrop itself is not spoken here. It runs over a radio protocol of Apple's
+that ordinary Wi-Fi drivers cannot join.
+"""
+import hashlib
+import http.client
+import ipaddress
+import json
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import signal
+import socket
+import ssl
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlsplit
+
+PORT = int(os.environ.get("SYMBIOTE_DROP_PORT", 53317))
+GROUP = "224.0.0.167"
+API = "/api/localsend/v2/"
+ANSWER_SECONDS = 120
+PEER_SECONDS = 50
+ROOM = 200 << 20            # left free on the disk; on a live system it is memory
+CHUNK = 256 << 10
+PAGE = "/usr/share/symbiote/drop.html"
+
+
+def clean(text, limit=60):
+    """Someone else's text, safe to put on a screen."""
+    return "".join(c for c in str(text) if c.isprintable())[:limit].strip()
+
+
+def safe_parts(name):
+    """A file name from another machine, as path components that stay put."""
+    parts = []
+    for part in str(name).replace("\\", "/").split("/"):
+        part = "".join(c for c in part if c.isprintable()).strip().lstrip(".")
+        if part:
+            parts.append(part.encode()[:200].decode(errors="ignore"))
+    return parts[-6:] or ["file"]
+
+
+def lan():
+    """[(interface, address)] worth talking on: cable and Wi-Fi, not a VPN."""
+    out = []
+    try:
+        found = json.loads(subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True,
+                                          timeout=5).stdout or b"[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        found = []
+    for link in found:
+        name = link.get("ifname", "")
+        # A tunnel is point to point; what is left broadcasts.
+        if not {"UP", "BROADCAST"} <= set(link.get("flags", [])):
+            continue
+        if re.match(r"(docker|br-|veth|virbr|vmnet|tap)", name):
+            continue
+        for a in link.get("addr_info", []):
+            if a.get("local"):
+                out.append((name, a["local"]))
+    return out
+
+
+class Refused(Exception):
+    """Ends a request with this status."""
+    def __init__(self, status, message=""):
+        super().__init__(message)
+        self.status = status
+
+
+class Drop:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.out = threading.Lock()
+        self.changed = threading.Event()
+        self.alive = True
+
+        self.on = False
+        self.until = 0
+        self.server = None
+        self.udp = None
+        self.secret = ""
+        self.fingerprint = ""
+        self.address = ""
+        self.code = []
+        self.home = None        # holds the certificate while Drop is on
+        self.name = clean(socket.gethostname().split(".")[0]).capitalize() or "Symbiote"
+
+        self.peers = {}         # fingerprint -> dict
+        self.offer = []         # [{name, size, path}]
+        self.asks = {}          # id -> dict, with an Event under "said"
+        self.sessions = {}      # id -> dict
+        self.moves = {}         # id -> dict
+        self.error = ""
+        self.number = 0
+
+    # ── what the shell sees ────────────────────────────────────
+    def touch(self):
+        self.changed.set()
+
+    def fail(self, message):
+        with self.lock:
+            self.error = message
+        self.touch()
+
+    def state(self):
+        with self.lock:
+            return {
+                "on": self.on,
+                "until": int(self.until),
+                "name": self.name,
+                "address": self.address,
+                "code": self.code,
+                "peers": [{k: p[k] for k in ("id", "name", "kind", "model")}
+                          for p in sorted(self.peers.values(), key=lambda p: p["name"].lower())],
+                "offer": [{"name": f["name"], "size": f["size"]} for f in self.offer[:50]],
+                "offerCount": len(self.offer),
+                "offerSize": sum(f["size"] for f in self.offer),
+                "asks": [{"id": a["id"], "from": a["from"], "kind": a["kind"],
+                          "files": a["names"][:4], "count": len(a["names"]), "size": a["size"],
+                          "text": a["text"]} for a in self.asks.values()],
+                "moves": [dict(m) for m in self.moves.values()][-6:],
+                "error": self.error,
+            }
+
+    def report(self):
+        """Prints the state when it has changed, five times a second at most."""
+        last = None
+        while self.alive:
+            self.changed.wait(1)
+            self.changed.clear()
+            self.expire()
+            now = self.state()
+            if now != last:
+                last = now
+                with self.out:
+                    try:
+                        print(json.dumps(now), flush=True)
+                    except OSError:
+                        sys.stdout = open(os.devnull, "w")
+                        return
+                with self.lock:
+                    if self.error == now["error"]:
+                        self.error = ""     # said once
+            time.sleep(0.2)
+
+    def expire(self):
+        now = time.time()
+        with self.lock:
+            for key in [k for k, p in self.peers.items() if now - p["seen"] > PEER_SECONDS]:
+                del self.peers[key]
+            busy = self.asks or any(m["state"] == "moving" for m in self.moves.values())
+            over = self.on and self.until and now > self.until and not busy
+        if over:
+            self.hide()
+
+    def move(self, way, who, name, total):
+        with self.lock:
+            self.number += 1
+            m = {"id": str(self.number), "way": way, "with": who, "name": name,
+                 "done": 0, "total": total, "state": "waiting", "note": ""}
+            self.moves[m["id"]] = m
+            while len(self.moves) > 12:
+                del self.moves[next(iter(self.moves))]
+        self.touch()
+        return m
+
+    def settle(self, m, state, note=""):
+        with self.lock:
+            if m["state"] not in ("done", "failed", "stopped"):
+                m["state"], m["note"] = state, note
+        self.touch()
+
+    # ── on and off ─────────────────────────────────────────────
+    def me(self, **more):
+        return {"alias": self.name, "version": "2.0", "deviceModel": "Linux",
+                "deviceType": "desktop", "fingerprint": self.fingerprint,
+                "port": PORT, "protocol": "https", "download": False, **more}
+
+    def show(self, minutes=10):
+        with self.lock:
+            self.until = time.time() + minutes * 60 if minutes else 0
+            if self.on:
+                self.touch()
+                return self.announce()
+            self.home = tempfile.TemporaryDirectory(prefix="symbiote-drop-",
+                                                    dir=os.environ.get("XDG_RUNTIME_DIR"))
+            key, cert = self.home.name + "/key.pem", self.home.name + "/cert.pem"
+            try:
+                subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                                "-days", "30", "-subj", "/CN=Symbiote Drop", "-keyout", key,
+                                "-out", cert], check=True, capture_output=True, timeout=30)
+                tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                tls.load_cert_chain(cert, key)
+                with open(cert) as f:
+                    der = ssl.PEM_cert_to_DER_cert(f.read())
+                self.fingerprint = hashlib.sha256(der).hexdigest().upper()
+                self.server = Server(self, tls)
+            except (OSError, subprocess.SubprocessError) as e:
+                self.home.cleanup()
+                busy = isinstance(e, OSError) and e.errno == 98
+                return self.fail("Another program is using Drop's port" if busy
+                                 else "Drop could not start")
+            self.secret = secrets.token_urlsafe(6)
+            self.on = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.gate("start")
+        self.listen()
+        self.place()
+        self.touch()
+        threading.Thread(target=self.keep_calling, args=(self.server,), daemon=True).start()
+
+    def hide(self):
+        with self.lock:
+            if not self.on:
+                return
+            self.on = False
+            server, self.server = self.server, None
+            udp, self.udp = self.udp, None
+            asks, self.asks = list(self.asks.values()), {}
+            self.sessions.clear()
+            self.peers.clear()
+            self.address, self.code, self.offer = "", [], []
+            for m in self.moves.values():
+                if m["state"] in ("waiting", "moving"):
+                    m["state"], m["note"] = "stopped", ""
+        self.gate("stop")
+        for a in asks:
+            a["said"].set()
+        if udp:
+            udp.close()
+        server.shutdown()
+        server.server_close()
+        self.home.cleanup()
+        self.touch()
+
+    def gate(self, verb):
+        """The hole in the firewall; see symbiote-drop.service."""
+        try:
+            r = subprocess.run(["systemctl", "--no-ask-password", verb, "symbiote-drop.service"],
+                               capture_output=True, timeout=15)
+            ok = r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        if not ok and verb == "start":
+            self.fail("The firewall could not be opened, so nobody will reach this machine")
+
+    def place(self):
+        """Where the web page is, and the code that says so."""
+        found = lan()
+        address = f"http://{found[0][1]}:{PORT}/{self.secret}" if found else ""
+        with self.lock:
+            if address == self.address or not self.on:
+                return
+            self.address = address
+            self.code = []
+        if address:
+            try:
+                drawn = subprocess.run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", address],
+                                       capture_output=True, timeout=5, text=True).stdout
+                with self.lock:
+                    self.code = [line[::2].replace("#", "1").replace(" ", "0")
+                                 for line in drawn.splitlines() if line]
+            except (OSError, subprocess.SubprocessError):
+                pass
+        self.touch()
+
+    # ── finding each other ─────────────────────────────────────
+    def listen(self):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("", PORT))
+        except OSError:
+            return self.fail("Other devices cannot be found, but the code still works")
+        self.udp = s
+        threading.Thread(target=self.hear, args=(s,), daemon=True).start()
+
+    def hear(self, s):
+        while True:
+            try:
+                data, (address, _) = s.recvfrom(8192)
+            except OSError:
+                return
+            try:
+                said = json.loads(data)
+                known = self.meet(said, address)
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if known and (said.get("announce") or said.get("announcement")):
+                threading.Thread(target=self.reply, args=(known,), daemon=True).start()
+
+    def meet(self, said, address):
+        """Notes a device that made itself known. None for this one."""
+        mark = clean(said.get("fingerprint", ""), 128)
+        if not mark or mark == self.fingerprint or not ipaddress.ip_address(address).is_private:
+            return None
+        port = int(said.get("port") or PORT)
+        if not 0 < port < 65536:
+            return None
+        peer = {"id": mark, "name": clean(said.get("alias"), 40) or address,
+                "kind": clean(said.get("deviceType"), 12) or "desktop",
+                "model": clean(said.get("deviceModel") or "", 30),
+                "address": address, "port": port,
+                "https": said.get("protocol", "https") != "http", "seen": time.time()}
+        with self.lock:
+            if not self.on or (len(self.peers) > 60 and mark not in self.peers):
+                return None
+            self.peers[mark] = peer
+        self.touch()
+        return peer
+
+    def announce(self, first=True):
+        s = self.udp
+        if not s:
+            return
+        words = json.dumps(self.me(announce=first, announcement=first)).encode()
+        for _, address in lan():
+            here = socket.inet_aton(address)
+            try:
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                             struct.pack("4s4s", socket.inet_aton(GROUP), here))
+            except OSError:
+                pass    # already a member
+            try:
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, here)
+                s.sendto(words, (GROUP, PORT))
+            except OSError:
+                pass
+
+    def keep_calling(self, server):
+        for pause in (0.1, 0.5, 2):
+            self.announce()
+            time.sleep(pause)
+        while self.server is server:
+            self.announce()
+            self.place()
+            time.sleep(15)
+
+    def reply(self, peer):
+        try:
+            status, _ = self.request(peer, "register", self.me(), 5)
+            if status == 200:
+                return
+        except (OSError, http.client.HTTPException, Refused, ValueError):
+            pass
+        self.announce(first=False)
+
+    # ── sending ────────────────────────────────────────────────
+    def connect(self, peer, timeout):
+        if not peer["https"]:
+            return http.client.HTTPConnection(peer["address"], peer["port"], timeout=timeout)
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        tls.check_hostname = False
+        tls.verify_mode = ssl.CERT_NONE     # nobody signs these; checked below instead
+        c = http.client.HTTPSConnection(peer["address"], peer["port"], timeout=timeout, context=tls)
+        c.connect()
+        seen = hashlib.sha256(c.sock.getpeercert(binary_form=True)).hexdigest()
+        if seen.upper() != peer["id"].upper():
+            c.close()
+            raise Refused(0, "This is not the device that made itself known")
+        return c
+
+    def request(self, peer, path, body, timeout):
+        c = self.connect(peer, timeout)
+        try:
+            c.request("POST", API + path, json.dumps(body).encode(),
+                      {"Content-Type": "application/json"})
+            r = c.getresponse()
+            data = r.read(4 << 20)
+            return r.status, json.loads(data) if data.strip()[:1] == b"{" else {}
+        finally:
+            c.close()
+
+    def put_up(self, paths):
+        """Files to give away, folders opened out."""
+        found = []
+        for path in paths:
+            path = os.path.abspath(path)
+            top = os.path.dirname(path)
+            if os.path.isdir(path):
+                for folder, _, names in os.walk(path):
+                    found += [(os.path.relpath(os.path.join(folder, n), top),
+                               os.path.join(folder, n)) for n in sorted(names)]
+            else:
+                found.append((os.path.basename(path), path))
+        offer = []
+        for name, path in found[:5000]:
+            if os.path.isfile(path) and os.access(path, os.R_OK):
+                offer.append({"name": name, "path": path, "size": os.path.getsize(path)})
+        with self.lock:
+            self.offer = offer
+        if not offer:
+            return self.fail("Nothing there that can be sent")
+        self.show()
+        self.touch()
+
+    def send(self, to):
+        with self.lock:
+            peer, files = self.peers.get(to), list(self.offer)
+        if not peer or not files:
+            return
+        name = files[0]["name"] if len(files) == 1 else f"{len(files)} files"
+        m = self.move("out", peer["name"], name, sum(f["size"] for f in files))
+        try:
+            self.deliver(peer, files, m)
+        except Refused as e:
+            self.settle(m, "failed", str(e))
+        except (OSError, http.client.HTTPException, ValueError):
+            self.settle(m, "failed", "The connection was lost")
+
+    def deliver(self, peer, files, m):
+        listed = {str(i): {"id": str(i), "fileName": f["name"], "size": f["size"],
+                           "fileType": mimetypes.guess_type(f["name"])[0]
+                           or "application/octet-stream"}
+                  for i, f in enumerate(files)}
+        status, answer = self.request(peer, "prepare-upload",
+                                      {"info": self.me(), "files": listed}, ANSWER_SECONDS + 15)
+        if status == 204:
+            return self.settle(m, "done")
+        if status != 200:
+            raise Refused(0, {401: "It asks for a PIN, which Drop cannot give",
+                              403: "Declined", 409: "It is busy with another transfer",
+                              429: "It has had too many requests"}.get(status, "It refused"))
+        session, wanted = str(answer.get("sessionId", "")), answer.get("files") or {}
+        chosen = [(i, f) for i, f in enumerate(files) if str(i) in wanted]
+        with self.lock:
+            m["total"] = sum(f["size"] for _, f in chosen)
+            if m["state"] == "waiting":
+                m["state"] = "moving"
+        self.touch()
+        for i, f in chosen:
+            where = (f"upload?sessionId={quote(session)}&fileId={i}"
+                     f"&token={quote(str(wanted[str(i)]))}")
+            c = self.connect(peer, 60)
+            try:
+                with open(f["path"], "rb") as body:
+                    c.putrequest("POST", API + where)
+                    c.putheader("Content-Type", listed[str(i)]["fileType"])
+                    c.putheader("Content-Length", str(f["size"]))
+                    c.endheaders()
+                    left = f["size"]
+                    while left:
+                        data = body.read(min(CHUNK, left))
+                        if not data:
+                            raise Refused(0, f["name"] + " changed while it was being sent")
+                        if m["state"] == "stopped" or not self.on:
+                            self.request(peer, "cancel?sessionId=" + quote(session), {}, 5)
+                            return self.settle(m, "stopped")
+                        c.send(data)
+                        left -= len(data)
+                        m["done"] += len(data)
+                        self.touch()
+                if c.getresponse().status != 200:
+                    raise Refused(0, "It stopped the transfer")
+            finally:
+                c.close()
+        self.settle(m, "done")
+
+    # ── receiving ──────────────────────────────────────────────
+    @staticmethod
+    def downloads():
+        try:
+            path = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True,
+                                  timeout=5).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            path = ""
+        home = os.path.expanduser("~")
+        if not path or os.path.realpath(path) == os.path.realpath(home):
+            path = os.path.join(home, "Downloads")
+        os.makedirs(path, exist_ok=True)
+        return os.path.realpath(path)
+
+    def ask(self, address, who, kind, files, gone=lambda: False):
+        """Puts the question on the screen and waits. A session, or Refused."""
+        if not isinstance(files, dict) or not 0 < len(files) <= 5000:
+            raise Refused(400, "no files")
+        listed = {}
+        for key, f in files.items():
+            size = int(f.get("size") or 0)
+            if size < 0:
+                raise Refused(400, "bad size")
+            listed[str(key)] = {"parts": safe_parts(f.get("fileName")), "size": size,
+                                "token": secrets.token_urlsafe(16), "state": "new"}
+        size = sum(f["size"] for f in listed.values())
+        who = clean(who, 40) or address
+        first = next(iter(files.values()))
+        text = clean(first.get("preview") or "", 200) if len(files) == 1 else ""
+        with self.lock:
+            if not self.on:
+                raise Refused(403)
+            if len(self.asks) >= 3 or any(a["address"] == address for a in self.asks.values()):
+                raise Refused(409, "busy")
+            self.number += 1
+            a = {"id": str(self.number), "from": who, "kind": clean(kind, 12), "size": size,
+                 "names": ["/".join(f["parts"]) for f in listed.values()], "text": text,
+                 "address": address, "said": threading.Event(), "yes": False}
+            room = shutil.disk_usage(self.downloads()).free - ROOM
+            if size > room:
+                self.error = f"{who} wants to send more than there is room for"
+                self.changed.set()
+                raise Refused(507, "no room")
+            self.asks[a["id"]] = a
+        self.touch()
+        end = time.time() + ANSWER_SECONDS
+        while not a["said"].wait(0.5):
+            if time.time() > end or gone():
+                break
+        with self.lock:
+            self.asks.pop(a["id"], None)
+            if not a["yes"] or not self.on:
+                self.changed.set()
+                raise Refused(403, "declined")
+            name = a["names"][0] if len(listed) == 1 else f"{len(listed)} files"
+            session = {"id": secrets.token_urlsafe(16), "address": address, "files": listed,
+                       "move": self.move("in", who, name, size)}
+            session["move"]["state"] = "moving"
+            self.sessions[session["id"]] = session
+        return session
+
+    def take(self, query, address, read):
+        """One file of a session, from `read` to the Downloads folder."""
+        with self.lock:
+            s = self.sessions.get(query.get("sessionId", ""))
+            f = s and s["files"].get(query.get("fileId", ""))
+            if not f or s["address"] != address \
+                    or not secrets.compare_digest(f["token"], query.get("token", "")):
+                raise Refused(403)
+            if f["state"] != "new":
+                raise Refused(409)
+            f["state"] = "moving"
+        m = s["move"]
+        top = self.downloads()
+        folder = os.path.join(top, *f["parts"][:-1])
+        temporary = None
+        try:
+            if os.path.commonpath([top, os.path.realpath(folder)]) != top:
+                raise Refused(403)
+            os.makedirs(folder, exist_ok=True)
+            handle, temporary = tempfile.mkstemp(prefix=".drop-", dir=folder)
+            left = f["size"]
+            with os.fdopen(handle, "wb") as out:
+                while True:
+                    data = read(CHUNK)
+                    if not data:
+                        break
+                    left -= len(data)
+                    if left < 0:
+                        raise Refused(400, "longer than it said")
+                    if m["state"] == "stopped" or not self.on:
+                        raise Refused(403, "stopped")
+                    out.write(data)
+                    m["done"] += len(data)
+                    self.touch()
+            if left:
+                raise Refused(400, "shorter than it said")
+            os.chmod(temporary, 0o644)
+            # link() refuses to write over anything, which is the point of it.
+            stem, dot = os.path.splitext(f["parts"][-1])
+            for n in range(1000):
+                name = f["parts"][-1] if not n else f"{stem} ({n}){dot}"
+                try:
+                    os.link(temporary, os.path.join(folder, name))
+                    break
+                except FileExistsError:
+                    continue
+            with self.lock:
+                f["state"] = "done"
+                if all(x["state"] == "done" for x in s["files"].values()):
+                    self.sessions.pop(s["id"], None)
+                    self.settle(m, "done")
+        except (OSError, Refused) as e:
+            with self.lock:
+                self.sessions.pop(s["id"], None)
+            full = isinstance(e, OSError) and e.errno == 28
+            self.settle(m, "failed", "The disk is full" if full else "It was cut short")
+            raise
+        finally:
+            if temporary:
+                os.unlink(temporary)
+
+    def cancel(self, session, address):
+        with self.lock:
+            for a in self.asks.values():
+                if a["address"] == address:
+                    a["said"].set()
+            s = self.sessions.get(session)
+            if s and s["address"] == address:
+                del self.sessions[session]
+                self.settle(s["move"], "stopped", "They stopped it")
+
+    # ── what the shell asks for ────────────────────────────────
+    def obey(self, line):
+        said = json.loads(line)
+        what = said.get("do")
+        if what == "show":
+            self.show(said.get("minutes", 10))
+        elif what == "hide":
+            self.hide()
+        elif what == "offer":
+            self.put_up([str(p) for p in said.get("paths", [])])
+        elif what == "withdraw":
+            with self.lock:
+                self.offer = []
+        elif what == "send":
+            threading.Thread(target=self.send, args=(said.get("to"),), daemon=True).start()
+        elif what == "answer":
+            with self.lock:
+                a = self.asks.get(said.get("id"))
+                if a:
+                    a["yes"] = said.get("yes") is True
+                    a["said"].set()
+        elif what == "stop":
+            m = self.moves.get(said.get("id"))
+            if m:
+                self.settle(m, "stopped")
+        self.touch()
+
+    def run(self):
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        threading.Thread(target=self.report, daemon=True).start()
+        self.touch()
+        try:
+            for line in sys.stdin:      # ends when the shell does
+                try:
+                    self.obey(line)
+                except (ValueError, AttributeError, TypeError):
+                    pass
+        finally:
+            self.hide()
+            self.alive = False
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, drop, tls):
+        self.drop, self.tls = drop, tls
+        self.slots = threading.BoundedSemaphore(24)
+        super().__init__(("", PORT), Handler)
+
+    def verify_request(self, request, client_address):
+        # The firewall says the same; this holds where it is switched off.
+        return ipaddress.ip_address(client_address[0]).is_private
+
+    def process_request_thread(self, request, client_address):
+        """Encrypted or not is told by the first byte."""
+        if not self.slots.acquire(blocking=False):
+            return self.shutdown_request(request)
+        try:
+            request.settimeout(30)
+            if request.recv(1, socket.MSG_PEEK) == b"\x16":
+                request = self.tls.wrap_socket(request, server_side=True)
+            self.finish_request(request, client_address)
+        except (OSError, ValueError):
+            pass
+        finally:
+            self.shutdown_request(request)
+            self.slots.release()
+
+    def handle_error(self, request, client_address):
+        pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "Drop"
+    sys_version = ""
+
+    def log_message(self, *args):
+        pass
+
+    @property
+    def drop(self):
+        return self.server.drop
+
+    def answer(self, status, body=b"", kind="application/json", **headers):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body).encode()
+        self.send_response(status)
+        if status != 204:
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for key, value in headers.items():
+            self.send_header(key.replace("_", "-"), value)
+        self.end_headers()
+        if status != 204:
+            self.wfile.write(body)
+
+    def reader(self):
+        """read(n) over the body, however its length is told."""
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            left = [0]
+
+            def read(n):
+                if left[0] == 0:
+                    size = int(self.rfile.readline(64).split(b";")[0].strip() or b"0", 16)
+                    if size == 0:
+                        self.rfile.readline(1024)
+                        left[0] = -1
+                    else:
+                        left[0] = size
+                if left[0] < 0:
+                    return b""
+                data = self.rfile.read(min(n, left[0]))
+                left[0] -= len(data)
+                if left[0] == 0:
+                    self.rfile.readline(8)
+                return data
+            return read
+        rest = [max(0, int(self.headers.get("Content-Length") or 0))]
+
+        def read(n):
+            data = self.rfile.read(min(n, rest[0])) if rest[0] else b""
+            rest[0] -= len(data)
+            return data
+        return read
+
+    def words(self):
+        read, body = self.reader(), b""
+        while len(body) < 4 << 20:
+            data = read(CHUNK)
+            if not data:
+                break
+            body += data
+        return json.loads(body) if body else {}
+
+    def gone(self):
+        """Whether a browser has given up waiting. Not told for encrypted ones."""
+        if isinstance(self.connection, ssl.SSLSocket):
+            return False
+        try:
+            return self.connection.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT) == b""
+        except BlockingIOError:
+            return False
+        except OSError:
+            return True
+
+    def handle_one(self, act):
+        self.close_connection = self.command == "POST"
+        try:
+            act()
+        except Refused as e:
+            self.answer(e.status or 500, {"message": str(e)}, Connection="close")
+            self.close_connection = True
+        except (ValueError, TypeError, AttributeError, KeyError):
+            self.answer(400, {"message": "bad request"}, Connection="close")
+            self.close_connection = True
+
+    def do_GET(self):
+        self.handle_one(self.get)
+
+    def do_POST(self):
+        self.handle_one(self.post)
+
+    def page(self, path):
+        """The part of a web address after the secret, or None."""
+        parts = path.split("/", 2)
+        if self.drop.secret and secrets.compare_digest(parts[1].encode(), self.drop.secret.encode()):
+            return parts[2] if len(parts) > 2 else ""
+        return None
+
+    def get(self):
+        url = urlsplit(self.path)
+        if url.path in (API + "info", "/api/localsend/v1/info"):
+            return self.answer(200, self.drop.me())
+        rest = self.page(url.path)
+        if rest is None:
+            return self.answer(404, b"Scan the code on the screen.\n", "text/plain")
+        if rest == "":
+            with open(PAGE, "rb") as f:
+                return self.answer(200, f.read(), "text/html; charset=utf-8",
+                                   Content_Security_Policy="default-src 'none'; connect-src 'self'; "
+                                   "style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                                   "frame-ancestors 'none'")
+        with self.drop.lock:
+            offer = list(self.drop.offer)
+        if rest == "state":
+            return self.answer(200, {"name": self.drop.name, "files": [
+                {"name": f["name"], "size": f["size"]} for f in offer]})
+        if rest.startswith("file/"):
+            i = int(rest[5:])
+            if not 0 <= i < len(offer):
+                raise Refused(404)
+            return self.hand_over(offer[i])
+        raise Refused(404)
+
+    def hand_over(self, f):
+        with open(f["path"], "rb") as body:
+            size = os.fstat(body.fileno()).st_size
+            m = self.drop.move("out", "the web page", f["name"], size)
+            m["state"] = "moving"
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(f["name"])[0]
+                             or "application/octet-stream")
+            self.send_header("Content-Length", str(size))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''"
+                             + quote(os.path.basename(f["name"])))
+            self.end_headers()
+            self.close_connection = True
+            try:
+                while m["done"] < size:
+                    data = body.read(min(CHUNK, size - m["done"]))
+                    if not data or m["state"] == "stopped":
+                        break
+                    self.wfile.write(data)
+                    m["done"] += len(data)
+                    self.drop.touch()
+            finally:
+                self.drop.settle(m, "done" if m["done"] == size else "failed",
+                                 "" if m["done"] == size else "It was cut short")
+
+    def post(self):
+        url = urlsplit(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        address = self.client_address[0]
+        web = self.page(url.path)
+        if url.path.startswith(API):
+            what = url.path[len(API):]
+        elif web is not None:
+            what = web
+        else:
+            raise Refused(404)
+
+        if what == "register":
+            self.drop.meet(self.words(), address)
+            return self.answer(200, self.drop.me())
+        if what == "prepare-upload":
+            said = self.words()
+            who = said.get("info") or {}
+            s = self.drop.ask(address, who.get("alias") if web is None else "A web browser",
+                              who.get("deviceType", ""), said.get("files"), self.gone)
+            return self.answer(200, {"sessionId": s["id"],
+                                     "files": {k: f["token"] for k, f in s["files"].items()}})
+        if what == "upload":
+            self.drop.take(query, address, self.reader())
+            return self.answer(200)
+        if what == "cancel":
+            self.drop.cancel(query.get("sessionId", ""), address)
+            return self.answer(200)
+        raise Refused(404)
+
+
+def offer(paths):
+    """Hands the files to the shell, which has the screen to ask on."""
+    paths = [os.path.abspath(p) for p in paths]
+    done = subprocess.run(["busctl", "--user", "call", "org.symbiote.Shell", "/drop",
+                           "org.symbiote.Drop", "Offer", "as", str(len(paths)), *paths],
+                          capture_output=True, text=True)
+    if done.returncode:
+        sys.exit("symbiote-drop: the desktop is not answering\n" + done.stderr)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--serve"]:
+        Drop().run()
+    elif len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
+        offer(sys.argv[1:])
+    else:
+        print(__doc__.split("\n\nTwo ways")[0])

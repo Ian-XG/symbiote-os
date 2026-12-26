@@ -89,6 +89,39 @@ the bar, whichever edge it is on. The window list takes whatever is left between
 ends and scrolls inside itself, so it can no longer be squeezed out by pinning
 one more thing.
 
+### Dark, and easy on the eyes at night
+
+It starts light. The moon in the tray turns the whole system dark: the shell,
+window frames, terminals already open, GTK apps, the lock screen. Settings →
+Night also has:
+
+- **Night shift**, which warms the screen, always or between two times.
+- **Low blue** and **No blue**, stronger filters for late hours.
+- **Night mode**, which goes dark, warms and dims together.
+
+The filter adjusts the screen's own colour curves. Where a graphics driver does
+not allow that, as in most virtual machines, a tinted layer stands in for it
+and Settings says so.
+
+### Drop
+
+Files to and from the phone on the table: the arrows in the tray, or right-click
+in Files → Scripts → Send with Drop.
+
+- **Nothing to install:** the phone's camera reads the code on the screen and
+  opens a page that sends and receives. That page is plain HTTP, so use it on a
+  network you trust.
+- **With [LocalSend](https://localsend.org)**, free for iPhone, Android, Mac,
+  Windows and Linux: devices find each other, and the transfer is encrypted.
+
+Nothing arrives without a yes on this machine. The port is closed until Drop is
+switched on, opens to local addresses only, and closes again after ten minutes.
+
+It does not speak AirDrop. That runs over a radio protocol of Apple's which
+needs a Wi-Fi card that can listen and inject at the same time, and the open
+implementation of it cannot tell who is sending. An iPhone uses either of the
+two ways above.
+
 ## Architecture
 
 ```
@@ -161,7 +194,8 @@ QTSCALE=2 SIZE=1440x900 make qt-shot   # as it looks on a HiDPI panel
 OPEN=settings make qt-shot             # with a panel open
 OPEN=settings:TASKBAR make qt-shot     # on a particular section
 OPEN=launcher:tools make qt-shot       # in the tools drawer
-OPEN=media make qt-shot                # volume and brightness
+OPEN=media make qt-shot                # volume, brightness and night
+OPEN=drop make qt-shot                 # Drop
 ```
 
 ### Changing the mark
@@ -224,6 +258,8 @@ quietly evaporate are worse than settings that tell you they will.
 
 - Inbound traffic is denied by default (`nftables`); outbound is unrestricted,
   since the toolset exists to reach out. Established connections come back in.
+- Drop opens one port to local addresses while it is on. polkit lets the
+  operator start and stop that one unit, and no other.
 - AppArmor profiles are enabled.
 - SSH is masked. There is no remote entry point.
 - polkit grants the operator NetworkManager, BlueZ, udisks2 and shutdown —
