@@ -29,16 +29,15 @@ Item {
 
         Item {
             id: head
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
             height: 20
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "BLUETOOTH"
+                text: "Bluetooth"
                 color: Theme.accent
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
-                font.letterSpacing: Theme.trackWider
             }
 
             Item {
@@ -50,7 +49,7 @@ Item {
                     anchors.centerIn: parent
                     text: "×"
                     color: closeHover.hovered ? Theme.accent : Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeMd
                 }
             }
@@ -59,8 +58,8 @@ Item {
         BluetoothPanel {
             anchors {
                 top: head.bottom; topMargin: 4
-                left: parent.left; leftMargin: 16
-                right: parent.right; rightMargin: 16
+                left: parent.left; leftMargin: 18
+                right: parent.right; rightMargin: 18
                 bottom: parent.bottom; bottomMargin: 16
             }
             clip: true

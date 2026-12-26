@@ -92,9 +92,11 @@ jobs:
           # A version from the commit marker names the release "Symbiote OS
           # X.Y.Z" and tags it vX.Y.Z; without one it falls back to the build
           # number, so an ordinary [iso] build still publishes, just unnamed.
+          # `|| true` because no marker means grep finds nothing, and under
+          # pipefail that used to end the job after the image was built.
           ver=$(printf '%s' "$COMMIT_MSG" \
                 | grep -oE '\[release:[0-9]+\.[0-9]+\.[0-9]+\]' | head -1 \
-                | sed -E 's/.*\[release:([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/')
+                | sed -E 's/.*\[release:([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/' || true)
           if [ -n "$ver" ]; then
             echo "reltag=v$ver" >> "$GITHUB_OUTPUT"
             echo "relname=Symbiote OS $ver" >> "$GITHUB_OUTPUT"

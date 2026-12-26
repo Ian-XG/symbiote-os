@@ -1,72 +1,93 @@
 import QtQuick
 import Symbiote
 
-/* A row of mutually exclusive boxes. Right for two to four options; past that
-   use HudDropdown, which is why that exists.
-
-   Lifted out of SettingsWindow so the Wi-Fi and Bluetooth panels can use the
-   same control instead of each growing their own. */
-Row {
+/* One choice out of a few, with a thumb that slides to it. Right for two to
+   four options; past that use HudDropdown, which is why that exists. */
+Item {
     id: seg
 
-    /** [{ v: "toxin", t: "TOXIN GREEN" }, …] */
+    /** [{ v: "compact", t: "Compact" }, …] */
     property var options: []
     property string current: ""
     property bool enabled: true
     signal picked(string v)
 
-    spacing: 6
+    readonly property int at: {
+        for (var i = 0; i < options.length; i++)
+            if (options[i].v === current) return i
+        return -1
+    }
+    readonly property real cell: widest.width + 26
+
+    implicitWidth: cell * options.length + 4
+    implicitHeight: Theme.ctrlHeight
+    width: implicitWidth
+    height: implicitHeight
+    opacity: enabled ? 1 : 0.4
+
+    activeFocusOnTab: enabled
+    Keys.onLeftPressed: if (at > 0) picked(options[at - 1].v)
+    Keys.onRightPressed: if (at < options.length - 1) picked(options[at + 1].v)
+
+    TextMetrics {
+        id: widest
+        font.family: Theme.face
+        font.pixelSize: Theme.sizeXs
+        text: {
+            var w = ""
+            for (var i = 0; i < seg.options.length; i++)
+                if (seg.options[i].t.length > w.length) w = seg.options[i].t
+            return w
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: "transparent"
+        border.width: 1
+        border.color: seg.activeFocus ? Theme.accent : Theme.hairline
+    }
+    Rectangle {
+        visible: seg.at >= 0
+        x: 2 + seg.at * seg.cell
+        y: 2
+        width: seg.cell
+        height: parent.height - 4
+        radius: height / 2
+        color: Theme.accent
+        Behavior on x { NumberAnimation { duration: Prefs.dur(260); easing.type: Easing.OutBack
+                                          easing.overshoot: 0.9 } }
+    }
 
     Repeater {
         model: seg.options
 
-        /* Addressed by id, not by walking `parent`. A Repeater reparents its
-           delegates to the Row, so `parent.parent` landed on the row above and
-           the comparison was against undefined — no segment ever showed as
-           selected, including the accent the shell was actually using. */
+        /* Addressed by id, not by walking `parent`: one level out and the
+           comparison is against undefined, which marks nothing as selected
+           and says nothing about it. */
         delegate: Item {
-            id: cell
+            id: cellItem
             required property var modelData
-            readonly property bool on: cell.modelData.v === seg.current
+            required property int index
+            readonly property bool on: index === seg.at
 
-            width: segLabel.implicitWidth + 22
-            height: Theme.ctrlHeight
+            x: 2 + index * seg.cell
+            width: seg.cell
+            height: seg.height
 
-            HoverHandler { id: segHover; enabled: seg.enabled; cursorShape: Qt.PointingHandCursor }
-            TapHandler { enabled: seg.enabled; onTapped: seg.picked(cell.modelData.v) }
-
-            Rectangle {
-                anchors.fill: parent
-                color: cell.on ? Theme.tint(0.12)
-                     : segHover.hovered ? Theme.tint(0.06) : "transparent"
-                border.width: 1
-                border.color: !seg.enabled ? Theme.line
-                            : cell.on ? Theme.accent
-                            : segHover.hovered ? Theme.textMuted : Theme.line
-                Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-                Behavior on border.color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
+            HoverHandler { id: over; enabled: seg.enabled; cursorShape: Qt.PointingHandCursor }
+            TapHandler {
+                enabled: seg.enabled
+                onTapped: { if (!cellItem.on) Fx.burst(cellItem, 12); seg.picked(cellItem.modelData.v) }
             }
-
-            // A rule under the chosen one, so selection survives being read in
-            // a hurry: the tint alone is a shade apart from the hover state.
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 2
-                color: Theme.accent
-                opacity: cell.on ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
-            }
-
             Text {
-                id: segLabel
                 anchors.centerIn: parent
-                text: cell.modelData.t
-                color: !seg.enabled ? Theme.line
-                     : cell.on ? Theme.accent
-                     : segHover.hovered ? Theme.textBody : Theme.textMuted
-                font.family: Theme.mono
-                font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
+                text: cellItem.modelData.t
+                color: cellItem.on ? Theme.paper : over.hovered ? Theme.accent : Theme.textMuted
+                font.family: Theme.face
+                font.pixelSize: Theme.sizeXs
+                Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }
             }
         }
     }

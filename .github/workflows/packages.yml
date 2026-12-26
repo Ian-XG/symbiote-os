@@ -53,6 +53,13 @@ jobs:
           missing=0
           for list in distro/config/package-lists/*.list.chroot; do
             echo "── $list"
+            # live-build hands the whole file to printf as its format, comments
+            # included. A stray percent sign or backslash cuts the list short
+            # there, and everything below it is left out without an error.
+            if grep -nE '%|\\' "$list"; then
+              echo "   BAD   % and \\ are not allowed here, not even in a comment"
+              missing=$((missing + 1))
+            fi
             # Same parse live-build does: skip blanks and whole-line comments.
             # Trailing comments are NOT stripped by live-build either, so a
             # line carrying one is itself an error worth catching here.
@@ -86,7 +93,7 @@ jobs:
           done
           echo
           if [ "$missing" -gt 0 ]; then
-            echo "$missing package name(s) do not resolve in trixie."
+            echo "$missing problem(s) in the package lists."
             exit 1
           fi
           echo "every package resolves."

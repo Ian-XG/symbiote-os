@@ -14,7 +14,18 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Symbiote
 export MOZ_ENABLE_WAYLAND=1
+# libadwaita asks the desktop portal whether it is dark, and the portal here has
+# nobody to answer that. Without this it stops there and stays light; with it, it
+# reads the setting that symbiote-theme writes, and follows it while open.
+export ADW_DISABLE_PORTAL=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
+
+# Debian leaves these out for ordinary users, and john, arp-scan and tcpdump
+# live there: "command not found" for tools that are installed.
+case ":$PATH:" in
+	*:/usr/sbin:*) ;;
+	*) export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin" ;;
+esac
 
 mkdir -p "$XDG_RUNTIME_DIR"
 
@@ -50,6 +61,23 @@ done
 # picking "the last driver found" is a coin toss, and picking the card that is
 # not wired to the panel gets you a working compositor drawing to nothing.
 # So: prefer the card that actually has a connected output.
+#
+# A card is only believed to be a GPU if it has a render node. This used to be
+# a list of three virtual cards by name, and everything not on it was taken for
+# hardware: QEMU's bochs-drm, Hyper-V, and simpledrm, which is what a real
+# machine gets when the kernel has no driver for its GPU. Those then drew the
+# shaders on the processor; in an emulated machine that crashed the desktop
+# before its first frame, and anywhere it is slow.
+is_gpu() {
+	case "$(basename "$(readlink -f "$1/device/driver")")" in
+		# These do have a render node, but their EGL is unreliable.
+		vmwgfx|vboxvideo|virtio_gpu|virtio-pci) return 1 ;;
+	esac
+	for node in "$1"/device/drm/renderD*; do
+		[ -e "$node" ] && return 0
+	done
+	return 1
+}
 gpu=""
 gpu_card=""
 for conn in /sys/class/drm/card*-*; do
@@ -66,10 +94,12 @@ for conn in /sys/class/drm/card*-*; do
 		''|*[!0-9]*) ;;
 		*) [ "$mode_w" -gt "${panel_w:-0}" ] && panel_w=$mode_w ;;
 	esac
-	case "$drv" in
-		vmwgfx|vboxvideo|virtio_gpu) ;;
-		*) gpu="$drv"; gpu_card=$(basename "$card") ;;
-	esac
+	if is_gpu "$card"; then
+		gpu="$drv"
+		gpu_card=$(basename "$card")
+	else
+		echo "$drv is not a GPU"
+	fi
 done
 
 # Fall back to any render node if no connector reported itself connected.
@@ -79,7 +109,7 @@ if [ -z "$gpu" ]; then
 		drv=$(basename "$(readlink -f "$node/device/driver")")
 		echo "drm render node: $drv"
 		case "$drv" in
-			vmwgfx|vboxvideo|virtio_gpu) ;;
+			vmwgfx|vboxvideo|virtio_gpu|virtio-pci) ;;
 			*) gpu="$drv" ;;
 		esac
 	done
@@ -143,6 +173,8 @@ if [ "$use_software" = "1" ]; then
 	# rasteriser; this is the equivalent switch.
 	export QT_QUICK_BACKEND=software
 	export QT_OPENGL=software
+	# And for GTK: Files draws through OpenGL as well, and went down with it.
+	export GSK_RENDERER=cairo
 	export LIBGL_ALWAYS_SOFTWARE=1
 else
 	echo "using hardware rendering via $gpu"

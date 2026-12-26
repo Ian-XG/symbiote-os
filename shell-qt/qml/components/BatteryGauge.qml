@@ -6,8 +6,8 @@ import Symbiote
  *
  * It used to be the digits "77%" in grey next to the clock, which reads the
  * same at 77% and at 7% — the one moment the number matters is the one moment
- * it does not stand out. Here the cell fills and drains, the colour changes at
- * the thresholds that mean something, and charging is a bolt rather than a
+ * it does not stand out. Here the cell fills and drains, the reading is
+ * reversed out of a black bar once it is low, and charging is a bolt rather than a
  * word buried in a tooltip nobody opens. */
 Item {
     id: root
@@ -22,39 +22,15 @@ Item {
     readonly property bool low: percent <= 20 && !charging
     readonly property bool critical: percent <= 10 && !charging
 
-    /* Amber for low, via the same token every other "attention" uses.
-       This read Theme.accentBright, which is the brighter green -- so a
-       battery under 20% glowed harder than a healthy one. The note below was
-       written when the palette had no amber and claimed the problem was fixed
-       at the source; it was fixed for everything that goes through
-       Theme.stateColor, and this component does not, so the one place the
-       fault was first noticed kept it. */
-    readonly property color tint: critical ? Theme.alert
-                                : low ? Theme.warn
-                                : charging ? Theme.accent
-                                : Theme.textBody
+    readonly property color tint: Theme.accent
 
-    implicitWidth: cell.width + cap.width + (showLabel ? label.width + 7 : 0)
+    implicitWidth: cell.width + cap.width + (showLabel ? label.width + 6 : 0)
     implicitHeight: 14
-
-    /* Running low pulses, as well as changing colour.
-       This note used to say colour could not carry the warning at all: the
-       "attention" shade was a brighter green than the healthy one, so a nearly
-       flat battery glowed like a compliment. That is fixed at the source --
-       attention is amber now -- and the pulse stays because motion says the
-       same thing again, and says it to someone who cannot tell the two hues
-       apart. */
-    SequentialAnimation on opacity {
-        running: root.low && root.present && Prefs.motionOn
-        loops: Animation.Infinite
-        NumberAnimation { to: 0.45; duration: Theme.durPulse / 2 }
-        NumberAnimation { to: 1.0;  duration: Theme.durPulse / 2 }
-    }
 
     Rectangle {
         id: cell
-        width: 26
-        height: 13
+        width: 22
+        height: 10
         anchors.verticalCenter: parent.verticalCenter
         color: "transparent"
         border.width: 1
@@ -67,7 +43,7 @@ Item {
             height: parent.height - 4
             width: Math.max(1, (parent.width - 4) * Math.max(0, Math.min(100, root.percent)) / 100)
             color: root.tint
-            opacity: root.charging ? 0.45 : 0.85
+            opacity: root.charging ? 0.45 : 1
             Behavior on width { NumberAnimation { duration: Theme.durMed
                                                   easing.type: Easing.OutCubic } }
 
@@ -92,19 +68,19 @@ Item {
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 PathPolyline {
-                    path: [Qt.point(15, 2), Qt.point(11, 7),
-                           Qt.point(14, 7), Qt.point(11, 11)]
+                    path: [Qt.point(12, 1), Qt.point(9, 5),
+                           Qt.point(13, 5), Qt.point(10, 9)]
                 }
             }
             ShapePath {
                 strokeColor: Theme.accent
-                strokeWidth: 1.2
+                strokeWidth: 1
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 PathPolyline {
-                    path: [Qt.point(15, 2), Qt.point(11, 7),
-                           Qt.point(14, 7), Qt.point(11, 11)]
+                    path: [Qt.point(12, 1), Qt.point(9, 5),
+                           Qt.point(13, 5), Qt.point(10, 9)]
                 }
             }
         }
@@ -115,17 +91,15 @@ Item {
         id: cap
         anchors { left: cell.right; verticalCenter: parent.verticalCenter }
         width: 2
-        height: 5
+        height: 4
         color: root.tint
     }
 
-    Text {
+    StateTag {
         id: label
         visible: root.showLabel
-        anchors { left: cap.right; leftMargin: 7; verticalCenter: parent.verticalCenter }
+        anchors { left: cap.right; leftMargin: 6; verticalCenter: parent.verticalCenter }
         text: root.present ? root.percent + "%" : "AC"
-        color: root.tint
-        font.family: Theme.mono
-        font.pixelSize: Theme.size2xs
+        state_: root.critical ? "critical" : root.low ? "attention" : "ok"
     }
 }

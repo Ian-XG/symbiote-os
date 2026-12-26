@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Symbiote
 
 /* Folders and apps on the wallpaper. Single click opens — double click is the
@@ -7,7 +6,7 @@ import Symbiote
    that only highlighted made the icons feel broken. */
 Column {
     id: root
-    spacing: 10
+    spacing: 6
 
     property var items: {
         var out = []
@@ -46,8 +45,8 @@ Column {
         Item {
             id: cell
             required property var modelData
-            width: 96
-            height: 88
+            width: 76
+            height: 70
 
             readonly property bool isOpen: root.openIds.indexOf(modelData.id) !== -1
             readonly property bool isStarting: root.startingIds.indexOf(modelData.id) !== -1
@@ -64,32 +63,32 @@ Column {
                 }
             }
 
-            Rectangle {
+            /* No tile behind it. The icon is a shape with its own outline, and
+               a frame round every one turns a column of things into a column of
+               boxes. Selecting one fills in behind it. */
+            Item {
                 id: frame
-                width: 62; height: 62
+                width: 46; height: 42
                 anchors.horizontalCenter: parent.horizontalCenter
-                color: cell.selected ? Theme.tint(0.14)
-                     : cell.lit ? Theme.tint(0.08) : Theme.tint(0.02)
-                border.width: cell.selected ? 1 : 0
-                border.color: Theme.accent
-                Behavior on color { ColorAnimation { duration: Theme.durFast } }
 
-                Brackets {
-                    size: 9
-                    color: cell.lit ? Theme.accent : Theme.line
+                ScanFill {
+                    radius: 10
+                    level: cell.selected ? 1 : 0
+                    Behavior on level { NumberAnimation { duration: Prefs.dur(180) } }
                 }
-
                 AppIcon {
+                    id: icon
                     anchors.centerIn: parent
-                    /* 30 in a 62px frame left the glyph sitting in the middle
-                       of a lot of nothing -- under half the tile, so the frame
-                       read as the object and the icon as a detail inside it.
-                       36 is about the ratio a tiled icon usually wants. */
-                    width: 36; height: 36
+                    width: 33; height: 33
                     glyph: cell.modelData.glyph
                     source: Prefs.iconPaths[cell.modelData.id] || ""
-                    lit: cell.lit
-                    stroke: cell.lit ? Theme.accent : Theme.textBody
+                    stroke: cell.selected ? Theme.paper : Theme.accent
+                    // Lifts off the desktop when reached for.
+                    transform: Translate {
+                        y: hover.hovered && Prefs.motionMoves ? -3 : 0
+                        Behavior on y { NumberAnimation { duration: Prefs.dur(Theme.durFast)
+                                                          easing.type: Easing.OutBack } }
+                    }
                 }
 
                 /* Open is a steady dot; starting is the same dot pulsing. One
@@ -99,7 +98,7 @@ Column {
                     visible: cell.isOpen || cell.isStarting
                     width: 4; height: 4
                     color: Theme.accent
-                    anchors { top: parent.top; right: parent.right; margins: 5 }
+                    anchors { left: parent.right; leftMargin: 2; verticalCenter: parent.verticalCenter }
                     SequentialAnimation on opacity {
                         running: cell.isStarting && Prefs.motionOn
                         loops: Animation.Infinite
@@ -107,34 +106,20 @@ Column {
                         NumberAnimation { to: 1.0; duration: 520 }
                     }
                 }
-
-                Text {
-                    visible: cell.isStarting
-                    anchors { bottom: parent.bottom; right: parent.right; margins: 4 }
-                    text: "···"
-                    color: Theme.accent
-                    font.family: Theme.mono
-                    font.pixelSize: 8
-                }
-
-                /* The little "FS_00" tag that used to sit in this corner is
-                   gone. Six pixels, below the smallest size in the type scale,
-                   at 45% opacity, tucked against the frame's own border: not
-                   readable at any screen density, and the strings were invented
-                   identifiers that named nothing the operator could use. The
-                   icon already carries its name underneath, in type meant to be
-                   read. It was grime dressed as telemetry. */
             }
 
             Text {
                 text: cell.modelData.short || cell.modelData.title
-                color: cell.lit ? Theme.accent : Theme.textBody
-                font.family: Theme.mono
-                font.pixelSize: Theme.size2xs
-                font.letterSpacing: 1
+                color: Theme.textBody
+                // The signal runs behind this; a paper edge keeps it readable.
+                style: Text.Outline
+                styleColor: Theme.halo
+                font.family: Theme.face
+                font.pixelSize: Theme.navText
+                font.weight: Theme.navWeight
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: frame.bottom
-                anchors.topMargin: 7
+                anchors.topMargin: 3
             }
         }
     }

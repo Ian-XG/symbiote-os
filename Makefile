@@ -83,7 +83,7 @@ qt-shot: image
 			cmake --build /work/qtshot/build >/dev/null && \
 			QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 			SYMBIOTE_SCALE=1 QT_SCALE_FACTOR=$(or $(QTSCALE),1) SYMBIOTE_SHOT=/build/shot.png \
-			SYMBIOTE_SHOT_SIZE=$(or $(SIZE),1920x1080) SYMBIOTE_OPEN=$(OPEN) SYMBIOTE_ACCENT=$(ACCENT) \
+			SYMBIOTE_SHOT_SIZE=$(or $(SIZE),1920x1080) SYMBIOTE_OPEN=$(OPEN) \
 			SYMBIOTE_SHOT_DELAY=$(or $(DELAY),2500) \
 			timeout 40 /work/qtshot/build/symbiote-shell-qt 2>&1 | tail -20; \
 			test -f /build/shot.png || { echo "NO SHOT WRITTEN"; exit 1; }'

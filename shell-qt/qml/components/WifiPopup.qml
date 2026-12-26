@@ -23,7 +23,7 @@ Item {
         width: 440
         // Tall enough for a list, or just tall enough for the sentence saying
         // there will not be one. See NetworkPanel.nothingToList.
-        height: Math.min(net.nothingToList ? 152 : 440,
+        height: Math.min(net.nothingToList ? 172 : 440,
                          root.height - root.inset - 40)
         edge: root.edge
         inset: root.inset
@@ -31,16 +31,15 @@ Item {
 
         Item {
             id: head
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
             height: 20
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "WIRELESS"
+                text: "Wireless"
                 color: Theme.accent
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
-                font.letterSpacing: Theme.trackWider
             }
 
             Item {
@@ -52,7 +51,7 @@ Item {
                     anchors.centerIn: parent
                     text: "×"
                     color: closeHover.hovered ? Theme.accent : Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeMd
                 }
             }
@@ -62,8 +61,8 @@ Item {
             id: net
             anchors {
                 top: head.bottom; topMargin: 4
-                left: parent.left; leftMargin: 16
-                right: parent.right; rightMargin: 16
+                left: parent.left; leftMargin: 18
+                right: parent.right; rightMargin: 18
                 bottom: parent.bottom; bottomMargin: 16
             }
             clip: true

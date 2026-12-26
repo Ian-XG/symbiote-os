@@ -20,7 +20,7 @@ Item {
 
     ListModel { id: queue }
 
-    /* `error` only changes the colour. It does not change whether the message
+    /* `error` only reverses it out. It does not change whether the message
        is shown: a refusal the operator needs to read is not less important
        than a success. */
     function push(text, error) {
@@ -49,8 +49,8 @@ Item {
                 required property string body
                 required property bool isError
 
-                width: label.implicitWidth + 34
-                height: 36
+                width: Math.min(460, label.implicitWidth + 36)
+                height: 32
 
                 // Slides in from the right rather than appearing on top of
                 // whatever the eye was reading.
@@ -61,36 +61,26 @@ Item {
                 transform: Translate { x: toast.slide }
 
                 opacity: 0
-                Component.onDestruction: {}
                 NumberAnimation on opacity {
                     to: 1; duration: Theme.durFast; running: true
                 }
 
+                Glass { visible: !toast.isError; radius: 16; clarity: Math.min(0.4, Prefs.clarity) }
                 Rectangle {
+                    visible: toast.isError
                     anchors.fill: parent
-                    color: Theme.bgVoid
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    color: toast.isError ? Qt.rgba(1, 0.09, 0.27, 0.10) : Theme.tint(0.10)
-                    border.width: 1
-                    border.color: toast.isError ? Theme.alert : Theme.hairline
-                }
-
-                Rectangle {
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                    width: 2
-                    color: toast.isError ? Theme.alert : Theme.accent
+                    radius: 16
+                    color: Theme.accent
                 }
 
                 Text {
                     id: label
-                    anchors { left: parent.left; leftMargin: 16
-                              right: parent.right; rightMargin: 12
+                    anchors { left: parent.left; leftMargin: 18
+                              right: parent.right; rightMargin: 18
                               verticalCenter: parent.verticalCenter }
                     text: toast.body
-                    color: toast.isError ? Theme.alert : Theme.textBody
-                    font.family: Theme.mono
+                    color: toast.isError ? Theme.paper : Theme.textBody
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeXs
                     elide: Text.ElideRight
                 }

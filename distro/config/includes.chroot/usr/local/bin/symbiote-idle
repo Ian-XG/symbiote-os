@@ -16,18 +16,22 @@ for b in /sys/class/backlight/*/brightness; do
 	[ -w "$b" ] && DIM=yes && break
 done
 
+# Not while the installer runs. It takes longer than ten minutes, nobody touches
+# anything meanwhile, and a lock screen over it looks like it went wrong.
+LOCK='pidof -q calamares || symbiote-lock'
+
 if [ -n "$DIM" ]; then
 	exec swayidle -w \
 		timeout 300  'brightnessctl -s set 10%' \
 		     resume  'brightnessctl -r' \
-		timeout 600  'symbiote-lock' \
+		timeout 600  "$LOCK" \
 		timeout 900  'wlopm --off "*"' \
 		     resume  'wlopm --on "*"' \
 		before-sleep 'symbiote-lock'
 fi
 
 exec swayidle -w \
-	timeout 600  'symbiote-lock' \
+	timeout 600  "$LOCK" \
 	timeout 900  'wlopm --off "*"' \
 	     resume  'wlopm --on "*"' \
 	before-sleep 'symbiote-lock'

@@ -1,34 +1,49 @@
 #!/bin/sh
-# Lock the screen, in the shell's own colours.
+# Lock the screen, in the shell's own black and white.
 #
 # swaylock draws the lock screen itself — it has to, since the point is that
-# nothing else can be on top of it. These are the design's tokens so the lock
-# does not look like a different machine's.
+# nothing else can be on top of it. The picture behind the ring is drawn by
+# branding/build.py.
+#
+# With one ink there is no green for right and red for wrong, so the ring says
+# it another way: solid black when a password is refused or cleared, pale while
+# it is being typed or checked, and the word is always written inside it.
+if [ "$(symbiote-theme)" = dark ]; then
+	paper=0a0a0a ink=ffffff picture=/usr/share/symbiote/lock-dark.png
+else
+	paper=ffffff ink=000000 picture=/usr/share/symbiote/lock.png
+fi
+
 exec swaylock \
 	--daemonize \
 	--ignore-empty-password \
 	--show-failed-attempts \
-	--color 080808 \
-	--inside-color 00000000 \
-	--inside-clear-color 00000000 \
-	--inside-ver-color 00000000 \
-	--inside-wrong-color 00000000 \
-	--ring-color 00ff88 \
-	--ring-clear-color 1aff00 \
-	--ring-ver-color 00d9ff \
-	--ring-wrong-color ff1744 \
-	--key-hl-color 1aff00 \
-	--bs-hl-color ff1744 \
+	--indicator-idle-visible \
+	--color "${paper}" \
+	--image "$picture" \
+	--scaling fill \
+	--inside-color "${paper}e6" \
+	--inside-clear-color "${paper}e6" \
+	--inside-ver-color "${paper}e6" \
+	--inside-wrong-color "${ink}ff" \
+	--ring-color "${ink}26" \
+	--ring-clear-color "${ink}ff" \
+	--ring-ver-color "${ink}80" \
+	--ring-wrong-color "${ink}ff" \
+	--key-hl-color "${ink}ff" \
+	--bs-hl-color "${ink}66" \
 	--separator-color 00000000 \
-	--text-color c8c8c8 \
-	--text-clear-color c8c8c8 \
-	--text-ver-color 00d9ff \
-	--text-wrong-color ff1744 \
+	--text-color "${ink}" \
+	--text-clear-color "${ink}" \
+	--text-ver-color "${ink}" \
+	--text-wrong-color "${paper}" \
+	--text-caps-lock-color "${ink}" \
 	--line-color 00000000 \
 	--line-clear-color 00000000 \
 	--line-ver-color 00000000 \
 	--line-wrong-color 00000000 \
-	--indicator-radius 90 \
-	--indicator-thickness 6 \
-	--font "JetBrains Mono" \
+	--indicator-radius 62 \
+	--indicator-thickness 3 \
+	--font "Inter" \
+	--font-size 14 \
 	"$@"

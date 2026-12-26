@@ -1,0 +1,43 @@
+#!/bin/sh
+# Run by the installer just after it creates the person's account: hands them
+# the desktop the live operator had.
+set -e
+
+TARGET=$(findmnt -rno TARGET | grep '/calamares-root-[^/]*$' | head -1)
+[ -n "$TARGET" ] || { echo "symbiote-finish: no installation target is mounted" >&2; exit 1; }
+
+WHO=$(awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }' "$TARGET/etc/passwd")
+[ -n "$WHO" ] || { echo "symbiote-finish: the installer made no account" >&2; exit 1; }
+
+# The compositor opens the screen, the keyboard and the pointer itself.
+for g in video input render netdev bluetooth; do
+	chroot "$TARGET" getent group "$g" >/dev/null && chroot "$TARGET" usermod -aG "$g" "$WHO"
+done
+
+# greetd: ask who it is, unless they ticked "log in automatically", which the
+# installer records as membership of the autologin group.
+auto=""
+if chroot "$TARGET" id -nG "$WHO" | tr ' ' '\n' | grep -qx autologin; then
+	auto=$(printf '[initial_session]\ncommand = "/usr/local/bin/symbiote-session"\nuser = "%s"\n' "$WHO")
+fi
+cat > "$TARGET/etc/greetd/config.toml" <<TOML
+# Written by the installer.
+[terminal]
+vt = 1
+
+$auto
+
+[default_session]
+command = "/usr/sbin/agreety --cmd /usr/local/bin/symbiote-session"
+user = "_greetd"
+TOML
+printf '\n  symbiote os\n\n' > "$TARGET/etc/issue"
+
+if [ -f "$TARGET/etc/systemd/system/ollama.service" ]; then
+	sed -i "s|^User=symbiote$|User=$WHO|; s|/home/symbiote/|/home/$WHO/|" \
+		"$TARGET/etc/systemd/system/ollama.service"
+fi
+
+# Nothing left to install.
+rm -f "$TARGET/usr/local/bin/symbiote-install" \
+	"$TARGET/usr/share/applications/calamares-install-debian.desktop"

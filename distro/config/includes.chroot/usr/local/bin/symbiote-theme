@@ -1,0 +1,67 @@
+#!/bin/sh
+# Light or dark for the programs that are not the shell.
+#
+#     symbiote-theme light|dark     change to it
+#     symbiote-theme                say which it is
+#
+# The shell runs this when the theme changes in Settings. Each program is told
+# in its own way: the window manager looks for a theme in the home directory
+# before the system's, GTK and the terminal include one file or the other, and
+# terminals already open are repainted through the terminal itself.
+#
+# GTK 4 programs that are open change at once. GTK 3 ones read their colours when
+# they start, and show the change the next time.
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/symbiote/theme"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="${XDG_DATA_HOME:-$HOME/.local/share}/themes"
+
+was=$(cat "$STATE" 2>/dev/null || echo light)
+case "$1" in
+	"") echo "$was"; exit 0 ;;
+	light) not=dark ;;
+	dark) not=light ;;
+	*) echo "usage: symbiote-theme [light|dark]" >&2; exit 2 ;;
+esac
+[ "$1" = "$was" ] && exit 0
+
+mkdir -p "$(dirname "$STATE")"
+echo "$1" > "$STATE"
+
+# Only the line that names our file. The rest belongs to whoever wrote it.
+sed -i "s|\(/usr/share/symbiote/gtk/gtk-[34].0-\)$not\.css|\1$1.css|" \
+	"$CONFIG/gtk-3.0/gtk.css" "$CONFIG/gtk-4.0/gtk.css" 2>/dev/null
+sed -i "s|\(/usr/share/symbiote/foot/\)$not\.ini|\1$1.ini|" "$CONFIG/foot/foot.ini" 2>/dev/null
+
+if [ "$1" = dark ]; then
+	number=1 gtk=Adwaita-dark
+	mkdir -p "$THEMES"
+	# Never over a theme somebody put there.
+	[ -e "$THEMES/Symbiote" ] || ln -s /usr/share/themes/Symbiote-Dark "$THEMES/Symbiote"
+else
+	number=0 gtk=Adwaita
+	[ -L "$THEMES/Symbiote" ] && rm "$THEMES/Symbiote"
+fi
+# GTK 4 takes this from gsettings, below, and complains if it is said twice.
+sed -i "s|^gtk-application-prefer-dark-theme=.*|gtk-application-prefer-dark-theme=$number|" \
+	"$CONFIG/gtk-3.0/settings.ini" 2>/dev/null
+[ -n "$LABWC_PID" ] && labwc --reconfigure
+gsettings set org.gnome.desktop.interface color-scheme "prefer-$1"
+gsettings set org.gnome.desktop.interface gtk-theme "$gtk"
+
+# Terminals already open: the same colours, sent as escape sequences.
+paint=$(awk -F= '
+	/^regular[0-7]=/ { printf "\\033]4;%d;#%s\\033\\\\", substr($1, 8), $2 }
+	/^bright[0-7]=/  { printf "\\033]4;%d;#%s\\033\\\\", substr($1, 7) + 8, $2 }
+	/^foreground=/   { printf "\\033]10;#%s\\033\\\\", $2 }
+	/^background=/   { printf "\\033]11;#%s\\033\\\\", $2 }
+	/^color=/        { split($2, c, " "); printf "\\033]12;#%s\\033\\\\", c[2] }
+	/^selection-background=/ { printf "\\033]17;#%s\\033\\\\", $2 }
+	/^selection-foreground=/ { printf "\\033]19;#%s\\033\\\\", $2 }
+' "/usr/share/symbiote/foot/$1.ini")
+for foot in $(pgrep -x -u "$(id -u)" foot); do
+	for tty in $(ps -o tty= --ppid "$foot" | sort -u); do
+		[ -w "/dev/$tty" ] && printf '%b' "$paint" > "/dev/$tty"
+	done
+done
+exit 0

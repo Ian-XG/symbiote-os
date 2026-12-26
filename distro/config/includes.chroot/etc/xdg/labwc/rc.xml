@@ -12,20 +12,26 @@
   <core>
     <gap>0</gap>
     <adaptiveSync>no</adaptiveSync>
+    <!-- Whoever has no preference gets the same title bar as everyone. -->
+    <decoration>server</decoration>
   </core>
 
   <theme>
-    <!-- Titlebars are the one piece of chrome we do not draw ourselves, so
-         they are made to match the HUD rather than fight it.
-         Palette lives in /usr/share/themes/Symbiote/labwc/themerc -->
+    <!-- Title bars are the one piece of chrome we do not draw ourselves, so
+         they are made to match the Settings window, which we do.
+         Colours and buttons live in /usr/share/themes/Symbiote/labwc -->
     <name>Symbiote</name>
-    <cornerRadius>0</cornerRadius>
-    <font place="ActiveWindow">
-      <name>JetBrains Mono</name>
-      <size>9</size>
-    </font>
-    <font place="InactiveWindow">
-      <name>JetBrains Mono</name>
+    <cornerRadius>14</cornerRadius>
+    <dropShadows>yes</dropShadows>
+    <titlebar>
+      <!-- Nothing on the left of the name. A program's own icon in full colour
+           would be the only colour on the screen. -->
+      <layout>:iconify,max,close</layout>
+      <showTitle>yes</showTitle>
+    </titlebar>
+    <!-- Points, so nine of these are the twelve pixels the taskbar uses. -->
+    <font>
+      <name>Inter</name>
       <size>9</size>
     </font>
   </theme>
@@ -44,12 +50,19 @@
       <serverDecoration>no</serverDecoration>
       <fixedPosition>yes</fixedPosition>
     </windowRule>
-
-    <!-- Everything else opens centred and decorated, at a size that leaves the
-         taskbar and the status rail visible. -->
-    <windowRule identifier="*">
-      <serverDecoration>yes</serverDecoration>
+    <!-- And its menus, when there are windows for them to open over. The rule
+         above matches these too and has just put them at the bottom, so this
+         takes them back out again. -->
+    <windowRule identifier="symbiote-shell" title="Symbiote Menus">
+      <action name="ToggleAlwaysOnBottom"/>
     </windowRule>
+
+    <!-- No rule for everything else, on purpose. One used to force a title bar
+         on every window, and a program that draws its own (Files, the text
+         editor, anything GTK) then had two of them, one above the other, with
+         two sets of buttons. labwc already gives a bar to whatever asks for
+         one; the rest are dressed to match by the GTK stylesheets in
+         /etc/skel/.config. -->
   </windowRules>
 
   <keyboard>

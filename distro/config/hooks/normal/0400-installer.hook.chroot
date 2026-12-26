@@ -19,6 +19,46 @@ else
 	echo "W: no branding: line in $SETTINGS — leaving it alone" >&2
 fi
 
+# Two steps of our own around the one that creates the account: see
+# symbiote-prepare and symbiote-finish.
+sed -i '/^- exec:/,/^- show:/ s/^  - users$/  - symbiote-prepare\n  - users\n  - symbiote-finish/' "$SETTINGS"
+[ "$(grep -c '^  - symbiote-' "$SETTINGS")" = 2 ] \
+	|| { echo "E: could not add the Symbiote steps to $SETTINGS" >&2; exit 1; }
+chmod 755 /usr/share/calamares/helpers/symbiote-prepare /usr/share/calamares/helpers/symbiote-finish
+
+# The password page refused every password: it checks them against a
+# dictionary that is not in the image. Debian's settings ask for no minimum
+# length or variety, so there is nothing for the dictionary to add.
+USERS=/etc/calamares/modules/users.conf
+sed -i 's/^        - minclass=0$/&\n        - dictcheck=0/' "$USERS"
+grep -q 'dictcheck=0' "$USERS" || { echo "E: could not relax $USERS" >&2; exit 1; }
+
+# Removes the live packages at the end, and fails the whole installation if one
+# of them is not there. Debian's image has them all; this one does not.
+PACKAGES=/etc/calamares/modules/packages.conf
+sed -i 's/^  - remove:/  - try_remove:/' "$PACKAGES"
+grep -q '^  - try_remove:' "$PACKAGES" || { echo "E: could not relax $PACKAGES" >&2; exit 1; }
+
+# The bootloader, for symbiote-prepare to install without the internet. Only
+# what the image lacks is fetched: a few megabytes.
+fetch() {
+	dir=/usr/share/symbiote/install/$1
+	shift
+	mkdir -p "$dir/partial"
+	apt-get -y --no-install-recommends --download-only \
+		-o Dir::Cache::archives="$dir" install "$@"
+	rm -rf "$dir/partial" "$dir/lock"
+	ls "$dir"
+}
+apt-get update
+fetch efi grub-efi efibootmgr
+fetch bios grub-pc
+fetch luks cryptsetup-initramfs cryptsetup keyutils
+ls /usr/share/symbiote/install/efi/grub-efi-amd64_*.deb \
+	/usr/share/symbiote/install/bios/grub-pc_*.deb \
+	/usr/share/symbiote/install/luks/cryptsetup-initramfs_*.deb
+command -v unsquashfs
+
 # The shipped entry says "Install Debian", which is true underneath and
 # confusing on screen.
 DESKTOP=/usr/share/applications/calamares-install-debian.desktop

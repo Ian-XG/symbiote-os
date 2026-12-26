@@ -9,13 +9,13 @@ Item {
     property var rows: []
 
     readonly property int headerH: 18
-    readonly property int rowH: 28
+    readonly property int rowH: 25
     /* Only whole rows. The panel used to cut the last one through the middle,
        which looked like a rendering fault rather than a list that ran out of
        room. */
     /* At least one row whenever there is one to show. On a 1280x800 panel the
        leftover height worked out to 45px, capacity computed to zero, and the
-       panel sat there reserving space and listing nothing — "0 OF 8". A single
+       panel sat there reserving space and listing nothing — "0 of 8". A single
        clipped row is worse than none; no rows at all while processes exist is
        worse than both. */
     readonly property int capacity: Math.max(rows && rows.length ? 1 : 0,
@@ -36,20 +36,19 @@ Item {
             width: parent.width
             height: root.headerH
             Text {
-                text: "PROCESS"; color: Theme.textMuted
-                font.family: Theme.mono; font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
+                text: "Process"; color: Theme.textMuted
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
                 anchors.left: parent.left
             }
             Text {
                 text: "CPU"; color: Theme.textMuted
-                font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
                 anchors.right: memHdr.left; anchors.rightMargin: 14
             }
             Text {
                 id: memHdr
-                text: "MEM"; color: Theme.textMuted
-                font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                text: "Mem"; color: Theme.textMuted
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
                 anchors.right: parent.right
             }
             Rectangle {
@@ -63,7 +62,7 @@ Item {
             visible: !root.rows || root.rows.length === 0
             text: "Reading /proc…"
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
             topPadding: 10
         }
@@ -86,7 +85,7 @@ Item {
                 }
 
                 Rectangle {
-                    anchors.fill: parent
+                    anchors { fill: parent; leftMargin: -6; rightMargin: -6 }
                     visible: rowHover.hovered
                     color: Theme.tint(0.06)
                 }
@@ -104,8 +103,9 @@ Item {
                 Text {
                     id: nameText
                     text: modelData.name
-                    color: parent.hot ? Theme.alert : Theme.textBody
-                    font.family: Theme.mono
+                    color: Theme.textBody
+                    font.weight: parent.hot ? Font.Medium : Theme.weight
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeXs
                     elide: Text.ElideRight
                     anchors.left: parent.left
@@ -117,8 +117,9 @@ Item {
                 Text {
                     id: cpuText
                     text: modelData.cpu.toFixed(1) + "%"
-                    color: parent.hot ? Theme.alert : Theme.accent
-                    font.family: Theme.mono
+                    color: Theme.accent
+                    font.weight: parent.hot ? Font.Medium : Theme.weight
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeXs
                     anchors.right: memText.left
                     anchors.rightMargin: 14
@@ -130,7 +131,7 @@ Item {
                           ? (modelData.rssMb / 1024).toFixed(1) + "G"
                           : modelData.rssMb + "M"
                     color: Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeXs
                     anchors.right: parent.right
                     anchors.baseline: nameText.baseline
@@ -141,21 +142,22 @@ Item {
                     anchors.right: parent.right
                     anchors.top: nameText.bottom
                     anchors.topMargin: 3
-                    height: 2
+                    height: 1
                     /* Was Theme.line, which is all but the background colour:
                        the track vanished and the bar read as a floating mark
                        at an arbitrary place rather than a proportion of a
                        whole. Same wash the rail's meters use. */
-                    color: Theme.tint(0.10)
+                    color: Theme.tint(0.12)
                     Rectangle {
-                        height: parent.height
+                        height: parent.parent.hot ? 3 : 2
+                        anchors.bottom: parent.bottom
                         /* No minimum width. It used to floor at 2px so a bar
                            was always visible, which meant an idle process at
                            0.0% still showed a mark — a number and a picture
                            disagreeing on the same row. With the track visible
                            an empty bar is legible on its own. */
                         width: parent.width * (modelData.cpu / parent.parent.peak)
-                        color: parent.parent.hot ? Theme.alert : Theme.accent
+                        color: Theme.accent
                     }
                 }
             }

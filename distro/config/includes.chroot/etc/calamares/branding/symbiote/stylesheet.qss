@@ -1,0 +1,93 @@
+/* Black on white, thin lines, small type.
+ *
+ * Every colour is stated as a pair. The installer runs as root with whatever
+ * palette Qt picks for it, and setting only one of text or ground is how you
+ * get white on white.
+ *
+ * The step list is not here: Calamares paints it in C++ from the four colours
+ * in branding.desc.
+ */
+
+QWidget {
+    background-color: #ffffff;
+    color: #000000;
+    font-family: "Inter", "DejaVu Sans";
+    selection-background-color: #000000;
+    selection-color: #ffffff;
+}
+
+#sidebarApp { border-right: 1px solid #dddddd; }
+#sidebarApp QPushButton { border: 0; padding: 5px 6px; }
+#sidebarApp QPushButton:focus { border: 0; padding: 5px 6px; background-color: #eeeeee; }
+#sidebarApp QPushButton:hover { background-color: #000000; color: #ffffff; }
+
+QPushButton {
+    border: 1px solid #000000;
+    border-radius: 14px;
+    padding: 5px 16px;
+    min-height: 16px;
+}
+/* Focus is a heavier line, not a fill: while installing it sits on Cancel. */
+QPushButton:focus { border-width: 2px; padding: 4px 15px; }
+QPushButton:hover { background-color: #000000; color: #ffffff; }
+QPushButton:pressed { background-color: #444444; color: #ffffff; }
+QPushButton:disabled { background-color: #ffffff; color: #aaaaaa; border-color: #cccccc; }
+
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QComboBox {
+    border: 1px solid #999999;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: #000000; }
+QLineEdit:disabled, QComboBox:disabled { color: #999999; border-color: #dddddd; }
+QComboBox::drop-down { border: 0; width: 22px; }
+/* Absolute: Calamares hands Qt this text, not its location. */
+QComboBox::down-arrow {
+    image: url(/etc/calamares/branding/symbiote/arrow.png);
+    width: 9px;
+    height: 5px;
+}
+QComboBox QAbstractItemView { border: 1px solid #000000; }
+
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 11px;
+    height: 11px;
+    border: 1px solid #000000;
+    background-color: #ffffff;
+}
+QRadioButton::indicator { border-radius: 6px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background-color: #000000; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: #cccccc; }
+
+QScrollBar { background-color: #ffffff; border: 0; }
+QScrollBar:vertical { width: 8px; }
+QScrollBar:horizontal { height: 8px; }
+QScrollBar::handle { background-color: #999999; border-radius: 3px; margin: 1px; }
+QScrollBar::handle:vertical { min-height: 24px; }
+QScrollBar::handle:horizontal { min-width: 24px; }
+QScrollBar::handle:hover { background-color: #000000; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background-color: #ffffff; }
+
+QListView, QTreeView, QTableView { border: 1px solid #dddddd; }
+QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
+    background-color: #000000;
+    color: #ffffff;
+}
+QHeaderView::section {
+    background-color: #ffffff;
+    color: #777777;
+    border: 0;
+    border-bottom: 1px solid #dddddd;
+    padding: 4px;
+}
+
+QProgressBar {
+    border: 1px solid #000000;
+    border-radius: 3px;
+    text-align: center;
+    min-height: 14px;
+}
+QProgressBar::chunk { background-color: #000000; }
+
+QToolTip { background-color: #000000; color: #ffffff; border: 0; padding: 4px; }

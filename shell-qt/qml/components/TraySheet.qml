@@ -25,7 +25,7 @@ Item {
 
     readonly property bool vertical: edge === "left" || edge === "right"
     readonly property int gap: 8
-    readonly property int margin: 18
+    readonly property int margin: 12
 
     default property alias content: holder.data
 
@@ -47,19 +47,9 @@ Item {
         onWheel: function (wheel) { wheel.accepted = true }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        // Fully opaque. At 96% the panel behind bled through the text, which
-        // is what made the Settings window unreadable on the laptop.
-        color: Theme.bgVoid
-    }
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.hairline
-    }
-    Brackets { color: Theme.accent }
+    // Less clear than a panel: there is a list to read on it, and the glass is
+    // never transparent to other windows, only to the desktop.
+    Glass { moves: true; clarity: Math.min(0.4, Prefs.clarity) }
 
     opacity: sheet.shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }

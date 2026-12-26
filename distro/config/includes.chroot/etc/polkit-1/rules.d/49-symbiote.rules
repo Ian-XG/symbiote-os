@@ -8,11 +8,12 @@
  * exactly the reported symptom: the networks are listed, joining one does
  * nothing.
  *
- * Scoped to the symbiote user and to the two subsystems the shell drives, not
+ * Scoped to whoever may use sudo (the live operator, or the account the
+ * installer made) and to the two subsystems the shell drives, not
  * a blanket yes.
  */
 polkit.addRule(function (action, subject) {
-    if (subject.user !== "symbiote")
+    if (!subject.isInGroup("sudo"))
         return undefined;
 
     if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0
@@ -49,6 +50,13 @@ polkit.addRule(function (action, subject) {
      * anything that keeps timestamps, which on this image is most of it. */
     if (action.id === "org.freedesktop.timedate1.set-timezone"
         || action.id === "org.freedesktop.timedate1.set-ntp") {
+        return polkit.Result.YES;
+    }
+
+    /* Drop's own hole in the firewall. This one unit, and nothing else that
+     * systemd runs. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && action.lookup("unit") === "symbiote-drop.service") {
         return polkit.Result.YES;
     }
 

@@ -1,0 +1,18 @@
+# The hole in the firewall that Drop needs, for as long as Drop is on.
+#
+# symbiote-drop starts and stops this; polkit lets the operator do that for this
+# unit alone. Only local addresses get through it, and what is behind it asks
+# before it accepts anything. Not enabled: nothing is open after a boot.
+[Unit]
+Description=Let nearby devices reach Drop
+After=nftables.service
+PartOf=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# With the firewall switched off there is nothing to open.
+ExecCondition=/bin/sh -c 'nft list chain inet filter drop_in >/dev/null 2>&1'
+ExecStart=/usr/sbin/nft add rule inet filter drop_in ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } tcp dport 53317 accept
+ExecStart=/usr/sbin/nft add rule inet filter drop_in ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } udp dport 53317 accept
+ExecStop=/usr/sbin/nft flush chain inet filter drop_in

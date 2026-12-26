@@ -7,9 +7,9 @@ project(symbiote-shell-qt VERSION 0.1 LANGUAGES C CXX)
 # Qt6 + QML instead of Electron.
 #
 # The Electron shell needed ~550 MB across two processes and pinned a core to
-# animate the hologram, because the browser re-rasterises vector paths as they
-# move. Qt Quick uploads the same geometry to the GPU once and animates it with
-# a matrix, which is what this UI actually needs.
+# animate the desktop, because the browser re-rasterises what moves. Qt Quick
+# uploads it to the GPU once and animates it with a matrix, which is what this UI
+# actually needs.
 #
 # QtDBus also replaces dbus-next, removing the native usocket module that never
 # built against current Node.
@@ -18,7 +18,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus ShaderTools)
 
 # ── Wayland: what windows are open ─────────────────────────────────────────
 # The taskbar could only ever show what had been pinned to it, because nothing
@@ -42,6 +42,32 @@ add_custom_command(
     OUTPUT "${WLR_SOURCE}"
     COMMAND "${WAYLAND_SCANNER}" private-code "${WLR_XML}" "${WLR_SOURCE}"
     DEPENDS "${WLR_XML}" VERBATIM)
+
+# The same for the one that reserves room for the taskbar; see WorkArea.h.
+set(LAYER_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml")
+set(LAYER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
+set(LAYER_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/wlr-layer-shell-unstable-v1-protocol.c")
+add_custom_command(
+    OUTPUT "${LAYER_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${LAYER_XML}" "${LAYER_HEADER}"
+    DEPENDS "${LAYER_XML}" VERBATIM)
+add_custom_command(
+    OUTPUT "${LAYER_SOURCE}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${LAYER_XML}" "${LAYER_SOURCE}"
+    DEPENDS "${LAYER_XML}" VERBATIM)
+
+# And the one that sets the colour of the screen; see NightLight.h.
+set(GAMMA_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-gamma-control-unstable-v1.xml")
+set(GAMMA_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-gamma-control-unstable-v1-client-protocol.h")
+set(GAMMA_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/wlr-gamma-control-unstable-v1-protocol.c")
+add_custom_command(
+    OUTPUT "${GAMMA_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${GAMMA_XML}" "${GAMMA_HEADER}"
+    DEPENDS "${GAMMA_XML}" VERBATIM)
+add_custom_command(
+    OUTPUT "${GAMMA_SOURCE}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${GAMMA_XML}" "${GAMMA_SOURCE}"
+    DEPENDS "${GAMMA_XML}" VERBATIM)
 
 qt_standard_project_setup(REQUIRES 6.4)
 
@@ -67,6 +93,8 @@ qt_add_executable(symbiote-shell-qt
     src/BluetoothAgent.cpp
     src/PacedAnimationDriver.h
     src/PowerActions.h
+    src/PixelIcons.h
+    src/WorkArea.cpp
     src/PrefsStore.h
     src/ToplevelManager.cpp
     src/MediaService.cpp
@@ -74,6 +102,13 @@ qt_add_executable(symbiote-shell-qt
     src/LiveMedium.cpp
     ${WLR_HEADER}
     ${WLR_SOURCE}
+    ${LAYER_HEADER}
+    ${LAYER_SOURCE}
+    ${GAMMA_HEADER}
+    ${GAMMA_SOURCE}
+    src/NightLight.cpp
+    src/DropService.cpp
+    src/ThemeService.h
     src/PowerService.cpp
     src/AppLauncher.cpp
 )
@@ -83,9 +118,8 @@ qt_add_executable(symbiote-shell-qt
 # the root, and the engine reported: Module "Symbiote" contains no type named
 # "Main". QT_RESOURCE_ALIAS flattens them so every component is a type of the
 # module regardless of where its source lives on disk.
-# The mass as a bitmap, for the launcher button. Everything else in the shell
-# is drawn; this one is the product's own mark and is not something to redraw
-# in line art.
+# The mark for the launcher button, the spider in the pieces it walks with, and
+# one strip of static for machines that cannot generate their own.
 qt_add_resources(symbiote-shell-qt "assets"
     PREFIX "/assets"
     # Without BASE the paths keep their directory and land at
@@ -95,14 +129,41 @@ qt_add_resources(symbiote-shell-qt "assets"
     FILES
         assets/symbiote-64.png
         assets/symbiote-128.png
+        assets/symbiote-128-dark.png
+        assets/static.png
+        assets/static-dark.png
+        assets/spider/body.png
+        assets/spider/body-dark.png
+        assets/spider/leg-0.png
+        assets/spider/leg-0-dark.png
+        assets/spider/leg-1.png
+        assets/spider/leg-1-dark.png
+        assets/spider/leg-2.png
+        assets/spider/leg-2-dark.png
+)
+
+# The signal behind the desktop and the glass in front of it. Compiled here, for
+# every graphics API Qt might pick, rather than on the machine at start.
+qt_add_shaders(symbiote-shell-qt "shaders"
+    PREFIX "/shaders"
+    BASE "shaders"
+    FILES
+        shaders/ground.frag
+        shaders/glass.frag
 )
 
 set(SYMBIOTE_QML
     qml/Main.qml
     qml/Theme.qml
     qml/Prefs.qml
+    qml/Fx.qml
+    qml/components/Ground.qml
+    qml/components/Spider.qml
+    qml/components/Glass.qml
+    qml/components/ScanFill.qml
+    qml/components/Sparks.qml
+    qml/components/StateTag.qml
     qml/components/Panel.qml
-    qml/components/Brackets.qml
     qml/components/GlyphIcon.qml
     qml/components/AppLauncher.qml
     qml/components/BluetoothPanel.qml
@@ -113,12 +174,12 @@ set(SYMBIOTE_QML
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml
     qml/components/MediaPopup.qml
+    qml/components/DropPopup.qml
     qml/components/Notifications.qml
     qml/components/MicroReadout.qml
     qml/components/StatusList.qml
     qml/components/ProcessList.qml
     qml/components/Waveform.qml
-    qml/components/Hologram.qml
     qml/components/DesktopIcons.qml
     qml/components/Taskbar.qml
     qml/components/SettingsWindow.qml
@@ -141,6 +202,7 @@ endforeach()
 # Theme is `pragma Singleton`; without this the engine refuses to resolve it.
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Prefs.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Fx.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(symbiote-shell-qt
     URI Symbiote

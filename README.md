@@ -1,10 +1,13 @@
 <p align="center">
-  <img src="docs/img/wordmark.png" width="480" alt="Symbiote OS">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/wordmark-dark.png">
+    <img src="docs/img/wordmark.png" width="460" alt="Symbiote OS">
+  </picture>
 </p>
 
 <p align="center">
-  A Debian live distribution with a cinematic FUI desktop shell, built for
-  security work and programming.<br>
+  A Debian live distribution for security work and programming, with a desktop
+  of its own: black on white, clear glass, and a spider in the signal.<br>
   <sub>MIT OR GPL-3.0-or-later · Qt 6 / QML · Wayland</sub>
 </p>
 
@@ -16,9 +19,10 @@
 
 Every number on that screen is measured. There is no placeholder data anywhere
 in the interface: where a value cannot be read, the panel says so rather than
-inventing one. The mass in the middle turns at the speed of the processor and
-swells with memory in use, and the caption underneath says which — an
-interface that encodes data without naming it is just a prettier kind of noise.
+inventing one. The spider walks faster as the processor gets busier and breathes
+deeper as memory fills, the static thickens with network traffic, and the
+caption underneath gives the figures — an interface that encodes data without
+naming it is just a prettier kind of noise.
 
 Free software, dual licensed under MIT or GPL-3.0-or-later at your option. The
 desktop shell, the live-build configuration and the session scripts here are
@@ -35,29 +39,36 @@ this repository turns it into an operating system that boots.
 
 ## What it looks like
 
+Black on white from the boot menu to the lock screen. No colour carries a
+meaning anywhere: what needs attention is printed white on black.
+
 | | |
 | --- | --- |
 | ![Applications](docs/img/launcher.png) | ![Tools](docs/img/tools.png) |
-| Applications: what the machine installed, read from its own desktop entries. | Tools: the security kit, grouped the way Kali groups its menu. |
+| Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack, as Kali's menu is. |
 | ![Settings](docs/img/settings.png) | ![Taskbar](docs/img/taskbar.png) |
-| Ten sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
-| ![Dock](docs/img/dock.png) | |
-| On the side it is a slim dock — a strip of icons, not a sideways taskbar. | |
+| Twelve sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
+| ![Windows](docs/img/windows.png) | ![Dock](docs/img/dock.png) |
+| Every window has the same title bar and the same three buttons. | On the side it is a slim dock — a strip of icons, not a sideways taskbar. |
 
-![Signal blue](docs/img/signal.png)
+The first screenshot is drawn with shaders: the glass bends the scan lines
+behind it and the static moves. The rest are what a machine without a GPU
+draws — the same layout, with translucent panels and a still picture. The shell
+picks by itself, and Settings → Appearance → Effects overrules it.
 
-The whole shell recolours from one property. Red stays reserved for states
-that are genuinely critical.
+The screenshots are taken in a build container, so the applications listed are
+the container's, and the tools drawer is shown as it is with the image's
+packages present.
 
 ### Applications and tools are different questions
 
 A launcher that puts a text editor and a password cracker on the same
-alphabetical wall makes both harder to find. **APPLICATIONS** is what you use;
-**TOOLS** is what you point at a target, divided into RECON, VULNERABILITY,
-WEB, DATABASE, PASSWORDS, WIRELESS, EXPLOITATION, SNIFFING, POST, REVERSING,
-FORENSICS, ANONYMITY and DEFENSE — Kali's vocabulary, because that is the one
-anyone doing this work already has. Search crosses both, since knowing the name
-is the one case where categories are in the way.
+alphabetical wall makes both harder to find. **Applications** is what you use;
+**Tools** is what you point at a target, divided into Reconnaissance, Initial
+access, Credential access, Discovery, Wireless, Command and control, Reversing,
+Forensics, Defense and Local AI — the phases Kali's menu follows, because that
+is the vocabulary anyone doing this work already has. Search crosses both, since
+knowing the name is the one case where categories are in the way.
 
 Most of the security kit ships no desktop entry — nmap, sqlmap, hydra and
 aircrack-ng are programs you type — so they are looked up on PATH and given a
@@ -69,12 +80,47 @@ have is simply absent rather than advertised.
 Bottom, top, left or right, from Settings → Taskbar or by right-clicking the
 desktop. Bottom is the default, because that is where a taskbar has been on
 every system most people have used. On a 16:9 laptop panel the vertical pixels
-are the scarce ones, and a bar down the side gives back seventy of them.
+are the scarce ones, and a bar down the side gives back sixty of them.
 
-The bar is three zones — the mark and what is pinned, then the open windows,
-then the tray. The window list takes whatever is left between the two fixed
+The bar is three zones — the mark and what is pinned, programs first and hacking
+tools after a line; then the open windows; then the tray, with connections,
+sound, battery, the time, and the way out at the very end. Maximised windows stop at
+the bar, whichever edge it is on. The window list takes whatever is left between the two fixed
 ends and scrolls inside itself, so it can no longer be squeezed out by pinning
 one more thing.
+
+### Dark, and easy on the eyes at night
+
+It starts light. The moon in the tray turns the whole system dark: the shell,
+window frames, terminals already open, GTK apps, the lock screen. Settings →
+Night also has:
+
+- **Night shift**, which warms the screen, always or between two times.
+- **Low blue** and **No blue**, stronger filters for late hours.
+- **Night mode**, which goes dark, warms and dims together.
+
+The filter adjusts the screen's own colour curves. Where a graphics driver does
+not allow that, as in most virtual machines, a tinted layer stands in for it
+and Settings says so.
+
+### Drop
+
+Files to and from the phone on the table: the arrows in the tray, or right-click
+in Files → Scripts → Send with Drop.
+
+- **Nothing to install:** the phone's camera reads the code on the screen and
+  opens a page that sends and receives. That page is plain HTTP, so use it on a
+  network you trust.
+- **With [LocalSend](https://localsend.org)**, free for iPhone, Android, Mac,
+  Windows and Linux: devices find each other, and the transfer is encrypted.
+
+Nothing arrives without a yes on this machine. The port is closed until Drop is
+switched on, opens to local addresses only, and closes again after ten minutes.
+
+It does not speak AirDrop. That runs over a radio protocol of Apple's which
+needs a Wi-Fi card that can listen and inject at the same time, and the open
+implementation of it cannot tell who is sending. An iPhone uses either of the
+two ways above.
 
 ## Architecture
 
@@ -101,7 +147,7 @@ had nowhere to go.
 ### Why Qt instead of Electron
 
 The first shell was Electron. It worked, and it cost 331 MB of RAM across two
-processes and a full CPU core to animate one hologram. The Qt port does the
+processes and a full CPU core to animate the picture in the middle. The Qt port does the
 same job in a 3.8 MB binary at ~118 MB. The Electron tree is still in `shell/`
 and will be removed once Qt has been proven on real hardware for a while.
 
@@ -112,9 +158,10 @@ and will be removed once Qt has been proven on real hardware for a while.
 | `shell-qt/` | The desktop shell: C++ services, QML interface |
 | `distro/` | live-build configuration — packages, hooks, session scripts |
 | `shell/` | The retired Electron shell, kept until the Qt one is trusted |
+| `branding/` | The spider, and `build.py`, which renders every icon and splash from it |
 | `build.sh` | Runs inside the build container; produces the ISO |
 | `Makefile` | Everything you actually invoke |
-| `docs/img/` | The screenshots above, rendered headlessly by `make qt-shot` |
+| `docs/img/` | The screenshots above, rendered headlessly |
 
 ## Building
 
@@ -130,7 +177,7 @@ make vm-run       # boot the ISO in VirtualBox
 ```
 
 `make qt-shot` exists because looking at the design used to mean building an
-ISO and booting a VM — 25 minutes to discover a hologram was invisible. It
+ISO and booting a VM — 25 minutes to discover something was invisible. It
 renders the same scene graph offscreen in about three.
 
 GitHub builds both. `.github/workflows/shell.yml` compiles the shell, confirms
@@ -147,9 +194,24 @@ QTSCALE=2 SIZE=1440x900 make qt-shot   # as it looks on a HiDPI panel
 OPEN=settings make qt-shot             # with a panel open
 OPEN=settings:TASKBAR make qt-shot     # on a particular section
 OPEN=launcher:tools make qt-shot       # in the tools drawer
-OPEN=media make qt-shot                # volume and brightness
-ACCENT=signal make qt-shot             # in the blue accent
+OPEN=media make qt-shot                # volume, brightness and night
+OPEN=drop make qt-shot                 # Drop
 ```
+
+### Changing the mark
+
+`branding/spider.png` is the only drawing. After editing it:
+
+```sh
+python3 branding/build.py    # Pillow, numpy, scipy, potrace, fonts-inter
+```
+
+That rewrites the icons at every size, the boot splashes, the installer's
+images, the lock screen and the wordmark above. The results are committed, so building the ISO
+needs none of those tools.
+
+The icons are text: eleven by eleven, in `shell-qt/src/PixelIcons.h`. The window
+buttons are drawn on the same grid by `branding/window_buttons.py`.
 
 ## Running it
 
@@ -196,6 +258,8 @@ quietly evaporate are worse than settings that tell you they will.
 
 - Inbound traffic is denied by default (`nftables`); outbound is unrestricted,
   since the toolset exists to reach out. Established connections come back in.
+- Drop opens one port to local addresses while it is on. polkit lets the
+  operator start and stop that one unit, and no other.
 - AppArmor profiles are enabled.
 - SSH is masked. There is no remote entry point.
 - polkit grants the operator NetworkManager, BlueZ, udisks2 and shutdown —

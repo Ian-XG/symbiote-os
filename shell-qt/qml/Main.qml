@@ -3,7 +3,7 @@ import QtQml
 import QtQuick.Window
 import Symbiote
 
-/* The desktop: icon column, the symbiont mass, a status rail, a taskbar.
+/* The desktop: icon column, the spider, a status rail, a taskbar.
    Lays out at the display's real size — no fixed artboard scaled to fit, which
    is what rendered the 8-11px type at half size on a high-density panel. */
 Window {
@@ -16,8 +16,8 @@ Window {
     // main.cpp picks a scale from the panel's pixel width; Prefs can override
     // it live, so a wrong guess is a click to fix rather than a rebuild.
     readonly property real s: Prefs.scaleMode === "auto" ? uiScale : Number(Prefs.scaleMode)
-    readonly property int railWidth: 340 * s
-    readonly property int iconColWidth: 124 * s
+    readonly property int railWidth: 236 * s
+    readonly property int iconColWidth: 84 * s
 
     /* How much of each edge the taskbar has taken. Everything that used to
        anchor to `taskbar.top` reads these instead — the bar can now be on any
@@ -29,13 +29,103 @@ Window {
     readonly property real insetTop:    Prefs.taskbarEdge === "top"    ? barSize : 0
     readonly property real insetBottom: Prefs.taskbarEdge === "bottom" ? barSize : 0
 
+    /* And the same for everybody else's windows. Moving the bar changes the
+       edge and often its size too, and a monitor coming or going can move the
+       desktop, so wait for things to settle and tell the compositor once. */
+    readonly property string barPlace: [Prefs.taskbarEdge, barSize, win.screen ? win.screen.name : "",
+                                        Displays.count].join()
+    onBarPlaceChanged: reserveTimer.restart()
+    Timer {
+        id: reserveTimer
+        interval: 150
+        running: true
+        onTriggered: WorkArea.reserve(win, Prefs.taskbarEdge, win.barSize)
+    }
+
     property bool settingsOpen: false
     property bool launcherOpen: false
     property bool wifiOpen: false
     property bool powerOpen: false
     property bool mediaOpen: false
+    property bool dropOpen: false
     property bool btOpen: false
     property string clockText: ""
+
+    /* Menus above other people's windows.
+     *
+     * The desktop is kept below everything, and so was all that opens from it:
+     * with a maximised window the launcher unrolled behind it and the click
+     * looked dead. So when there are windows about, the menus move to a second,
+     * see-through one that the compositor treats like any other and puts in
+     * front. On a bare desktop they stay in this window, because the glass can
+     * only bend what is drawn in the same one. */
+    readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
+                                   || dropOpen
+                                   || desktopMenu.visible || iconMenu.visible
+    property bool lifted: false
+    readonly property Item deck: lifted ? front.contentItem : win.contentItem
+    function lift() {
+        var up = Windows.windows.some(function (w) { return !w.minimized })
+        if (up !== lifted) {
+            Fx.crossing = true
+            lifted = up
+            Fx.crossing = false
+        }
+        // Shown afresh each time: a new window arrives on top, an old one may
+        // be under something by now.
+        front.visible = false
+        if (lifted) settle.restart()
+        else settle.stop()
+    }
+    function handKeys() { if (launcherOpen) launcherPanel.takeKeys() }
+    /* The click that opens a menu may be the one that brings the keyboard to
+       the desktop. Opened in the same breath, the menu got the keyboard first
+       and Qt then asked for it back, and what was typed went nowhere. */
+    Timer {
+        id: settle
+        interval: 40
+        onTriggered: if (win.frontNeeded) front.showFullScreen()
+    }
+    function openSettings() {
+        // Asked for again means it could not be seen.
+        settingsOpen = false
+        settingsOpen = true
+    }
+    onLauncherOpenChanged: if (launcherOpen) lift()
+    onWifiOpenChanged: if (wifiOpen) lift()
+    onPowerOpenChanged: if (powerOpen) lift()
+    onMediaOpenChanged: if (mediaOpen) lift()
+    onBtOpenChanged: if (btOpen) lift()
+    onDropOpenChanged: if (dropOpen) lift()
+    onSettingsOpenChanged: if (settingsOpen) lift()
+    readonly property bool frontNeeded: menuUp || settingsOpen
+    onFrontNeededChanged: if (!frontNeeded) front.visible = false
+
+    Window {
+        id: front
+        // rc.xml knows it by this name.
+        title: "Symbiote Menus"
+        // Its own, not a child of the desktop: a child goes where its parent is.
+        transientParent: null
+        visible: false
+        screen: win.screen
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        /** Read by Glass: there is no ground in here to look at. */
+        readonly property bool overWindows: true
+
+        /* A menu closes on a click anywhere else, so it wants them all. Settings
+           stays open while you work, and takes only what lands on it. */
+        readonly property rect catches: win.menuUp || !win.settingsOpen
+            ? Qt.rect(0, 0, 0, 0)
+            : Qt.rect(settingsPanel.x + settingsPanel.dragX, settingsPanel.y + settingsPanel.dragY,
+                      settingsPanel.width, settingsPanel.height)
+        onCatchesChanged: WorkArea.catchInside(front, catches)
+        onVisibleChanged: if (visible) WorkArea.catchInside(front, catches)
+        onActiveChanged: if (active) win.handKeys()
+
+        Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
+    }
 
     /* The connected network, worked out once. Both the primary taskbar and the
        one on every extra monitor need these, and NetworkService exposes the
@@ -63,7 +153,7 @@ Window {
      * click or that same menu.
      */
     function activateOrLaunch(id) {
-        if (id === "settings") { win.settingsOpen = true; return }
+        if (id === "settings") { win.openSettings(); return }
         if (Apps.openIds.indexOf(id) === -1) { Apps.launch(id); return }
 
         /* Raise it through the compositor. The shell knows it started the
@@ -87,25 +177,24 @@ Window {
     function openDesktopMenu(gx, gy) {
         iconMenu.dismiss()
         desktopMenu.entries = [
-            { label: "OPEN TERMINAL", action: "terminal" },
-            { label: "APPLICATIONS", action: "launcher" },
+            { label: "Open terminal", action: "terminal" },
+            { label: "Applications", action: "launcher" },
             { separator: true },
-            { label: Prefs.grid ? "HIDE GRID" : "SHOW GRID", action: "grid" },
-            { label: Prefs.scanline ? "HIDE SCAN LINE" : "SHOW SCAN LINE", action: "scanline" },
-            { label: Prefs.vignette ? "HIDE VIGNETTE" : "SHOW VIGNETTE", action: "vignette" },
-            { label: Prefs.spin ? "STOP ROTATION" : "START ROTATION", action: "spin" },
+            { label: Prefs.dark ? "Light" : "Dark", action: "dark" },
+            { label: Prefs.scanline ? "Turn the signal off" : "Turn the signal on", action: "scanline" },
+            { label: Prefs.spider ? "Hide the spider" : "Show the spider", action: "spider" },
+            { label: Prefs.spin ? "Hold it still" : "Let it move", action: "spin" },
             { separator: true },
-            { label: Theme.blue ? "ACCENT: TOXIN GREEN" : "ACCENT: SIGNAL BLUE", action: "accent" },
             /* Where the bar goes, from where you are looking at it. The
                control is in Settings, but nobody opens Settings to move a
                taskbar — they right-click the desktop. */
-            { label: "TASKBAR: " + Prefs.taskbarEdge.toUpperCase(), action: "taskbar" },
-            { label: "SETTINGS", action: "settings" },
+            { label: "Taskbar: " + Prefs.taskbarEdge, action: "taskbar" },
+            { label: "Settings", action: "settings" },
             { separator: true },
-            { label: "SCREENSHOT", action: "shot" },
-            { label: "SCREENSHOT — REGION", action: "shotregion" },
-            { label: "LOCK SCREEN", action: "lock" },
-            { label: "SESSION / POWER", action: "power" }
+            { label: "Screenshot", action: "shot" },
+            { label: "Screenshot — region", action: "shotregion" },
+            { label: "Lock screen", action: "lock" },
+            { label: "Session / power", action: "power" }
         ]
         desktopMenu.popup(gx, gy)
     }
@@ -120,7 +209,7 @@ Window {
         iconMenu.entries = [
             { label: name + "  ·  PID " + pid, enabled: false },
             { separator: true },
-            { label: "END PROCESS", action: "kill", danger: true }
+            { label: "End process", action: "kill", danger: true }
         ]
         iconMenu.popup(gx, gy)
     }
@@ -134,16 +223,16 @@ Window {
         desktopMenu.dismiss()
         var running = Apps.openIds.indexOf(id) !== -1
         var copies = Apps.instanceCount(id)
-        /* NEW WINDOW appears only once something is running — offering it on a
-           closed application would just be OPEN under a second name. */
-        var rows = [{ label: running ? "OPEN ANOTHER WINDOW" : "OPEN", action: "open" }]
+        /* A new window appears only once something is running — offering it on a
+           closed application would just be Open under a second name. */
+        var rows = [{ label: running ? "Open another window" : "Open", action: "open" }]
         if (running) {
-            rows.push({ label: copies > 1 ? "CLOSE NEWEST OF " + copies : "CLOSE",
+            rows.push({ label: copies > 1 ? "Close newest of " + copies : "Close",
                         action: "close", danger: true })
         }
         rows.push({ separator: true })
-        rows.push({ label: onTaskbar ? "UNPIN FROM TASKBAR" : "PIN TO TASKBAR", action: "pinbar" })
-        rows.push({ label: onDesktop ? "REMOVE FROM DESKTOP" : "ADD TO DESKTOP",
+        rows.push({ label: onTaskbar ? "Unpin from taskbar" : "Pin to taskbar", action: "pinbar" })
+        rows.push({ label: onDesktop ? "Remove from desktop" : "Add to desktop",
                     action: "pindesk", danger: onDesktop })
         iconMenu.entries = rows
         iconMenu.popup(gx, gy)
@@ -152,16 +241,16 @@ Window {
 
     // Only ever set by a capture run; see SYMBIOTE_OPEN in main.cpp.
     Component.onCompleted: {
+        Themes.apply(Prefs.dark)
+        filterScreen()
         // "settings", "settings:BLUETOOTH", "launcher:tools", "wifi", "media"…
-        if (accentAtStart === "signal" || accentAtStart === "toxin")
-            Theme.accentMode = accentAtStart
         var parts = String(openAtStart).split(":")
         if (parts[0] === "settings") {
             settingsOpen = true
             if (parts.length > 1) settingsPanel.section = parts[1]
         } else if (parts[0] === "launcher") {
             launcherOpen = true
-            // "launcher:tools" or "launcher:tools:WIRELESS", so the drawer and
+            // "launcher:tools" or "launcher:tools:Wireless", so the drawer and
             // the category can both be reviewed without booting an ISO.
             if (parts.length > 1) launcherPanel.mode = parts[1]
             if (parts.length > 2) launcherPanel.category = parts[2]
@@ -173,6 +262,8 @@ Window {
             btOpen = true
         } else if (parts[0] === "media") {
             mediaOpen = true
+        } else if (parts[0] === "drop") {
+            dropOpen = true
         } else if (parts[0] === "edge") {
             /* Capture-only: move the bar *after* the desktop has settled.
                Starting up on an edge and moving to it are different code
@@ -212,6 +303,8 @@ Window {
             powerOpen = false
         } else if (mediaOpen) {
             mediaOpen = false
+        } else if (dropOpen) {
+            dropOpen = false
         } else if (wifiOpen) {
             wifiOpen = false
         } else if (btOpen) {
@@ -231,9 +324,9 @@ Window {
     Shortcut { sequences: ["Meta", "Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
     Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: Apps.launch("terminal") }
     Shortcut { sequences: ["Meta+E"]; onActivated: Apps.launch("files") }
-    Shortcut { sequences: ["Meta+I"]; onActivated: win.settingsOpen = true }
+    Shortcut { sequences: ["Meta+I"]; onActivated: win.openSettings() }
     Shortcut { sequences: ["Meta+L"]; onActivated: win.powerOpen = true }
-    // The tray's Wi-Fi menu, without hunting for a 16px icon.
+    // The tray's Wi-Fi menu, without hunting for an 18px icon.
     Shortcut { sequences: ["Meta+W"]; onActivated: win.wifiOpen = !win.wifiOpen }
     Shortcut { sequences: ["Meta+B"]; onActivated: win.btOpen = !win.btOpen }
     /* Lock and capture are also bound in the compositor, so they work even
@@ -243,64 +336,116 @@ Window {
     Shortcut { sequences: ["Print"]; onActivated: PowerActions.screenshot("full") }
     Shortcut { sequences: ["Shift+Print"]; onActivated: PowerActions.screenshot("region") }
 
-    // ── wallpaper ──────────────────────────────────────────────
-    Canvas {
-        id: gridCanvas
+    // ── the signal, and everything that moves with it ──────────
+    Ground {
+        id: ground
         anchors.fill: parent
-        visible: Prefs.grid
-        // Painted once: a static grid does not need to be a live scene.
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.strokeStyle = Theme.gridLine
-            ctx.lineWidth = 1
-            var step = 32 * win.s
-            for (var x = 0; x < width; x += step) {
-                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke()
-            }
-            for (var y = 0; y < height; y += step) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke()
-            }
+        // On the display's own middle, not on what is left between the columns.
+        spider.centreX: win.insetLeft + (win.width - win.insetLeft - win.insetRight) / 2
+        spider.centreY: win.insetTop + (win.height - win.insetTop - win.insetBottom) * 0.49
+        /* Fed from the same readings the rail shows, so the two cannot
+           disagree. */
+        spider.load: (System.cpu.usage || 0) / 100
+        spider.memory: (System.memory.usage || 0) / 100
+        // Stops when asked to, or when something is actually covering it.
+        spider.paused: !Prefs.spin || !Prefs.motionMoves || win.settingsOpen
+    }
+    Binding { target: Fx; property: "traffic"
+              value: netTrace.series.length ? netTrace.series[netTrace.series.length - 1] : 0 }
+
+    /* What it is showing, once, in words. An animation that means something
+       and does not say what is only decoration that costs more. */
+    Text {
+        visible: Prefs.spider && !win.settingsOpen && !win.launcherOpen
+        x: Math.round(ground.spider.centreX - width / 2)
+        y: Math.round(ground.spider.centreY + ground.spider.unit * 1.22)
+        text: win.inTrouble ? "Security needs a look"
+            : "CPU " + (System.cpu.usage || 0) + "%   Memory " + (System.memory.usage || 0) + "%"
+        color: win.inTrouble ? Theme.accent : Theme.textMuted
+        style: Text.Outline
+        styleColor: Theme.halo
+        font.family: Theme.face
+        font.pixelSize: Theme.size2xs
+    }
+
+    readonly property bool inTrouble: {
+        for (var i = 0; i < Security.rows.length; i++)
+            if (Security.rows[i].state === "critical") return true
+        return false
+    }
+
+    /* One clock for the whole picture. Thirty times a second is as smooth as a
+       signal needs to look, fifteen on battery, and nothing at all when motion
+       is off: then the picture is drawn once and left. */
+    property real sinceTick: 0
+    FrameAnimation {
+        running: win.visible && Prefs.motionOn
+        onTriggered: {
+            win.sinceTick += Math.min(0.1, frameTime)
+            var every = Fx.sparks.busy ? 0 : Power.present && !Power.onAc ? 1 / 15 : 1 / 30
+            if (win.sinceTick < every * 0.9) return
+            Fx.advance(win.sinceTick)
+            win.sinceTick = 0
         }
     }
 
-    // Repaint the wallpaper when the accent changes, otherwise the grid keeps
-    // the old palette until something else forces a repaint.
-    Connections {
-        target: Theme
-        function onAccentModeChanged() { gridCanvas.requestPaint() }
+    /* It arrives out of static. The same dissolve comes back, faintly and now
+       and then, while a security check is failing: the picture itself tears. */
+    NumberAnimation {
+        id: arrive
+        target: Fx; property: "dissolve"
+        from: 0.85; to: 0
+        duration: Prefs.dur(1500); easing.type: Easing.OutCubic
+        running: Prefs.motionOn && Fx.rich
+    }
+    SequentialAnimation {
+        running: win.inTrouble && Prefs.motionMoves && Fx.rich && !arrive.running
+        loops: Animation.Infinite
+        PauseAnimation { duration: 5200 }
+        NumberAnimation { target: Fx; property: "dissolve"; to: 0.34; duration: 90 }
+        NumberAnimation { target: Fx; property: "dissolve"; to: 0.08; duration: 70 }
+        NumberAnimation { target: Fx; property: "dissolve"; to: 0.26; duration: 60 }
+        NumberAnimation { target: Fx; property: "dissolve"; to: 0; duration: 420 }
+        onStopped: Fx.dissolve = 0
     }
 
-    // Darkens the edges so the rail and icons sit on something, not on a void.
-    Rectangle {
+    // ── light, dark, and how much blue ─────────────────────────
+    function filterScreen() {
+        if (Prefs.loaded)
+            NightLight.apply(Prefs.kelvinNow, 1 - Prefs.dimNow / 100, Prefs.filterNow === "none",
+                             Prefs.dark)
+    }
+    readonly property string screenState: Prefs.kelvinNow + "/" + Prefs.dimNow + "/" + Prefs.filterNow
+                                          + "/" + Prefs.dark
+    onScreenStateChanged: filterScreen()
+    readonly property bool dark: Prefs.dark
+    onDarkChanged: {
+        Themes.apply(dark)
+        // The picture is lost for an instant, and comes back the other way round.
+        if (Prefs.motionMoves && Fx.rich && !arrive.running) turn.restart()
+    }
+    NumberAnimation {
+        id: turn
+        target: Fx; property: "dissolve"
+        from: 0.6; to: 0
+        duration: Prefs.dur(700); easing.type: Easing.OutCubic
+    }
+
+    // Watches the pointer without taking a single event from anything.
+    HoverHandler {
+        onHoveredChanged: Fx.pointerInside = hovered
+        onPointChanged: Fx.pointer = point.position
+    }
+    TapHandler {
+        gesturePolicy: TapHandler.DragThreshold
+        grabPermissions: PointerHandler.ApprovesTakeOverByAnything
+        onPressedChanged: if (pressed) Fx.click(point.position.x, point.position.y)
+    }
+    Sparks {
+        id: sparks
         anchors.fill: parent
-        visible: Prefs.vignette
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.55; color: "transparent" }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.55) }
-        }
-    }
-
-    // A slow sweep down the screen. Purely atmosphere, and cheap: one
-    // translated rectangle, no repaint.
-    Rectangle {
-        visible: Prefs.scanline
-        width: parent.width
-        height: 180 * win.s
-        z: 40
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.5; color: Theme.wash }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
-        NumberAnimation on y {
-            from: -180 * win.s
-            to: win.height
-            duration: 8000
-            loops: Animation.Infinite
-            running: Prefs.scanline
-        }
+        z: 90
+        Component.onCompleted: Fx.sparks = sparks
     }
 
     /* One desktop surface per extra monitor.
@@ -364,10 +509,11 @@ Window {
         interval: 1000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             var now = new Date()
+            Prefs.minuteNow = Prefs.minuteOf(now)
             win.clockText = Qt.formatTime(now,
                         (Prefs.clock24 ? "HH:mm" : "hh:mm") + (Prefs.seconds ? ":ss" : "")
-                        + (Prefs.clock24 ? "" : " AP"))
-            win.dateText = Qt.formatDate(now, "ddd dd MMM").toUpperCase()
+                        + (Prefs.clock24 ? "" : " ap"))
+            win.dateText = Qt.formatDate(now, "ddd d MMM")
         }
     }
 
@@ -390,7 +536,7 @@ Window {
     // ── desktop icons ──────────────────────────────────────────
     DesktopIcons {
         id: icons
-        anchors { left: content.left; top: content.top; margins: 20 * win.s }
+        anchors { left: content.left; top: content.top; margins: 14 * win.s }
         /* Above the marquee surface. Same z, and the surface — declared later —
            would sit on top and swallow every click on an icon. */
         z: 2
@@ -409,7 +555,7 @@ Window {
     }
 
     /* Desktop surface: rubber-band selection and the desktop menu.
-       Below every panel, above the wallpaper — dragging over the rail or the
+       Below every panel, above the signal — dragging over the rail or the
        taskbar must not start a marquee. */
     MouseArea {
         id: surface
@@ -455,77 +601,26 @@ Window {
         Rectangle {
             id: marquee
             visible: surface.dragging && (width > 3 || height > 3)
-            color: Theme.tint(0.10)
+            color: Theme.tint(0.05)
             border.width: 1
             border.color: Theme.accent
         }
     }
 
-    // ── the symbiont mass ──────────────────────────────────────
-    Hologram {
-        id: holo
-        /* Centred on the display, not on the stage. The stage is what is left
-           between the icon column and the rail, and centring in it put the
-           mass visibly left of the screen's middle — which is what it looked
-           like, because it was. */
-        anchors.horizontalCenter: content.horizontalCenter
-        anchors.verticalCenter: stage.verticalCenter
-        /* Sized off the stage, but capped. Filling the stage made it a
-           background texture rather than a centrepiece — at 1920x1080 it
-           reached almost from the icon column to the rail. Two thirds of the
-           stage height leaves the surrounding void the design asks for. */
-        visible: Prefs.holoDetail !== "off"
-        width: Math.max(280, Math.min(stage.height * (holo.coarse ? 0.54 : 0.66),
-                                      stage.width * (holo.coarse ? 0.45 : 0.55),
-                                      620 * win.s))
-        height: width
-
-        /* Stops when nobody is looking at it: covered by a window, or on
-           battery. The Electron build measured this animation costing a whole
-           core; here it is cheap, but a still hologram on battery is still
-           cheaper than a moving one. */
-        /* Only stops when asked to, or when something is actually covering it.
-           It used to stop on battery and whenever any app was open — on a
-           laptop running from a USB stick that meant it never moved once, and
-           the only clue was the word PAUSED in 8px type. Saving a little CPU is
-           not worth the centrepiece looking broken. */
-        // Fed from the same readings the rail shows, so the two cannot disagree.
-        load: (System.cpu.usage || 0) / 100
-        memory: (System.memory.usage || 0) / 100
-        traffic: netTrace.series.length ? netTrace.series[netTrace.series.length - 1] : 0
-        alert: {
-            for (var i = 0; i < Security.rows.length; i++)
-                if (Security.rows[i].state === "critical") return true
-            return false
-        }
-
-        paused: !Prefs.spin || win.settingsOpen || win.launcherOpen
-    }
-
-    Item {
-        id: stage
-        anchors {
-            left: icons.right; leftMargin: 20 * win.s
-            right: rail.left; rightMargin: 20 * win.s
-            top: content.top; topMargin: 20 * win.s
-            bottom: content.bottom; bottomMargin: 20 * win.s
-        }
-    }
-
     // ── status rail ────────────────────────────────────────────
-    /* PROCESSES takes the leftover height, down to a floor of four rows. Sized
+    /* Processes takes the leftover height, down to a floor of four rows. Sized
        purely by what was left, an 800px-tall screen gave it 45px and it showed
        nothing at all; below the floor the rail scrolls instead, which is the
        honest failure — the panel is short, not empty. */
     Flickable {
         id: rail
-        contentHeight: Math.max(height, railCol.height + 16 * win.s + procPanel.height)
+        contentHeight: Math.max(height, railCol.height + 10 * win.s + procPanel.height)
         boundsBehavior: Flickable.StopAtBounds
         width: win.railWidth
         anchors {
-            right: content.right; rightMargin: 20 * win.s
-            top: content.top; topMargin: 20 * win.s
-            bottom: content.bottom; bottomMargin: 20 * win.s
+            right: content.right; rightMargin: 12 * win.s
+            top: content.top; topMargin: 12 * win.s
+            bottom: content.bottom; bottomMargin: 6 * win.s
         }
         clip: true
 
@@ -533,47 +628,44 @@ Window {
             id: railCol
             width: rail.width
             anchors.top: parent.top
-            spacing: 16 * win.s
+            spacing: 10 * win.s
 
             Panel {
                 width: parent.width
-                title: "SYSTEM"
-                code: "LIVE"
-                active: true
-                Column {
+                title: "System"
+                                Column {
                     width: parent.width
-                    spacing: 7
+                    spacing: 9
                     MicroReadout {
-                        code: System.cpu.cores + " CORES"
+                        code: System.cpu.cores + " cores"
                               + (System.cpu.ghz ? " · " + System.cpu.ghz + " GHz" : "")
-                        label: "PROCESSOR"
+                        label: "Processor"
                         value: System.cpu.usage + "%"
-                        filled: Math.max(1, Math.round(System.cpu.usage / 12.5))
+                        level: System.cpu.usage
                     }
                     MicroReadout {
                         code: System.memory.usedGb + " / " + System.memory.totalGb + " GB"
-                        label: "MEMORY"
+                        label: "Memory"
                         value: System.memory.usage + "%"
-                        filled: Math.max(1, Math.round(System.memory.usage / 12.5))
+                        level: System.memory.usage
                     }
                     MicroReadout {
-                        code: System.storage.freeGb + " / " + System.storage.totalGb + " GB FREE"
-                        label: "STORAGE"
+                        code: System.storage.freeGb + " / " + System.storage.totalGb + " GB free"
+                        label: "Storage"
                         value: System.storage.usage + "%"
-                        filled: Math.max(1, Math.round(System.storage.usage / 12.5))
+                        level: System.storage.usage
                     }
                     MicroReadout {
-                        code: System.thermal.fanRpm ? "FAN " + System.thermal.fanRpm + " RPM" : "NO FAN DATA"
-                        label: "TEMPERATURE"
+                        code: System.thermal.fanRpm ? "Fan " + System.thermal.fanRpm + " RPM" : "No fan data"
+                        label: "Temperature"
                         known: System.thermal.celsius !== undefined
                                && System.thermal.celsius !== null
-                        value: known ? System.thermal.celsius + "°C" : "NO SENSOR"
-                        filled: System.thermal.celsius ? Math.round(System.thermal.celsius / 12.5) : 0
+                        value: known ? System.thermal.celsius + "°C" : "No sensor"
+                        level: System.thermal.celsius || 0
                         critical: System.thermal.celsius > 85
                     }
-                    /* Not a MicroReadout. The eight-segment bar every other
-                       row uses made a battery at 12% look much like one at
-                       37%, and rounding put a segment on the board at 0%. */
+                    /* Not a MicroReadout: a battery has its own drawing, and it
+                       says charging as well as how much. */
                     Item {
                         width: parent.width
                         height: 34
@@ -587,21 +679,20 @@ Window {
                         Text {
                             id: battName
                             anchors { left: parent.left; top: parent.top }
-                            text: "BATTERY"
+                            text: "Battery"
                             color: Theme.textBody
-                            font.family: Theme.mono
-                            font.pixelSize: Theme.size2xs
-                            font.letterSpacing: Theme.trackWide
+                            font.family: Theme.face
+                            font.pixelSize: Theme.sizeXs
                         }
                         Text {
                             anchors { left: parent.left; top: battName.bottom; topMargin: 2 }
-                            text: !Power.present ? "NO BATTERY"
-                                : Power.onAc ? (Power.remaining ? Power.remaining + " TO FULL"
-                                                                : "CHARGING")
-                                : (Power.remaining ? Power.remaining + " REMAINING"
-                                                   : Power.state.toUpperCase())
+                            text: !Power.present ? "No battery"
+                                : Power.onAc ? (Power.remaining ? Power.remaining + " to full"
+                                                                : "Charging")
+                                : (Power.remaining ? Power.remaining + " remaining"
+                                                   : Power.state)
                             color: Theme.textMuted
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.size2xs
                         }
                         BatteryGauge {
@@ -616,10 +707,10 @@ Window {
 
             Panel {
                 width: parent.width
-                title: "NETWORK"
+                title: "Network"
                 code: {
-                    var p = System.primaryInterface()
-                    return p && p.name ? p.name.toUpperCase() : "NO LINK"
+                    var p = System.primary
+                    return p && p.name ? p.name : "No link"
                 }
                 Column {
                     width: parent.width
@@ -627,9 +718,9 @@ Window {
                     Waveform {
                         id: netTrace
                         width: parent.width
-                        height: 40 * win.s
+                        height: 34 * win.s
                         live: {
-                            var p = System.primaryInterface()
+                            var p = System.primary
                             return !!(p && p.name)
                         }
 
@@ -641,7 +732,7 @@ Window {
                         Connections {
                             target: System
                             function onChanged() {
-                                var p = System.primaryInterface()
+                                var p = System.primary
                                 var total = (p.downMbs || 0) + (p.upMbs || 0)
                                 netTrace.peak = Math.max(netTrace.peak, total)
                                 var h = netTrace.series.slice(-59)
@@ -656,16 +747,16 @@ Window {
                         Text {
                             id: downText
                             anchors.left: parent.left
-                            text: "DOWN " + (System.primaryInterface().downMbs || 0) + " MB/s"
+                            text: "Down " + (System.primary.downMbs || 0) + " MB/s"
                             color: Theme.textMuted
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                         }
                         Text {
                             anchors.right: parent.right
-                            text: "UP " + (System.primaryInterface().upMbs || 0) + " MB/s"
+                            text: "Up " + (System.primary.upMbs || 0) + " MB/s"
                             color: Theme.textMuted
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                         }
                     }
@@ -674,15 +765,15 @@ Window {
 
             Panel {
                 width: parent.width
-                title: "SECURITY"
-                // "1 CHECKS OK" read as unfinished, which is a bad look on a
+                title: "Security"
+                // "1 checks ok" read as unfinished, which is a bad look on a
                 // panel whose whole job is being trusted.
-                code: Security.okCount + (Security.okCount === 1 ? " CHECK OK" : " CHECKS OK")
-                /* The bright frame is the only thing on the rail that says
+                code: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
+                /* The mark by the title is the only thing on the rail that says
                    "look here", and it was hardcoded on two panels and off on
                    the other two -- decoration where a signal was implied. It
                    is worth something only if it tracks a condition, so the
-                   panel lights when a check wants attention and is otherwise
+                   panel is marked when a check wants attention and is otherwise
                    as quiet as the rest. */
                 active: {
                     for (var i = 0; i < Security.rows.length; i++) {
@@ -704,14 +795,13 @@ Window {
             id: procPanel
             anchors {
                 left: parent.left; right: parent.right
-                top: railCol.bottom; topMargin: 16 * win.s
+                top: railCol.bottom; topMargin: 10 * win.s
             }
-            height: Math.max(150 * win.s,
-                             rail.height - railCol.height - 16 * win.s)
+            height: Math.max(140 * win.s,
+                             rail.height - railCol.height - 10 * win.s)
             stretch: true
-            title: "PROCESSES"
-            code: procList.shown + " OF " + Processes.top.length
-            active: true
+            title: "Processes"
+            code: procList.shown + " of " + Processes.top.length
             ProcessList {
                 id: procList
                 anchors.fill: parent
@@ -725,9 +815,9 @@ Window {
 
     /* Says there is more rail below.
      *
-     * On an 800px-tall screen SYSTEM, NETWORK and SECURITY use nearly the
-     * whole column, so PROCESSES starts a few pixels above the fold: its
-     * header showed, its rows did not, and the header cheerfully said "2 OF
+     * On an 800px-tall screen System, Network and Security use nearly the
+     * whole column, so Processes starts a few pixels above the fold: its
+     * header showed, its rows did not, and the header cheerfully said "2 of
      * 8" about two rows nobody could see. The rail has always scrolled --
      * there was simply nothing anywhere saying so, and a panel cut off with
      * no scroll affordance reads as a rendering fault rather than as content
@@ -749,6 +839,7 @@ Window {
     // ── app launcher ───────────────────────────────────────────
     AppLauncher {
         id: launcherPanel
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -756,7 +847,7 @@ Window {
         z: 55
         onLaunched: function (id, exec) {
             win.launcherOpen = false
-            if (id === "settings") win.settingsOpen = true
+            if (id === "settings") win.openSettings()
             // Discovered entries carry their own command; curated ones do not.
             else if (exec) Apps.launchCommand(id, exec)
             else if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
@@ -780,6 +871,7 @@ Window {
 
     // ── wireless popup ─────────────────────────────────────────
     WifiPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -789,6 +881,7 @@ Window {
     }
 
     BluetoothPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -798,6 +891,7 @@ Window {
     }
 
     MediaPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -806,7 +900,27 @@ Window {
         onDismissed: win.mediaOpen = false
     }
 
+    DropPopup {
+        parent: win.deck
+        anchors.fill: parent
+        edge: Prefs.taskbarEdge
+        inset: win.barSize
+        visible: win.dropOpen
+        z: 61
+        onDismissed: win.dropOpen = false
+    }
+    Connections {
+        target: Drop
+        // Somebody is at the door, or the file manager has something to send.
+        function onWanted() {
+            win.launcherOpen = win.wifiOpen = win.mediaOpen = win.btOpen = false
+            win.dropOpen = true
+        }
+        function onFailed(message) { win.notify(message, true) }
+    }
+
     PowerMenu {
+        parent: win.deck
         anchors.fill: parent
         visible: win.powerOpen
         z: 62
@@ -816,17 +930,18 @@ Window {
     // ── context menus ──────────────────────────────────────────
     ContextMenu {
         id: desktopMenu
+        parent: win.deck
+        onVisibleChanged: if (visible) win.lift()
         anchors.fill: parent
         z: 70
         onPicked: function (action) {
             switch (action) {
             case "terminal":  Apps.launch("terminal"); break
             case "launcher":  win.launcherOpen = true; break
-            case "grid":      Prefs.grid = !Prefs.grid; break
+            case "dark":      Prefs.setDark(!Prefs.dark); break
             case "scanline":  Prefs.scanline = !Prefs.scanline; break
-            case "vignette":  Prefs.vignette = !Prefs.vignette; break
+            case "spider":    Prefs.spider = !Prefs.spider; break
             case "spin":      Prefs.spin = !Prefs.spin; break
-            case "accent":    Theme.accentMode = Theme.blue ? "toxin" : "signal"; break
             case "taskbar": {
                 // Round the four edges, ending back where it started.
                 var order = ["bottom", "left", "top", "right"]
@@ -835,7 +950,7 @@ Window {
                 win.notify("Taskbar moved to the " + Prefs.taskbarEdge)
                 break
             }
-            case "settings":  win.settingsOpen = true; break
+            case "settings":  win.openSettings(); break
             case "power":     win.powerOpen = true; break
             case "shot":       PowerActions.screenshot("full"); break
             case "shotregion": PowerActions.screenshot("region"); break
@@ -846,6 +961,8 @@ Window {
 
     ContextMenu {
         id: iconMenu
+        parent: win.deck
+        onVisibleChanged: if (visible) win.lift()
         anchors.fill: parent
         z: 71
         onPicked: function (action) {
@@ -862,7 +979,7 @@ Window {
             if (!id) return
             switch (action) {
             case "open":
-                if (id === "settings") win.settingsOpen = true
+                if (id === "settings") win.openSettings()
                 else if (Apps.openIds.indexOf(id) !== -1) Apps.launchNew(id)
                 else Apps.launch(id)
                 break
@@ -876,14 +993,15 @@ Window {
     // ── settings ───────────────────────────────────────────────
     SettingsWindow {
         id: settingsPanel
+        parent: win.deck
         visible: win.settingsOpen
-        anchors.centerIn: content
-        /* Wider than it was: the sections moved from a tab strip along the top
-           to a list down the side, which costs 176px of width and buys back a
-           whole row of vertical space plus the two sections that could not be
-           reached at all. */
-        width: Math.min(1060 * win.s, win.width - 60)
-        height: Math.min(640 * win.s, win.height - 90)
+        // A tap on a menu was also felt by whatever row was right behind it.
+        enabled: !win.menuUp
+        // The middle of `content`, spelled out: it may be in the other window.
+        x: Math.round((win.width + win.insetLeft - win.insetRight - width) / 2)
+        y: Math.round((win.height + win.insetTop - win.insetBottom - height) / 2)
+        width: Math.min(860 * win.s, win.width - 60)
+        height: Math.min(624 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
     }
@@ -995,7 +1113,7 @@ Window {
          * bottom to the left left it anchored left *and* right *and* top *and*
          * bottom. Anchored on all four sides an Item fills its parent, so the
          * bar became the size of the screen — and since the bar paints itself
-         * a 72% black background, the entire desktop went behind a dark sheet
+         * a nearly solid background, the entire desktop went behind a sheet
          * with the icons stranded in the middle of it. It read as the bar
          * having lost its position; it had actually swallowed the display.
          *
@@ -1018,10 +1136,9 @@ Window {
             return false
         }
         ifaceName: {
-            var p = System.primaryInterface()
+            var p = System.primary
             return p && p.name ? p.name : ""
         }
-        cpu: System.cpu.usage
         battery: Power.percent
         batteryPresent: Power.present
         batteryCharging: Power.onAc
@@ -1033,6 +1150,8 @@ Window {
         powerOpen: win.powerOpen
         onMediaRequested: win.mediaOpen = !win.mediaOpen
         mediaOpen: win.mediaOpen
+        onDropRequested: win.dropOpen = !win.dropOpen
+        dropOpen: win.dropOpen
         wifiOpen: win.wifiOpen
         wifiAvailable: Network.available
         wifiConnected: win.wifiOn

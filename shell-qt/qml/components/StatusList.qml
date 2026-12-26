@@ -1,7 +1,7 @@
 import QtQuick
 import Symbiote
 
-/* Plain-language status rows, coloured by severity.
+/* Plain-language status rows. Anything needing attention is reversed out.
    The model is a list of { label, value, state } where state is one of
    ok / attention / critical / idle. Nothing here is decorative: every row is a
    fact read from the system. */
@@ -19,46 +19,21 @@ Column {
             required property int index
 
             width: root.width
-            height: 26
+            height: 25
 
             Text {
                 text: modelData.label
                 color: Theme.textBody
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
             }
 
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                spacing: 6
-
-                Rectangle {
-                    width: 5; height: 5; radius: 2.5
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.stateColor(modelData.state)
-
-                    // Anything needing attention pulses; steady states do not,
-                    // so movement always means something.
-                    SequentialAnimation on opacity {
-                        running: Prefs.motionOn
-                                 && (modelData.state === "critical"
-                                     || modelData.state === "attention")
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.35; duration: Theme.durPulse / 2 }
-                        NumberAnimation { to: 1.0;  duration: Theme.durPulse / 2 }
-                    }
-                }
-
-                Text {
-                    text: modelData.value
-                    color: Theme.stateColor(modelData.state)
-                    font.family: Theme.mono
-                    font.pixelSize: Theme.sizeXs
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+            StateTag {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                text: modelData.value
+                state_: modelData.state
             }
 
             Rectangle {
@@ -66,7 +41,7 @@ Column {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
-                color: Qt.rgba(1, 1, 1, 0.04)
+                color: Theme.rule
             }
         }
     }

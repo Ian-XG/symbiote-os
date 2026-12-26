@@ -21,6 +21,9 @@ class SystemMonitor : public QObject
     Q_PROPERTY(QVariantMap storage READ storage NOTIFY changed)
     Q_PROPERTY(QVariantMap thermal READ thermal NOTIFY changed)
     Q_PROPERTY(QVariantMap network READ network NOTIFY changed)
+    /* A property and not a method. As a method the panel asked once, before the
+       first sample, and said "No link" for the rest of the session. */
+    Q_PROPERTY(QVariantMap primary READ primary NOTIFY changed)
     Q_PROPERTY(QString hostname READ hostname CONSTANT)
     Q_PROPERTY(QString edition READ edition CONSTANT)
     Q_PROPERTY(QString release READ release CONSTANT)
@@ -48,8 +51,8 @@ public:
     qreal load() const;
     int taskCount() const;
 
-    /** Busiest interface, for the NETWORK panel's headline figures. */
-    Q_INVOKABLE QVariantMap primaryInterface() const;
+    /** Busiest interface that has a link, for the Network panel's figures. */
+    QVariantMap primary() const;
 
 signals:
     void changed();

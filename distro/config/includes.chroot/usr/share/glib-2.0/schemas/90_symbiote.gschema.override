@@ -1,0 +1,16 @@
+# What GTK programs are told about the desktop.
+#
+# Under Wayland GTK takes these from here and not from settings.ini, so the
+# settings.ini files in /etc/skel only reach programs running through XWayland.
+# Without this, Files had a close button and no way to minimise it.
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+
+[org.gnome.desktop.interface]
+color-scheme='prefer-light'
+gtk-theme='Adwaita'
+icon-theme='Symbiote'
+font-name='Inter 10'
+document-font-name='Inter 10'
+monospace-font-name='JetBrains Mono 10'

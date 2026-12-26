@@ -46,5 +46,9 @@ hfsplus
 # would be, so this ships it rather than reinventing it.
 calamares
 calamares-settings-debian
+# What it runs and does not depend on: unsquashfs copies the system to the disk
+# (without it no installation could finish), hwclock sets the clock.
+squashfs-tools
+util-linux-extra
 # Calamares is Qt Widgets with a QML slideshow.
 qml6-module-qtquick-controls

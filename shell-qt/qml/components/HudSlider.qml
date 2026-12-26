@@ -30,7 +30,7 @@ Item {
     property bool absent: false
     property string absentText: ""
 
-    /** Struck through and recoloured, without pretending the value changed. */
+    /** Struck through and greyed, without pretending the value changed. */
     property bool muted: false
 
     /** Anything to put at the right of the label row — a mute button, usually. */
@@ -69,9 +69,8 @@ Item {
         anchors.left: parent.left
         text: sl.label
         color: sl.absent ? Theme.textMuted : Theme.accent
-        font.family: Theme.mono
-        font.pixelSize: Theme.size2xs
-        font.letterSpacing: Theme.trackWider
+        font.family: Theme.face
+        font.pixelSize: Theme.sizeXs
     }
 
     Row {
@@ -81,12 +80,11 @@ Item {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: sl.absent ? sl.absentText
-                : sl.muted ? "MUTED  " + sl.value + sl.suffix
                 : sl.value + sl.suffix
-            color: sl.muted ? Theme.alert
-                 : sl.absent ? Theme.textMuted : Theme.textBody
-            font.family: Theme.mono
-            font.pixelSize: Theme.size2xs
+            color: sl.muted || sl.absent ? Theme.textMuted : Theme.textBody
+            font.strikeout: sl.muted
+            font.family: Theme.face
+            font.pixelSize: Theme.sizeXs
         }
         Item {
             id: trailingHolder
@@ -102,79 +100,39 @@ Item {
         anchors { left: parent.left; right: parent.right; top: slLabel.bottom; topMargin: 14 }
         height: 20
 
-        // The rail.
-        Rectangle {
-            id: rail
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-            height: 3
-            /* Theme.line is all but the background, so at low volume the rail
-               vanished and the fill read as a mark at an arbitrary place
-               rather than a proportion of a range -- the same fault the rail's
-               meters and the process bars had. With nothing to control the
-               track goes back to being invisible, which is the point. */
-            color: sl.absent ? Theme.line : Theme.tint(0.10)
-
+        /* A ruler rather than a rail: the part behind the handle stands taller,
+           so the setting is legible as a proportion and as a position. With
+           nothing to control it fades to almost nothing, which is the point. */
+        Repeater {
+            model: 61
             Rectangle {
-                visible: !sl.absent
-                height: parent.height
-                width: parent.width * sl.fraction
-                color: sl.muted ? Theme.alert : Theme.accent
-                // No animation while dragging: the fill must track the finger,
-                // not chase it.
-                Behavior on width {
-                    enabled: !grab.pressed && Prefs.motionOn
-                    NumberAnimation { duration: Prefs.dur(Theme.durFast) }
-                }
+                required property int index
+                readonly property real at: index / 60
+                readonly property bool on: !sl.absent && at <= sl.fraction
+                x: Math.round(at * (track.width - 1))
+                width: 1
+                height: on ? 12 : (index % 15 === 0 ? 8 : 5)
+                y: (track.height - height) / 2
+                color: on ? (sl.muted ? Theme.textMuted : Theme.accent)
+                          : Theme.tint(sl.absent ? 0.08 : 0.30)
             }
         }
 
-        // Ticks, so the range reads as a range rather than a bare line.
-        Row {
-            visible: !sl.absent
-            anchors { left: parent.left; right: parent.right; top: rail.bottom; topMargin: 4 }
-            Repeater {
-                model: 5
-                Item {
-                    width: track.width / 5
-                    height: 3
-                    Rectangle {
-                        x: 0; width: 1; height: 3
-                        color: Qt.rgba(1, 1, 1, 0.10)
-                    }
-                }
-            }
-        }
-
-        // The handle: a bracketed bar, matching the HUD's own furniture.
-        Item {
+        // The handle.
+        Rectangle {
             id: handle
             visible: !sl.absent
-            width: 9
-            height: 16
+            width: 5
+            height: grab.pressed ? 22 : hover.hovered ? 20 : 16
             anchors.verticalCenter: parent.verticalCenter
             x: (track.width - width) * sl.fraction
+            color: sl.muted ? Theme.textMuted : Theme.accent
+            // No animation while dragging: it must track the finger, not chase it.
             Behavior on x {
                 enabled: !grab.pressed && Prefs.motionOn
                 NumberAnimation { duration: Prefs.dur(Theme.durFast) }
             }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: 3
-                height: parent.height
-                color: sl.muted ? Theme.alert : Theme.accent
-            }
-            // Grows under the cursor, so there is feedback before the drag.
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width
-                height: parent.height + 6
-                color: "transparent"
-                border.width: 1
-                border.color: sl.muted ? Theme.alert : Theme.accent
-                opacity: (hover.hovered || grab.pressed) ? 0.85 : 0
-                Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
-            }
+            Behavior on height { NumberAnimation { duration: Prefs.dur(Theme.durInstant) } }
         }
 
         HoverHandler { id: hover; enabled: sl.live; cursorShape: Qt.PointingHandCursor }

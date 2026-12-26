@@ -45,7 +45,7 @@ Item {
             width: parent.width
             text: row.label
             color: Theme.textBody
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeSm
             elide: Text.ElideRight
         }
@@ -54,7 +54,7 @@ Item {
             text: row.hint
             visible: text !== ""
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
             wrapMode: Text.WordWrap
             lineHeight: 1.35
@@ -78,6 +78,6 @@ Item {
         visible: row.separator
         anchors.bottom: parent.bottom
         width: parent.width; height: 1
-        color: Qt.rgba(1, 1, 1, 0.05)
+        color: Theme.rule
     }
 }
