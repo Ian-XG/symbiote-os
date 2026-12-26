@@ -68,26 +68,43 @@ if [ ! -x "$SHELL_BIN" ]; then
 	exit 1
 fi
 
-rm -f "$READY"
-"$SHELL_BIN" >"$LOG" 2>&1 &
-shell_pid=$!
+run_shell() {
+	rm -f "$READY"
+	"$SHELL_BIN" >"$LOG" 2>&1 &
+	shell_pid=$!
 
-# Nothing drawn after this long? Show the log next to it.
-#
-# The condition is "the shell never signalled that it painted a frame", NOT
-# "the process is still running" — that was the first version, and since a
-# healthy shell runs forever it reported failure every single time it worked.
-(
-	sleep "$WATCHDOG_SECONDS"
-	if kill -0 "$shell_pid" 2>/dev/null && [ ! -f "$READY" ]; then
-		open_report "SHELL RUNNING BUT NOTHING DRAWN AFTER ${WATCHDOG_SECONDS}s" follow
-	fi
-) &
-watchdog_pid=$!
+	# Nothing drawn after this long? Show the log next to it.
+	#
+	# The condition is "the shell never signalled that it painted a frame", NOT
+	# "the process is still running" — that was the first version, and since a
+	# healthy shell runs forever it reported failure every single time it worked.
+	(
+		sleep "$WATCHDOG_SECONDS"
+		if kill -0 "$shell_pid" 2>/dev/null && [ ! -f "$READY" ]; then
+			open_report "SHELL RUNNING BUT NOTHING DRAWN AFTER ${WATCHDOG_SECONDS}s" follow
+		fi
+	) &
+	watchdog_pid=$!
 
-wait "$shell_pid"
+	wait "$shell_pid"
+	rc=$?
+	kill "$watchdog_pid" 2>/dev/null
+	return "$rc"
+}
+
+run_shell
 rc=$?
-kill "$watchdog_pid" 2>/dev/null
+
+# A graphics driver that falls over takes the shell with it. The shell can also
+# draw without one, plainer but whole, and that beats a terminal with a log in
+# it. Once only: if it fails there too, the driver was not the reason.
+if [ "$rc" -ne 0 ] && [ "$QT_QUICK_BACKEND" != "software" ]; then
+	echo "symbiote: shell exited $rc, trying again without the GPU"
+	cp "$LOG" "$LOG.gpu" 2>/dev/null
+	export QT_QUICK_BACKEND=software QT_OPENGL=software
+	run_shell
+	rc=$?
+fi
 
 # Exit 0 means the user quit it deliberately; anything else is a crash.
 [ "$rc" -eq 0 ] && exit 0
