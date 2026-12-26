@@ -38,7 +38,10 @@ Item {
     property string category: ""
 
     // Everything, in one list, with the two axes already on each entry.
-    readonly property var catalog: Prefs.apps.concat(Apps.discovered).concat(Apps.tools)
+    // An installed system has nothing to install.
+    readonly property var catalog: Prefs.apps.filter(function (a) {
+        return a.id !== "install" || Apps.isInstalled(a.id)
+    }).concat(Apps.discovered).concat(Apps.tools)
 
     function matches(app) {
         if (root.query === "")

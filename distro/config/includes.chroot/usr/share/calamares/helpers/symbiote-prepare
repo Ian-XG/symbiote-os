@@ -1,0 +1,34 @@
+#!/bin/sh
+# Run by the installer just before it creates the person's account.
+#
+# The disk holds a copy of the live system at this point, and two things about
+# a live system must not reach an installed one: the operator everybody knows
+# the password of, and the lack of a bootloader.
+set -e
+
+TARGET=$(findmnt -rno TARGET | grep '/calamares-root-[^/]*$' | head -1)
+[ -n "$TARGET" ] || { echo "symbiote-prepare: no installation target is mounted" >&2; exit 1; }
+
+# The live operator: a published password and sudo without one. Gone before the
+# real account is made, so that one may be called "symbiote" too.
+if chroot "$TARGET" id symbiote >/dev/null 2>&1; then
+	chroot "$TARGET" userdel --force --remove symbiote || [ $? -eq 12 ]
+	rm -rf "$TARGET/home/symbiote"
+fi
+rm -f "$TARGET/etc/sudoers.d/symbiote"
+
+# Debian's next step runs `apt-get install grub-efi` (or grub-pc), which on
+# Debian's own image comes off the medium and on this one would need the
+# internet. The packages travel in the image; once they are in, that step finds
+# nothing left to do. The two kinds of GRUB cannot be installed together, which
+# is why neither is there already.
+POOL=/usr/share/symbiote/install
+if [ -d /sys/firmware/efi/efivars ]; then sets=efi; else sets=bios; fi
+case "$(findmnt -rno SOURCE "$TARGET")" in
+	/dev/mapper/*) sets="$sets luks" ;;
+esac
+for s in $sets; do
+	ls "$TARGET$POOL/$s"/*.deb >/dev/null 2>&1 || continue
+	DEBIAN_FRONTEND=noninteractive chroot "$TARGET" sh -c "dpkg -i $POOL/$s/*.deb"
+done
+rm -rf "$TARGET$POOL"
