@@ -29,6 +29,7 @@
 #include "ToplevelManager.h"
 #include "MediaService.h"
 #include "KeyboardService.h"
+#include "WorkArea.h"
 #include "LiveMedium.h"
 
 /*
@@ -116,6 +117,7 @@ int main(int argc, char *argv[])
     ToplevelManager toplevels;
     MediaService media;
     KeyboardService keyboard;
+    WorkArea workArea;
     LiveMedium medium;
 
     QQmlApplicationEngine engine;
@@ -139,6 +141,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Media"), &media);
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
+    ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
     /* Whether there are shaders at all. The software renderer has none, and the
        glass and the signal are drawn a plainer way without them; see Fx.qml. */

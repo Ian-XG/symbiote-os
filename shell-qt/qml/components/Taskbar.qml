@@ -139,6 +139,19 @@ Item {
         Windows.activate(group.wins[(focused + 1) % group.count].key)
     }
 
+    /* What stands for a window where its name does not fit: the drawing its
+       program already has on the bar, else the program's own icon. */
+    function windowGlyph(appId) {
+        var id = String(appId).toLowerCase()
+        if (id === "foot") return Prefs.appById("terminal").glyph
+        if (id.indexOf("nautilus") !== -1) return Prefs.appById("files").glyph
+        if (id.indexOf("firefox") !== -1) return Prefs.appById("browser").glyph
+        return "app"
+    }
+    function windowIcon(appId) {
+        return windowGlyph(appId) === "app" ? Apps.findIcon(String(appId)) : ""
+    }
+
     readonly property int cell: Math.round(root.band * 0.70)
     /* Whole pixels to a cell of the drawing, and the same number for every icon
        on the bar, tray included. */
@@ -631,7 +644,20 @@ Item {
                               / Math.max(1, root.windowGroups.length))))
                 height: root.vertical ? 28 : 30
 
-                HoverHandler { id: winHover; cursorShape: Qt.PointingHandCursor }
+                // A slim dock has no room for a name, so there it is an icon.
+                readonly property bool iconOnly: root.vertical && !Prefs.taskbarLabels
+                readonly property string label: modelData.count > 1
+                    // "foot ·3" rather than three tiles all called foot.
+                    ? modelData.label + "  ·" + modelData.count : modelData.label
+                readonly property color ink: modelData.activated ? Theme.paper
+                    : modelData.minimized ? Theme.textMuted : Theme.textBody
+
+                HoverHandler {
+                    id: winHover
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: hovered && winButton.iconOnly
+                        ? root.tip(winButton, winButton.label) : root.untip(winButton)
+                }
                 TapHandler { onTapped: root.cycleGroup(winButton.modelData) }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -655,17 +681,23 @@ Item {
                     Behavior on level { NumberAnimation { duration: Prefs.dur(200) } }
                 }
 
+                AppIcon {
+                    visible: winButton.iconOnly
+                    anchors.centerIn: parent
+                    width: Theme.navIcon
+                    height: width
+                    source: winButton.iconOnly ? root.windowIcon(winButton.modelData.key) : ""
+                    glyph: root.windowGlyph(winButton.modelData.key)
+                    stroke: winButton.ink
+                }
                 Text {
                     id: winLabel
                     anchors { left: parent.left; leftMargin: 11
                               right: parent.right; rightMargin: 11
                               verticalCenter: parent.verticalCenter }
-                    // "foot ·3" rather than three tiles all called foot.
-                    text: winButton.modelData.count > 1
-                          ? winButton.modelData.label + "  ·" + winButton.modelData.count
-                          : winButton.modelData.label
-                    color: winButton.modelData.activated ? Theme.paper
-                         : winButton.modelData.minimized ? Theme.textMuted : Theme.textBody
+                    visible: !winButton.iconOnly
+                    text: winButton.label
+                    color: winButton.ink
                     font.family: Theme.face
                     font.pixelSize: Theme.navText
                     font.weight: Theme.navWeight

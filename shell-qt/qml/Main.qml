@@ -29,6 +29,19 @@ Window {
     readonly property real insetTop:    Prefs.taskbarEdge === "top"    ? barSize : 0
     readonly property real insetBottom: Prefs.taskbarEdge === "bottom" ? barSize : 0
 
+    /* And the same for everybody else's windows. Moving the bar changes the
+       edge and often its size too, and a monitor coming or going can move the
+       desktop, so wait for things to settle and tell the compositor once. */
+    readonly property string barPlace: [Prefs.taskbarEdge, barSize, win.screen ? win.screen.name : "",
+                                        Displays.count].join()
+    onBarPlaceChanged: reserveTimer.restart()
+    Timer {
+        id: reserveTimer
+        interval: 150
+        running: true
+        onTriggered: WorkArea.reserve(win, Prefs.taskbarEdge, win.barSize)
+    }
+
     property bool settingsOpen: false
     property bool launcherOpen: false
     property bool wifiOpen: false

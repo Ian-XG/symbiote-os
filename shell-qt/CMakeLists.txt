@@ -43,6 +43,19 @@ add_custom_command(
     COMMAND "${WAYLAND_SCANNER}" private-code "${WLR_XML}" "${WLR_SOURCE}"
     DEPENDS "${WLR_XML}" VERBATIM)
 
+# The same for the one that reserves room for the taskbar; see WorkArea.h.
+set(LAYER_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-unstable-v1.xml")
+set(LAYER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-layer-shell-unstable-v1-client-protocol.h")
+set(LAYER_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/wlr-layer-shell-unstable-v1-protocol.c")
+add_custom_command(
+    OUTPUT "${LAYER_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${LAYER_XML}" "${LAYER_HEADER}"
+    DEPENDS "${LAYER_XML}" VERBATIM)
+add_custom_command(
+    OUTPUT "${LAYER_SOURCE}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${LAYER_XML}" "${LAYER_SOURCE}"
+    DEPENDS "${LAYER_XML}" VERBATIM)
+
 qt_standard_project_setup(REQUIRES 6.4)
 
 # NOT cosmetic. Without this the module's resources land under ':/Symbiote/'
@@ -68,6 +81,7 @@ qt_add_executable(symbiote-shell-qt
     src/PacedAnimationDriver.h
     src/PowerActions.h
     src/PixelIcons.h
+    src/WorkArea.cpp
     src/PrefsStore.h
     src/ToplevelManager.cpp
     src/MediaService.cpp
@@ -75,6 +89,8 @@ qt_add_executable(symbiote-shell-qt
     src/LiveMedium.cpp
     ${WLR_HEADER}
     ${WLR_SOURCE}
+    ${LAYER_HEADER}
+    ${LAYER_SOURCE}
     src/PowerService.cpp
     src/AppLauncher.cpp
 )
