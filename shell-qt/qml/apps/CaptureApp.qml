@@ -71,10 +71,14 @@ Window {
 
     Parts.Capture {
         id: shot
-        readonly property real fit: size.width > 0 ? Math.min(win.width / size.width, win.height / size.height, win.file ? 1 : 100) : 1
+        readonly property real fit: size.width > 0 ? win.file
+            // With room for the bar under it.
+            ? Math.min((win.width - 60) / size.width, (win.height - 130) / size.height, 1 / Screen.devicePixelRatio)
+            : Math.min(win.width / size.width, win.height / size.height) : 1
         width: Math.round(size.width * fit)
         height: Math.round(size.height * fit)
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: win.file ? -30 : 0
     }
 
     // Everything that is not taken steps back.

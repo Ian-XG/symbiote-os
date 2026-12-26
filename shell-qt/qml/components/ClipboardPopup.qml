@@ -83,6 +83,7 @@ Item {
                     font.family: Theme.face; font.pixelSize: Theme.sizeSm
                 }
                 Image {
+                    id: thumb
                     visible: entry.modelData.kind === "image"
                     x: 12; y: 8; height: 76; width: 200
                     horizontalAlignment: Image.AlignLeft
@@ -94,7 +95,7 @@ Item {
                 Text {
                     id: more
                     visible: text !== ""
-                    anchors { left: parent.left; leftMargin: entry.modelData.kind === "image" ? 222 : 12; bottom: parent.bottom; bottomMargin: 7 }
+                    anchors { left: parent.left; leftMargin: entry.modelData.kind === "image" ? 24 + thumb.paintedWidth : 12; bottom: parent.bottom; bottomMargin: 7 }
                     text: entry.modelData.kind === "files" ? "Files" : entry.modelData.more
                     color: Theme.textMuted
                     font.family: Theme.face; font.pixelSize: Theme.size2xs
