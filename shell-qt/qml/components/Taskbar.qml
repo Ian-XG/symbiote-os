@@ -569,15 +569,10 @@ Item {
                should say nothing about it rather than carry a dead badge. */
             TrayButton {
                 visible: Bluetooth.present
+                active: root.btOpen
                 glyph: "bluetooth"
-                hint: "Bluetooth"
-                lit: Bluetooth.powered || root.btOpen
-                text: {
-                    var n = 0
-                    for (var i = 0; i < Bluetooth.devices.length; i++)
-                        if (Bluetooth.devices[i].connected) n++
-                    return n ? String(n) : ""
-                }
+                hint: Bluetooth.summary || (Bluetooth.powered ? "Bluetooth" : "Bluetooth is off")
+                lit: Bluetooth.summary !== ""
                 onClicked: root.bluetoothRequested()
             }
 

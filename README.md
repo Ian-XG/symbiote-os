@@ -274,9 +274,6 @@ quietly evaporate are worse than settings that tell you they will.
 - APFS-formatted drives cannot be read. exFAT and NTFS work.
 - Bluetooth on a Mac needs a Broadcom firmware blob that Debian cannot
   redistribute; a USB dongle works without it.
-- Bluetooth audio needs `libspa-0.2-bluetooth` for PipeWire to offer a profile.
-  Without it a headset pairs, connects and plays nothing — the panel says so
-  rather than reporting a bare `br-connection-profile-unavailable`.
 - Wi-Fi profiles live in `/etc/NetworkManager/system-connections`, which on a
   live boot is RAM. Networks joined are remembered for the session and lost on
   reboot unless there is a persistence partition. The panel states this rather

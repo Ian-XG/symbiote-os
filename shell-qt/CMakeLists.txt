@@ -171,6 +171,7 @@ set(SYMBIOTE_QML
     qml/components/ContextMenu.qml
     qml/components/WifiPopup.qml
     qml/components/BluetoothPopup.qml
+    qml/components/BluetoothQuestion.qml
     qml/components/BatteryGauge.qml
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml

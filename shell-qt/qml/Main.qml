@@ -49,6 +49,8 @@ Window {
     property bool mediaOpen: false
     property bool dropOpen: false
     property bool btOpen: false
+    /** A device wants an answer. It may ask with every panel closed. */
+    readonly property bool btAsks: Bluetooth.question.kind !== undefined
     property string clockText: ""
 
     /* Menus above other people's windows.
@@ -60,7 +62,7 @@ Window {
      * front. On a bare desktop they stay in this window, because the glass can
      * only bend what is drawn in the same one. */
     readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
-                                   || dropOpen
+                                   || dropOpen || btAsks
                                    || desktopMenu.visible || iconMenu.visible
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
@@ -324,6 +326,8 @@ Window {
         // clearing the screen in one press.
         if (desktopMenu.visible || iconMenu.visible) {
             desktopMenu.dismiss(); iconMenu.dismiss()
+        } else if (btAsks) {
+            Bluetooth.answer(false)
         } else if (powerOpen) {
             powerOpen = false
         } else if (mediaOpen) {
@@ -925,6 +929,13 @@ Window {
         onDismissed: win.btOpen = false
     }
 
+    BluetoothQuestion {
+        parent: win.deck
+        anchors.fill: parent
+        visible: win.btAsks
+        z: 70
+    }
+
     MediaPopup {
         parent: win.deck
         anchors.fill: parent
@@ -1124,19 +1135,17 @@ Window {
 
     Connections {
         target: Bluetooth
-        property int wasCount: -1
+        readonly property bool seen: win.btOpen
+                                     || (win.settingsOpen && settingsPanel.section === "BLUETOOTH")
+        property string told: ""
+        function onArrived(name) { if (!seen) win.notify("Connected to " + name) }
+        function onDeparted(name) { if (!seen) win.notify(name + " disconnected") }
+        function onBatteryLow(name, percent) { win.notify(name + " is at " + percent + "%", true) }
+        function onQuestionChanged() { if (win.btAsks) win.lift() }
         function onChanged() {
-            var n = 0
-            for (var i = 0; i < Bluetooth.devices.length; i++)
-                if (Bluetooth.devices[i].connected) n++
-            if (wasCount >= 0 && n !== wasCount)
-                win.notify(n > wasCount ? "Bluetooth device connected"
-                                        : "Bluetooth device disconnected")
-            wasCount = n
-            if (Bluetooth.lastError) {
-                win.notify(Bluetooth.lastError, true)
-                Bluetooth.clearError()
-            }
+            if (Bluetooth.lastError === told) return
+            told = Bluetooth.lastError
+            if (told && !seen) win.notify(told, true)
         }
     }
 

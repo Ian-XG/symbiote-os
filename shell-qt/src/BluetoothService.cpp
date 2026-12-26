@@ -2,493 +2,417 @@
 #include "BluetoothAgent.h"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
-#include <QDBusReply>
-#include <QDBusMetaType>
-#include <QDBusArgument>
-#include <QDBusObjectPath>
-#include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QDir>
+#include <QDBusVariant>
+
+#include <algorithm>
+#include <fcntl.h>
+#include <linux/rfkill.h>
+#include <unistd.h>
 
 namespace {
 
 constexpr auto BLUEZ = "org.bluez";
-constexpr auto ADAPTER_IFACE = "org.bluez.Adapter1";
-constexpr auto DEVICE_IFACE = "org.bluez.Device1";
-constexpr auto PROPS_IFACE = "org.freedesktop.DBus.Properties";
-constexpr auto OM_IFACE = "org.freedesktop.DBus.ObjectManager";
+constexpr auto ADAPTER = "org.bluez.Adapter1";
+constexpr auto DEVICE = "org.bluez.Device1";
+constexpr auto BATTERY = "org.bluez.Battery1";
+constexpr auto PROPS = "org.freedesktop.DBus.Properties";
 
-// BlueZ's own type for GetManagedObjects.
-using ManagedObjects = QMap<QDBusObjectPath, QMap<QString, QVariantMap>>;
+/* Pairing waits for a person with a headset in their hand, and most stay in
+   pairing mode for about a minute. */
+constexpr int PAIRING = 65000;
+constexpr int LINKING = 30000;
+constexpr int SHORT = 8000;
 
-constexpr int CALL_TIMEOUT_MS = 5000;
-/* Pairing waits on the other device's user, not on the bus. Thirty seconds is
-   roughly how long a headset stays in pairing mode. */
-constexpr int PAIR_TIMEOUT_MS = 30000;
+struct Kind { const char *icon, *glyph, *name; };
+constexpr Kind KINDS[] = {
+    {"audio-headset", "headphones", "Headset"},
+    {"audio-headphones", "headphones", "Headphones"},
+    {"audio-card", "volume", "Speaker"},
+    {"multimedia-player", "volume", "Player"},
+    {"input-keyboard", "keyboard", "Keyboard"},
+    {"input-mouse", "mouse", "Mouse"},
+    {"input-tablet", "mouse", "Tablet"},
+    {"input-gaming", "gamepad", "Controller"},
+    {"phone", "phone", "Phone"},
+    {"computer", "display", "Computer"},
+    {"video-display", "display", "Display"},
+};
 
-ManagedObjects managedObjects(bool *ok)
+/* The aeroplane switch. While the kernel holds the radio off BlueZ can only say
+   that it could not be turned on. Logged in at the machine one may write here. */
+bool unblock()
 {
-    QDBusInterface om(BLUEZ, "/", OM_IFACE, QDBusConnection::systemBus());
-    om.setTimeout(CALL_TIMEOUT_MS);
-    QDBusReply<ManagedObjects> reply = om.call("GetManagedObjects");
-    if (ok)
-        *ok = reply.isValid();
-    return reply.isValid() ? reply.value() : ManagedObjects();
-}
-
-/* Connected first, then paired, then alphabetical.
- *
- * Deliberately NOT by signal strength. RSSI moves by several dBm every few
- * seconds while discovery is running, so sorting on it reordered the list on
- * every refresh — you would reach for a device and it had already swapped
- * places with its neighbour. Signal is still shown; it just does not decide
- * where a row lives. */
-bool byUsefulness(const QVariant &a, const QVariant &b)
-{
-    const QVariantMap x = a.toMap();
-    const QVariantMap y = b.toMap();
-    if (x["connected"].toBool() != y["connected"].toBool())
-        return x["connected"].toBool();
-    if (x["paired"].toBool() != y["paired"].toBool())
-        return x["paired"].toBool();
-    const int byName = x["name"].toString().localeAwareCompare(y["name"].toString());
-    if (byName != 0)
-        return byName < 0;
-    // Address as the tie-break: two devices can share a name, and the order
-    // has to be the same on every refresh or the list still shuffles.
-    return x["address"].toString() < y["address"].toString();
-}
-
-/* Whether a refresh is worth telling the interface about.
- *
- * Assigning a new list to a ListView's model destroys and rebuilds every
- * delegate. Doing that every four seconds because a signal reading drifted by
- * 2 dBm made the list unusable: any row you were about to click could be
- * rebuilt out from under the press. */
-bool meaningfullyDifferent(const QVariantList &a, const QVariantList &b)
-{
-    if (a.size() != b.size())
-        return true;
-    for (int i = 0; i < a.size(); ++i) {
-        const QVariantMap x = a[i].toMap();
-        const QVariantMap y = b[i].toMap();
-        if (x["path"] != y["path"] || x["name"] != y["name"]
-            || x["paired"] != y["paired"] || x["connected"] != y["connected"]
-            || x["trusted"] != y["trusted"]) {
-            return true;
-        }
-        // Signal only counts as news when it actually moved.
-        const int rx = x["rssi"].isNull() ? -999 : x["rssi"].toInt();
-        const int ry = y["rssi"].isNull() ? -999 : y["rssi"].toInt();
-        if (qAbs(rx - ry) >= 10)
-            return true;
-    }
-    return false;
+    const int fd = open("/dev/rfkill", O_WRONLY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    rfkill_event e = {};
+    e.type = RFKILL_TYPE_BLUETOOTH;
+    e.op = RFKILL_OP_CHANGE_ALL;
+    e.soft = 0;
+    const bool ok = write(fd, &e, RFKILL_EVENT_SIZE_V1) == RFKILL_EVENT_SIZE_V1;
+    close(fd);
+    return ok;
 }
 
 } // namespace
 
 BluetoothService::BluetoothService(QObject *parent)
-    : QObject(parent)
+    : QObject(parent), m_bus(QLatin1String(BLUEZ), QStringLiteral("/"))
 {
-    qDBusRegisterMetaType<QMap<QString, QVariantMap>>();
-    qDBusRegisterMetaType<ManagedObjects>();
-
-    /* Created up front, not on first pair: BlueZ needs an agent in place
-       before a device asks anything. Creating it only exports the object on
-       the bus; the registration handshake happens in refresh(), once a radio
-       is known to exist. */
     m_agent = new BluetoothAgent(this);
-    connect(m_agent, &BluetoothAgent::confirmationRequested, this,
-            [this](const QString &path, const QString &code) {
-        m_pendingPath = path;
-        m_pendingCode = code;
-        m_pendingNeedsAnswer = true;
-        emit pendingChanged();
+    // Being paired or connected from here is the permission; so is trust.
+    m_agent->welcome = [this](const QString &path) {
+        return m_doing.contains(path)
+            || (isPaired(path) && m_bus.value(path, DEVICE, "Trusted").toBool());
+    };
+    connect(m_agent, &BluetoothAgent::asked, this,
+            [this](const QString &path, const QString &kind, const QString &code) {
+        ask({{"path", path}, {"name", nameOf(path)}, {"kind", kind}, {"code", code}});
     });
-    connect(m_agent, &BluetoothAgent::displayRequested, this,
-            [this](const QString &path, const QString &code) {
-        // Nothing to answer — this is a code to read off and type elsewhere.
-        m_pendingPath = path;
-        m_pendingCode = code;
-        m_pendingNeedsAnswer = false;
-        emit pendingChanged();
+    connect(m_agent, &BluetoothAgent::cleared, this, [this] { ask({}); });
+    connect(&m_bus, &BusMirror::changed, this, &BluetoothService::rebuild);
+    connect(&m_bus, &BusMirror::gone, this, [this] {
+        m_agent->lost();
+        m_doing.clear();
+        m_searching = m_powered = m_settled = false;
     });
-    connect(m_agent, &BluetoothAgent::inputRequested, this,
-            [this](const QString &path, bool numeric) {
-        m_pendingPath = path;
-        m_pendingCode.clear();
-        m_pendingNeedsAnswer = false;
-        m_pendingNeedsInput = true;
-        m_pendingInputNumeric = numeric;
-        emit pendingChanged();
-    });
-    connect(m_agent, &BluetoothAgent::requestCleared, this, [this] {
-        m_pendingPath.clear();
-        m_pendingCode.clear();
-        m_pendingNeedsAnswer = false;
-        m_pendingNeedsInput = false;
-        m_pendingInputNumeric = false;
-        emit pendingChanged();
-    });
-
-    refresh();
-    connect(&m_timer, &QTimer::timeout, this, &BluetoothService::refresh);
-    // Faster while scanning: discovery results are the only thing that moves.
-    m_timer.start(4000);
 }
 
-bool BluetoothService::radioPresent()
+void BluetoothService::call(const QString &path, const char *iface, const char *method,
+                            const QVariantList &args, int patience, const Reply &done)
 {
-    return !QDir("/sys/class/bluetooth").entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty();
+    QDBusMessage m = QDBusMessage::createMethodCall(QLatin1String(BLUEZ), path, QLatin1String(iface),
+                                                    QLatin1String(method));
+    m.setAutoStartService(false);
+    m.setArguments(args);
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, patience), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [done](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (done)
+            done(w->isError() ? w->error().name() : QString(), w->error().message());
+    });
 }
 
-void BluetoothService::setBusy(bool b, const QString &path, const QString &action)
+void BluetoothService::set(const QString &path, const char *iface, const char *name,
+                           const QVariant &value, const Reply &done)
 {
-    if (m_busy == b && m_busyPath == path && m_busyAction == action)
-        return;
-    m_busy = b;
-    m_busyPath = b ? path : QString();
-    m_busyAction = b ? action : QString();
-    emit busyChanged();
-}
-
-void BluetoothService::fail(const QString &why)
-{
-    m_lastError = why;
-    setBusy(false);
-    emit changed();
-}
-
-/* What BlueZ says, and what it means.
- *
- * These are the failures that actually turn up on a laptop, and every one of
- * them arrives as a D-Bus error name that tells the operator nothing. A device
- * that will not connect because its audio profile is not available is a
- * different problem from one that is out of range, and the fix is different
- * too — so the panel says which. */
-QString BluetoothService::explain(const QString &name, const QString &message)
-{
-    const QString n = name.section(QLatin1Char('.'), -1);
-    const QString m = message.toLower();
-
-    if (m.contains(QLatin1String("br-connection-profile-unavailable"))
-        || m.contains(QLatin1String("profile unavailable")))
-        return QStringLiteral("Paired, but nothing on this system can use it. "
-                              "For headphones that means the Bluetooth audio "
-                              "profiles are missing — install libspa-0.2-bluetooth "
-                              "and restart PipeWire.");
-    if (m.contains(QLatin1String("page-timeout"))
-        || m.contains(QLatin1String("br-connection-page-timeout")))
-        return QStringLiteral("The device did not answer. It is out of range, "
-                              "asleep, or connected to something else.");
-    if (m.contains(QLatin1String("connection refused"))
-        || m.contains(QLatin1String("busy")))
-        return QStringLiteral("The device refused the connection — it is probably "
-                              "already paired with another machine.");
-    if (n == QLatin1String("AuthenticationCanceled")
-        || n == QLatin1String("AuthenticationFailed")
-        || n == QLatin1String("AuthenticationRejected"))
-        return QStringLiteral("Pairing was rejected. Put the device back into "
-                              "pairing mode and try again.");
-    if (n == QLatin1String("AuthenticationTimeout"))
-        return QStringLiteral("Pairing timed out. Most devices only stay in "
-                              "pairing mode for about a minute.");
-    if (n == QLatin1String("AlreadyExists") || n == QLatin1String("AlreadyConnected"))
-        return QString();   // not a failure worth a red banner
-    if (n == QLatin1String("NotReady"))
-        return QStringLiteral("The adapter is not ready. Turn the radio off and "
-                              "on again.");
-    return message;
+    call(path, PROPS, "Set", {QLatin1String(iface), QLatin1String(name),
+                              QVariant::fromValue(QDBusVariant(value))}, SHORT, done);
 }
 
 bool BluetoothService::isPaired(const QString &path) const
 {
-    for (const QVariant &d : m_devices) {
-        const QVariantMap row = d.toMap();
-        if (row.value("path").toString() == path)
-            return row.value("paired").toBool();
-    }
-    return false;
+    return m_bus.value(path, DEVICE, "Paired").toBool();
 }
 
-void BluetoothService::refresh()
+QString BluetoothService::nameOf(const QString &path) const
 {
-    if (!radioPresent()) {
-        /* No radio is a fact about the machine, not a failure. Reported as
-           "no adapter" in grey rather than a red error. */
-        m_present = false;
-        m_powered = false;
-        m_discovering = false;
-        m_adapterPath.clear();
-        m_adapterName.clear();
-        m_devices.clear();
-        m_lastError.clear();
-        emit changed();
-        return;
-    }
+    // The alias is the name unless somebody gave it another.
+    return m_bus.value(path, DEVICE, "Alias", m_bus.value(path, DEVICE, "Address")).toString();
+}
 
-    /* A radio exists, so BlueZ is worth talking to. Registering from here
-       rather than from the constructor also covers a dongle plugged in after
-       login: the agent arrives when the radio does. Repeat calls are cheap —
-       the agent drops them once it is registered or already trying. */
-    if (m_agent)
+void BluetoothService::ask(const QVariantMap &question)
+{
+    if (m_question == question)
+        return;
+    m_question = question;
+    emit questionChanged();
+}
+
+// ── what there is ──────────────────────────────────────────────
+
+void BluetoothService::rebuild()
+{
+    const QStringList adapters = m_bus.paths(ADAPTER);
+    m_adapter = adapters.value(0);
+    // With a dongle next to a built-in one that is off, the one that is on.
+    for (const QString &a : adapters)
+        if (m_bus.value(a, ADAPTER, "Powered").toBool()) {
+            m_adapter = a;
+            break;
+        }
+    const bool was = m_powered;
+    m_powered = m_bus.value(m_adapter, ADAPTER, "Powered").toBool();
+    m_discovering = m_bus.value(m_adapter, ADAPTER, "Discovering").toBool();
+    m_visible = m_powered && m_bus.value(m_adapter, ADAPTER, "Discoverable").toBool();
+    m_adapterName = m_bus.value(m_adapter, ADAPTER, "Alias").toString();
+    if (m_powered)
+        m_blocked = false;
+
+    if (!m_adapter.isEmpty())
         m_agent->registerWithBluez();
 
-    bool ok = false;
-    const ManagedObjects objects = managedObjects(&ok);
-    if (!ok) {
-        // A radio the kernel sees but bluetoothd does not is worth saying aloud.
-        m_present = false;
-        m_devices.clear();
-        fail(QStringLiteral("bluez not responding"));
-        return;
-    }
-
-    const bool wasPowered = m_powered;
-    const bool wasDiscovering = m_discovering;
-    const bool wasPresent = m_present;
-
-    QString adapterPath;
-    QVariantMap adapter;
-    QVariantList found;
-
-    for (auto it = objects.constBegin(); it != objects.constEnd(); ++it) {
-        const QMap<QString, QVariantMap> &ifaces = it.value();
-
-        if (adapterPath.isEmpty() && ifaces.contains(ADAPTER_IFACE)) {
-            adapterPath = it.key().path();
-            adapter = ifaces.value(ADAPTER_IFACE);
-        }
-
-        if (!ifaces.contains(DEVICE_IFACE))
+    QMap<QString, QVariantMap> rows;
+    QHash<QString, QString> connected;
+    QStringList said;
+    for (const QString &path : m_bus.paths(DEVICE)) {
+        if (m_bus.pathValue(path, DEVICE, "Adapter") != m_adapter)
             continue;
+        const bool paired = isPaired(path);
+        const bool on = m_bus.value(path, DEVICE, "Connected").toBool();
+        const QString name = nameOf(path);
+        const bool mine = paired || on || m_doing.contains(path);
+        /* BlueZ makes an alias out of the address when there is no name. And
+           without a signal it is a memory of one that has been around. */
+        if (!mine && (m_bus.value(path, DEVICE, "Name").toString().trimmed().isEmpty()
+                      || !m_bus.value(path, DEVICE, "RSSI").isValid()))
+            continue;
+        QVariantMap d{{"path", path}, {"name", name}, {"paired", paired},
+                      {"connected", on && !m_doing.contains(path)},
+                      {"address", m_bus.value(path, DEVICE, "Address")},
+                      {"doing", m_doing.value(path)},
+                      {"battery", on ? m_bus.value(path, BATTERY, "Percentage", -1).toInt() : -1},
+                      {"glyph", "bluetooth"}, {"kind", ""}};
+        const QString icon = m_bus.value(path, DEVICE, "Icon").toString();
+        for (const Kind &k : KINDS)
+            if (icon == QLatin1String(k.icon)) {
+                d["glyph"] = QLatin1String(k.glyph);
+                d["kind"] = QLatin1String(k.name);
+            }
+        rows[path] = d;
 
-        const QVariantMap d = ifaces.value(DEVICE_IFACE);
-        QVariantMap row;
-        row["path"] = it.key().path();
-        row["address"] = d.value("Address").toString();
-        // Name is absent until the device has been queried; Alias always exists.
-        row["name"] = d.contains("Name") ? d.value("Name").toString()
-                    : d.contains("Alias") ? d.value("Alias").toString()
-                                          : d.value("Address").toString();
-        row["paired"] = d.value("Paired", false).toBool();
-        row["trusted"] = d.value("Trusted", false).toBool();
-        row["connected"] = d.value("Connected", false).toBool();
-        row["icon"] = d.value("Icon").toString();
-        // RSSI only exists while the device is in range during discovery.
-        row["rssi"] = d.contains("RSSI") ? QVariant(d.value("RSSI").toInt()) : QVariant();
-        found.append(row);
+        // One passing through on its way to being paired is not a guest yet.
+        if (on && paired && !m_doing.contains(path)) {
+            const int left = d["battery"].toInt();
+            connected[path] = name;
+            said << (left >= 0 ? QStringLiteral("%1 %2%").arg(name).arg(left) : name);
+            if (left >= 0 && left <= 10 && !m_warned.value(path))
+                emit batteryLow(name, left);
+            if (left >= 0)
+                m_warned[path] = left <= 10 || (left <= 20 && m_warned.value(path));
+        }
     }
+    m_summary = said.join(QStringLiteral(", "));
 
-    std::sort(found.begin(), found.end(), byUsefulness);
+    // Settled when somebody starts looking, as in NetworkService.
+    QStringList fresh = rows.keys();
+    if (m_watching)
+        fresh.erase(std::remove_if(fresh.begin(), fresh.end(),
+                                   [this](const QString &p) { return m_order.contains(p); }), fresh.end());
+    else
+        m_order.clear();
+    std::sort(fresh.begin(), fresh.end(), [&rows](const QString &a, const QString &b) {
+        const QVariantMap &x = rows[a], &y = rows[b];
+        for (const char *first : {"connected", "paired"})
+            if (x[first].toBool() != y[first].toBool())
+                return x[first].toBool();
+        const int byName = x["name"].toString().localeAwareCompare(y["name"].toString());
+        return byName ? byName < 0 : a < b;
+    });
+    m_order += fresh;
+    m_devices.clear();
+    for (const QString &p : std::as_const(m_order))
+        if (rows.contains(p))
+            m_devices.append(rows.value(p));
 
-    m_present = !adapterPath.isEmpty();
-    m_adapterPath = adapterPath;
-    m_adapterName = adapter.value("Alias", adapter.value("Name")).toString();
-    m_powered = adapter.value("Powered", false).toBool();
-    m_discovering = adapter.value("Discovering", false).toBool();
-    const bool listChanged = meaningfullyDifferent(m_devices, found);
-    m_devices = found;
-    if (m_present)
-        m_lastError.clear();
+    // What was there when the session began is not news.
+    if (m_settled) {
+        for (auto it = connected.cbegin(); it != connected.cend(); ++it)
+            if (!m_known.contains(it.key()))
+                emit arrived(it.value());
+        for (auto it = m_known.cbegin(); it != m_known.cend(); ++it)
+            if (!connected.contains(it.key()) && !m_doing.contains(it.key()))
+                emit departed(it.value());
+    }
+    m_known = connected;
+    m_settled = m_bus.alive();
 
-    /* Adapter state always goes out; the device list only when it really
-       moved, so the view is not rebuilt under the operator's hands. */
-    if (listChanged || wasPowered != m_powered || wasDiscovering != m_discovering
-        || wasPresent != m_present)
-        emit changed();
+    if (!m_question.isEmpty() && !m_bus.has(m_question.value("path").toString(), DEVICE))
+        ask({});
+    if (m_powered != was) {
+        m_searching = false;
+        search();
+    }
+    emit changed();
 }
 
-bool BluetoothService::setAdapterProp(const QString &prop, const QVariant &value)
+// ── the radio ──────────────────────────────────────────────────
+
+void BluetoothService::watch(bool looking)
 {
-    if (m_adapterPath.isEmpty()) {
-        fail(QStringLiteral("no bluetooth adapter"));
-        return false;
+    m_watching = qMax(0, m_watching + (looking ? 1 : -1));
+    if (looking && m_watching == 1) {
+        m_order.clear();
+        rebuild();
     }
-    QDBusInterface props(BLUEZ, m_adapterPath, PROPS_IFACE, QDBusConnection::systemBus());
-    props.setTimeout(CALL_TIMEOUT_MS);
-    const QDBusMessage reply = props.call("Set", ADAPTER_IFACE, prop,
-                                          QVariant::fromValue(QDBusVariant(value)));
-    if (reply.type() == QDBusMessage::ErrorMessage) {
-        fail(reply.errorMessage());
-        return false;
-    }
-    return true;
+    search();
 }
 
-void BluetoothService::confirmPairing(bool accept)
+/* Searching takes most of the radio's time: it makes connecting slower and
+   music stutter. So only while somebody looks, and never while connecting. */
+void BluetoothService::search()
 {
-    if (m_agent)
-        m_agent->resolve(accept);
-}
-
-void BluetoothService::submitPairingCode(const QString &text)
-{
-    if (m_agent)
-        m_agent->submitInput(text);
+    const bool want = m_watching && m_powered && m_doing.isEmpty();
+    if (want == m_searching)
+        return;
+    m_searching = want;
+    call(m_adapter, ADAPTER, want ? "StartDiscovery" : "StopDiscovery", {}, SHORT,
+         [this, want](const QString &error, const QString &) {
+        if (want && !error.isEmpty() && !error.endsWith(QLatin1String("InProgress")))
+            m_searching = false;
+    });
 }
 
 void BluetoothService::setPowered(bool on)
 {
-    setBusy(true, m_adapterPath, QStringLiteral("power"));
-    if (setAdapterProp(QStringLiteral("Powered"), on))
-        setBusy(false);
-    refresh();
-}
-
-void BluetoothService::startDiscovery()
-{
-    if (m_adapterPath.isEmpty()) {
-        fail(QStringLiteral("no bluetooth adapter"));
+    clearError();
+    if (!on) {
+        set(m_adapter, ADAPTER, "Powered", false);
         return;
     }
-    if (m_discovering)
-        return;
-    // Discovery on an unpowered adapter fails; power it first.
-    if (!m_powered && !setAdapterProp(QStringLiteral("Powered"), true))
-        return;
-
-    QDBusInterface a(BLUEZ, m_adapterPath, ADAPTER_IFACE, QDBusConnection::systemBus());
-    a.setTimeout(CALL_TIMEOUT_MS);
-    const QDBusMessage reply = a.call("StartDiscovery");
-    if (reply.type() == QDBusMessage::ErrorMessage) {
-        fail(reply.errorMessage());
-        return;
-    }
-    refresh();
-}
-
-void BluetoothService::stopDiscovery()
-{
-    if (m_adapterPath.isEmpty() || !m_discovering)
-        return;
-    QDBusInterface a(BLUEZ, m_adapterPath, ADAPTER_IFACE, QDBusConnection::systemBus());
-    a.setTimeout(CALL_TIMEOUT_MS);
-    // Another client may still hold discovery open; that is not our error.
-    a.call("StopDiscovery");
-    refresh();
-}
-
-/* Asynchronous, and it has to be.
- *
- * Pairing waits on a person pressing a button on a headset — up to thirty
- * seconds. A blocking QDBusInterface::call() holds the GUI thread for all of
- * it, so the panel would show "Pairing…" and then not repaint at all: the
- * spinner frozen, the clock stopped, clicks ignored. Every call that can take
- * longer than a bus round trip goes through a pending-call watcher instead. */
-void BluetoothService::callDevice(const QString &path, const QString &method, int timeoutMs)
-{
-    setBusy(true, path, method.toLower());
-
-    QDBusInterface d(BLUEZ, path, DEVICE_IFACE, QDBusConnection::systemBus());
-    d.setTimeout(timeoutMs);
-    auto *watcher = new QDBusPendingCallWatcher(d.asyncCall(method), this);
-
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this](QDBusPendingCallWatcher *w) {
-        const QDBusPendingReply<> reply = *w;
-        if (reply.isError()) {
-            const QString why = explain(reply.error().name(), reply.error().message());
-            if (why.isEmpty())
-                setBusy(false);
-            else
-                fail(why);
-        } else {
-            setBusy(false);
-        }
-        refresh();
-        w->deleteLater();
-    });
-}
-
-void BluetoothService::pair(const QString &path)
-{
-    setBusy(true, path, QStringLiteral("pair"));
-
-    QDBusInterface d(BLUEZ, path, DEVICE_IFACE, QDBusConnection::systemBus());
-    d.setTimeout(PAIR_TIMEOUT_MS);
-    auto *watcher = new QDBusPendingCallWatcher(d.asyncCall("Pair"), this);
-
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, path](QDBusPendingCallWatcher *w) {
-        const QDBusPendingReply<> reply = *w;
-        w->deleteLater();
-        if (reply.isError()) {
-            const QString why = explain(reply.error().name(), reply.error().message());
-            // AlreadyExists means it was paired all along: carry on connecting.
-            if (!why.isEmpty()) {
-                fail(why);
+    const bool freed = unblock();
+    // Let go of, the radio takes a moment to be there.
+    QTimer::singleShot(freed ? 250 : 0, this, [this] {
+        set(m_adapter, ADAPTER, "Powered", true, [this](const QString &error, const QString &message) {
+            if (error.isEmpty() || m_powered)
                 return;
-            }
-        }
-        trustAndConnect(path);
+            QTimer::singleShot(900, this, [this, message] {
+                if (m_powered)
+                    return;
+                set(m_adapter, ADAPTER, "Powered", true, [this](const QString &error, const QString &message) {
+                    if (error.isEmpty())
+                        return;
+                    const QString state = m_bus.value(m_adapter, ADAPTER, "PowerState").toString();
+                    m_blocked = state == QLatin1String("off-blocked")
+                             || error.endsWith(QLatin1String("Blocked"));
+                    if (!m_blocked)
+                        m_lastError = QStringLiteral("Bluetooth could not be turned on: %1").arg(message);
+                    emit changed();
+                });
+            });
+        });
     });
 }
 
-void BluetoothService::trustAndConnect(const QString &path)
+void BluetoothService::setVisible(bool on)
 {
-    /* Trust before connecting, or the device has to be re-authorised on
-       every reconnect — the reason a paired headset keeps going silent. */
-    setTrusted(path, true);
-    // Connecting negotiates profiles with the device; slower than a bus call.
-    callDevice(path, QStringLiteral("Connect"), 20000);
+    set(m_adapter, ADAPTER, "Discoverable", on);
 }
 
-void BluetoothService::setTrusted(const QString &path, bool trusted)
+// ── devices ────────────────────────────────────────────────────
+
+void BluetoothService::doing(const QString &path, const QString &what)
 {
-    QDBusInterface props(BLUEZ, path, PROPS_IFACE, QDBusConnection::systemBus());
-    props.setTimeout(CALL_TIMEOUT_MS);
-    props.asyncCall("Set", DEVICE_IFACE, "Trusted",
-                    QVariant::fromValue(QDBusVariant(trusted)));
+    if (what.isEmpty())
+        m_doing.remove(path);
+    else
+        m_doing[path] = what;
+    search();
+    rebuild();
 }
 
 void BluetoothService::connectDevice(const QString &path)
 {
-    /* An unpaired device gets paired first.
-     *
-     * BlueZ's Connect() on a device it has never paired with fails with
-     * "Device not paired" or, worse, half-succeeds and drops the link a second
-     * later. The panel used to leave that second step to the operator: a
-     * device found by a scan showed PAIR, and only after the list refreshed
-     * did a CONNECT appear. Anything that went wrong between those two clicks
-     * looked like a device that simply could not be connected to. */
-    if (!isPaired(path)) {
-        /* Discovery holds the radio and makes the connection attempt itself
-           slower and less reliable; BlueZ documents stopping it before
-           pairing. */
-        if (m_discovering)
-            stopDiscovery();
-        pair(path);
+    if (!m_bus.has(path, DEVICE) || m_doing.contains(path))
+        return;
+    clearError();
+    if (isPaired(path)) {
+        link(path, true);
         return;
     }
-    trustAndConnect(path);
+    doing(path, QStringLiteral("Pairing…"));
+    call(path, DEVICE, "Pair", {}, PAIRING, [this, path](const QString &error, const QString &message) {
+        // A code that was only on the screen to be typed has served its purpose.
+        if (m_question.value("path") == path)
+            ask({});
+        if (!m_doing.contains(path))
+            return;                         // called off meanwhile
+        if (!error.isEmpty() && !error.endsWith(QLatin1String("AlreadyExists")))
+            failed(path, error, message);
+        else
+            link(path, true);
+    });
+}
+
+void BluetoothService::link(const QString &path, bool again)
+{
+    doing(path, QStringLiteral("Connecting…"));
+    // Trusted, it may come back by itself without anybody being asked.
+    set(path, DEVICE, "Trusted", true);
+    call(path, DEVICE, "Connect", {}, LINKING, [=](const QString &error, const QString &message) {
+        if (!m_doing.contains(path))
+            return;
+        if (error.isEmpty() || error.endsWith(QLatin1String("AlreadyConnected"))) {
+            doing(path, QString());
+            return;
+        }
+        /* Just paired, many headsets drop the link once to start over as a
+           known device, and the first try falls into that gap. */
+        if (again && (message.contains(QLatin1String("abort")) || message.contains(QLatin1String("busy"))
+                      || error.endsWith(QLatin1String("InProgress")))) {
+            QTimer::singleShot(1500, this, [this, path] { if (m_doing.contains(path)) link(path, false); });
+            return;
+        }
+        failed(path, error, message);
+    });
 }
 
 void BluetoothService::disconnectDevice(const QString &path)
 {
-    callDevice(path, QStringLiteral("Disconnect"), CALL_TIMEOUT_MS);
+    const QString was = m_doing.value(path);
+    if (was == QLatin1String("Pairing…")) {
+        doing(path, QString());
+        call(path, DEVICE, "CancelPairing", {}, SHORT);
+        return;
+    }
+    if (!was.isEmpty()) {
+        doing(path, QString());
+        call(path, DEVICE, "Disconnect", {}, SHORT);
+        return;
+    }
+    doing(path, QStringLiteral("Disconnecting…"));
+    call(path, DEVICE, "Disconnect", {}, SHORT, [this, path](const QString &, const QString &) {
+        doing(path, QString());
+    });
 }
 
 void BluetoothService::forget(const QString &path)
 {
-    if (m_adapterPath.isEmpty()) {
-        fail(QStringLiteral("no bluetooth adapter"));
-        return;
-    }
-    QDBusInterface a(BLUEZ, m_adapterPath, ADAPTER_IFACE, QDBusConnection::systemBus());
-    a.setTimeout(CALL_TIMEOUT_MS);
-    const QDBusMessage reply = a.call("RemoveDevice", QVariant::fromValue(QDBusObjectPath(path)));
-    if (reply.type() == QDBusMessage::ErrorMessage) {
-        const QString why = explain(reply.errorName(), reply.errorMessage());
-        if (!why.isEmpty()) {
-            fail(why);
-            return;
-        }
-    }
-    refresh();
+    if (m_errorPath == path)
+        clearError();
+    m_doing.remove(path);
+    call(m_adapter, ADAPTER, "RemoveDevice", {QVariant::fromValue(QDBusObjectPath(path))}, SHORT);
+}
+
+void BluetoothService::answer(bool yes, const QString &code)
+{
+    if (yes && !code.isEmpty())
+        m_agent->submitInput(code);
+    else
+        m_agent->resolve(yes);
+}
+
+// ── when it does not work ──────────────────────────────────────
+
+void BluetoothService::failed(const QString &path, const QString &error, const QString &message)
+{
+    m_lastError = explain(nameOf(path), error, message);
+    m_errorPath = path;
+    doing(path, QString());
+}
+
+QString BluetoothService::explain(const QString &name, const QString &error, const QString &message)
+{
+    const QString m = message.toLower();
+    const auto has = [&m, &error](const char *what) {
+        return m.contains(QLatin1String(what)) || error.endsWith(QLatin1String(what));
+    };
+    if (has("key-missing"))
+        return QStringLiteral("%1 no longer knows this computer. Forget it here and connect again.").arg(name);
+    if (has("profile-unavailable") || has("NotAvailable"))
+        return QStringLiteral("%1 is paired, but it offers nothing this system can use.").arg(name);
+    if (has("page-timeout") || has("page timeout") || has("host is down") || has("NoReply") || has("Timeout"))
+        return QStringLiteral("%1 did not answer. It may be off, too far away, or in use by something else.").arg(name);
+    if (has("AuthenticationTimeout"))
+        return QStringLiteral("%1 waited too long. Put it in pairing mode and try again.").arg(name);
+    if (has("AuthenticationCanceled") || has("AuthenticationFailed") || has("AuthenticationRejected"))
+        return QStringLiteral("%1 was not paired. Put it in pairing mode and try again.").arg(name);
+    if (has("refused") || has("busy"))
+        return QStringLiteral("%1 refused. It is probably connected to something else.").arg(name);
+    if (has("NotReady"))
+        return QStringLiteral("Bluetooth is not ready. Turn it off and on again.");
+    return QStringLiteral("%1 could not be connected: %2").arg(name, message);
 }
 
 void BluetoothService::clearError()
@@ -496,5 +420,6 @@ void BluetoothService::clearError()
     if (m_lastError.isEmpty())
         return;
     m_lastError.clear();
+    m_errorPath.clear();
     emit changed();
 }

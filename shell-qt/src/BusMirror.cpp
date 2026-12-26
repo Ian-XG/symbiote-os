@@ -39,6 +39,7 @@ BusMirror::BusMirror(const QString &service, const QString &root, QObject *paren
         ++m_asked;                          // an answer still on its way is stale
         m_objects.clear();
         m_alive = false;
+        emit gone();
         touch();
         if (!owner.isEmpty())
             ask();

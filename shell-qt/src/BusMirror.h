@@ -44,6 +44,9 @@ public:
 signals:
     /** Something is different. Gathered up, so a burst arrives as one. */
     void changed();
+    /* The service has stopped, or another has taken its place, which can be
+       over before changed() is out. Whatever it was asked for is forgotten. */
+    void gone();
 
 private slots:
     void onAdded(const QDBusMessage &m);

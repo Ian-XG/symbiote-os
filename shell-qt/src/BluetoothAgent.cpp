@@ -1,19 +1,32 @@
 #include "BluetoothAgent.h"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
-#include <QDBusReply>
 
 namespace {
+
 constexpr auto AGENT_PATH = "/org/symbiote/bluez/agent";
-constexpr auto BLUEZ = "org.bluez";
-/* KeyboardDisplay: this machine can show a code and type one. Claiming
-   NoInputNoOutput would make BlueZ skip confirmation entirely — every pairing
-   accepted in silence. */
-constexpr auto CAPABILITY = "KeyboardDisplay";
+
+/* Built by hand and not through QDBusInterface, which asks the other side to
+   describe itself first and waits for that on the thread that draws. */
+QDBusPendingCall manager(const char *method, const QVariantList &more = {})
+{
+    QDBusMessage m = QDBusMessage::createMethodCall(
+        QStringLiteral("org.bluez"), QStringLiteral("/org/bluez"),
+        QStringLiteral("org.bluez.AgentManager1"), QLatin1String(method));
+    m.setAutoStartService(false);
+    m.setArguments(QVariantList{QVariant::fromValue(QDBusObjectPath(QLatin1String(AGENT_PATH)))} + more);
+    return QDBusConnection::systemBus().asyncCall(m, 10000);
 }
+
+QString sixDigits(uint passkey)
+{
+    // 001234 must not read as 1234.
+    return QStringLiteral("%1").arg(passkey, 6, 10, QLatin1Char('0'));
+}
+
+} // namespace
 
 BluetoothAgent::BluetoothAgent(QObject *parent)
     : QObject(parent)
@@ -23,217 +36,175 @@ BluetoothAgent::BluetoothAgent(QObject *parent)
         qWarning("bluetooth: could not export the pairing agent on the bus");
 }
 
-/*
- * Registration runs asynchronously, and it matters more than it looks.
- *
- * This was a blocking call in the constructor. On a machine with no Bluetooth
- * at all, bluetooth.service does not start — it is conditional on
- * /sys/class/bluetooth existing — so the call fell through to bus activation
- * and sat there until dbus-daemon gave up 25 seconds later. Every one of those
- * seconds was spent inside the shell's constructor, on the GUI thread, before
- * the desktop had drawn anything. The setTimeout below never helped: it bounds
- * the reply, not the service activation behind it.
- */
+BluetoothAgent::~BluetoothAgent()
+{
+    // BlueZ forgets an agent by itself when its owner leaves the bus.
+    QDBusConnection::systemBus().unregisterObject(QLatin1String(AGENT_PATH));
+}
+
 void BluetoothAgent::registerWithBluez()
 {
     if (m_registered || m_registering)
         return;
     m_registering = true;
-
-    QDBusInterface manager(BLUEZ, "/org/bluez", "org.bluez.AgentManager1",
-                           QDBusConnection::systemBus());
-    manager.setTimeout(5000);
+    const int turn = ++m_turn;
 
     auto *w = new QDBusPendingCallWatcher(
-        manager.asyncCall("RegisterAgent",
-                          QVariant::fromValue(QDBusObjectPath(AGENT_PATH)),
-                          QString::fromLatin1(CAPABILITY)),
-        this);
-
-    connect(w, &QDBusPendingCallWatcher::finished, this,
-            [this](QDBusPendingCallWatcher *call) {
-        call->deleteLater();
-        const QDBusPendingReply<> reply = *call;
-        // AlreadyExists is fine — a previous run of the shell left one behind.
-        if (reply.isError()
-            && !reply.error().name().endsWith(QLatin1String("AlreadyExists"))) {
+        manager("RegisterAgent", {QStringLiteral("KeyboardDisplay")}), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, turn](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (turn != m_turn)
+            return;
+        const QDBusPendingReply<> reply = *w;
+        if (reply.isError() && !reply.error().name().endsWith(QLatin1String("AlreadyExists"))) {
             m_registering = false;
-            qWarning("bluetooth: RegisterAgent failed: %s",
-                     qPrintable(reply.error().message()));
+            qWarning("bluetooth: RegisterAgent failed: %s", qPrintable(reply.error().message()));
             return;
         }
-        requestDefault();
+        // Otherwise BlueZ goes on asking whichever agent it had before.
+        auto *d = new QDBusPendingCallWatcher(manager("RequestDefaultAgent"), this);
+        connect(d, &QDBusPendingCallWatcher::finished, this, [this, turn](QDBusPendingCallWatcher *d) {
+            d->deleteLater();
+            if (turn != m_turn)
+                return;
+            m_registering = false;
+            m_registered = !d->isError();
+            if (d->isError())
+                qWarning("bluetooth: RequestDefaultAgent failed: %s", qPrintable(d->error().message()));
+        });
     });
 }
 
-void BluetoothAgent::requestDefault()
+void BluetoothAgent::lost()
 {
-    /* Without this BlueZ keeps whatever agent it had. bluetoothctl registers
-       one on the same bus, and the last default wins. */
-    QDBusInterface manager(BLUEZ, "/org/bluez", "org.bluez.AgentManager1",
-                           QDBusConnection::systemBus());
-    manager.setTimeout(5000);
-
-    auto *w = new QDBusPendingCallWatcher(
-        manager.asyncCall("RequestDefaultAgent",
-                          QVariant::fromValue(QDBusObjectPath(AGENT_PATH))),
-        this);
-
-    connect(w, &QDBusPendingCallWatcher::finished, this,
-            [this](QDBusPendingCallWatcher *call) {
-        call->deleteLater();
-        const QDBusPendingReply<> reply = *call;
-        m_registering = false;
-        if (reply.isError()) {
-            qWarning("bluetooth: RequestDefaultAgent failed: %s",
-                     qPrintable(reply.error().message()));
-            return;
-        }
-        m_registered = true;
-        emit registeredChanged();
-    });
+    ++m_turn;
+    m_registered = m_registering = false;
+    m_wants = Nothing;
+    emit cleared();
 }
 
-BluetoothAgent::~BluetoothAgent()
+// ── questions ──────────────────────────────────────────────────
+
+bool BluetoothAgent::hold(Wants wants, const QString &device)
 {
-    if (m_registered) {
-        QDBusInterface manager(BLUEZ, "/org/bluez", "org.bluez.AgentManager1",
-                               QDBusConnection::systemBus());
-        manager.setTimeout(2000);
-        manager.call("UnregisterAgent", QVariant::fromValue(QDBusObjectPath(AGENT_PATH)));
+    /* One at a time. What the person has started overtakes whatever is open;
+       a stranger knocking meanwhile does not, and is sent away. */
+    if (m_wants != Nothing && !(welcome && welcome(device))) {
+        sendErrorReply(QStringLiteral("org.bluez.Error.Rejected"), QStringLiteral("busy with another device"));
+        return false;
     }
-    QDBusConnection::systemBus().unregisterObject(QLatin1String(AGENT_PATH));
+    if (m_wants != Nothing)
+        refuse("org.bluez.Error.Canceled", QStringLiteral("overtaken by another request"));
+    setDelayedReply(true);
+    m_call = message();
+    m_wants = wants;
+    return true;
 }
 
-void BluetoothAgent::holdForAnswer()
+void BluetoothAgent::refuse(const char *error, const QString &why)
 {
-    setDelayedReply(true);
-    m_pendingCall = message();
-    m_pending = true;
+    m_wants = Nothing;
+    QDBusConnection::systemBus().send(m_call.createErrorReply(QLatin1String(error), why));
 }
 
 void BluetoothAgent::resolve(bool accept)
 {
-    if (!m_pending)
+    if (m_wants == Nothing) {           // a code that was only shown, put away
+        emit cleared();
         return;
-    m_pending = false;
-    m_pendingIsInput = false;
-
-    QDBusConnection bus = QDBusConnection::systemBus();
-    if (accept) {
-        bus.send(m_pendingCall.createReply());
-    } else {
-        bus.send(m_pendingCall.createErrorReply(
-            QStringLiteral("org.bluez.Error.Rejected"),
-            QStringLiteral("rejected by the operator")));
     }
-    emit requestCleared();
+    if (!accept) {
+        refuse("org.bluez.Error.Rejected", QStringLiteral("refused by the person"));
+    } else if (m_wants == YesOrNo) {
+        m_wants = Nothing;
+        QDBusConnection::systemBus().send(m_call.createReply());
+    } else {
+        return;                         // wants a code, and a yes is not one
+    }
+    emit cleared();
 }
 
 void BluetoothAgent::submitInput(const QString &text)
 {
-    if (!m_pending || !m_pendingIsInput)
+    if (m_wants != Text && m_wants != Number)
         return;
-
-    QDBusConnection bus = QDBusConnection::systemBus();
     if (text.isEmpty()) {
-        m_pending = false;
-        m_pendingIsInput = false;
-        bus.send(m_pendingCall.createErrorReply(
-            QStringLiteral("org.bluez.Error.Rejected"),
-            QStringLiteral("no code supplied")));
-        emit requestCleared();
+        resolve(false);
         return;
     }
-
-    if (m_pendingIsNumeric) {
+    QVariant answer = text;
+    if (m_wants == Number) {
+        // A u, of six digits at most. Anything else would hang the pairing.
         bool ok = false;
         const uint passkey = text.toUInt(&ok);
-        /* BlueZ takes a u here and rejects anything above six digits. Sending
-           a malformed reply would leave the pairing hanging until it timed
-           out, with nothing on screen to say why. */
-        if (!ok || text.length() > 6)
+        if (!ok || text.size() > 6)
             return;
-        m_pending = false;
-        m_pendingIsInput = false;
-        bus.send(m_pendingCall.createReply(QVariant::fromValue(passkey)));
-    } else {
-        m_pending = false;
-        m_pendingIsInput = false;
-        bus.send(m_pendingCall.createReply(QVariant::fromValue(text)));
+        answer = QVariant::fromValue(passkey);
     }
-    emit requestCleared();
+    m_wants = Nothing;
+    QDBusConnection::systemBus().send(m_call.createReply(answer));
+    emit cleared();
 }
+
+// ── org.bluez.Agent1 ───────────────────────────────────────────
 
 void BluetoothAgent::Release()
 {
-    m_registered = false;
-    emit registeredChanged();
+    lost();
 }
 
 void BluetoothAgent::Cancel()
 {
-    // The other end gave up. Drop the request without answering it.
-    m_pending = false;
-    m_pendingIsInput = false;
-    emit requestCleared();
+    // The other end gave up. The call it was about still gets its answer.
+    if (m_wants != Nothing)
+        refuse("org.bluez.Error.Canceled", QStringLiteral("canceled"));
+    emit cleared();
 }
 
 void BluetoothAgent::RequestConfirmation(const QDBusObjectPath &device, uint passkey)
 {
-    holdForAnswer();
-    // Zero-padded: BlueZ passkeys are six digits and 001234 must not read as 1234.
-    emit confirmationRequested(device.path(),
-                               QStringLiteral("%1").arg(passkey, 6, 10, QLatin1Char('0')));
+    // Also for one being paired from here: comparing is what makes it safe.
+    if (hold(YesOrNo, device.path()))
+        emit asked(device.path(), QStringLiteral("compare"), sixDigits(passkey));
 }
 
 void BluetoothAgent::RequestAuthorization(const QDBusObjectPath &device)
 {
-    // No code to compare — the device is simply asking to be let in.
-    holdForAnswer();
-    emit confirmationRequested(device.path(), QString());
+    if (welcome && welcome(device.path()))
+        return;
+    if (hold(YesOrNo, device.path()))
+        emit asked(device.path(), QStringLiteral("allow"), QString());
 }
 
+/* Asked for each service a device connects. A trusted one never gets this far,
+   so what does is worth a look: it used to be let in, whoever it was. */
 void BluetoothAgent::AuthorizeService(const QDBusObjectPath &device, const QString &uuid)
 {
     Q_UNUSED(uuid)
-    /* Asked every time a paired device connects a profile. Prompting here
-       would mean confirming a headset each time it reconnects, so this is the
-       one case that answers for itself — the device is already paired and
-       trusted, which is the decision that mattered. */
-    Q_UNUSED(device)
+    RequestAuthorization(device);
 }
 
 void BluetoothAgent::DisplayPasskey(const QDBusObjectPath &device, uint passkey, ushort entered)
 {
-    Q_UNUSED(entered)
-    emit displayRequested(device.path(),
-                          QStringLiteral("%1").arg(passkey, 6, 10, QLatin1Char('0')));
+    Q_UNUSED(entered)                   // sent again for every key pressed
+    emit asked(device.path(), QStringLiteral("show"), sixDigits(passkey));
 }
 
 void BluetoothAgent::DisplayPinCode(const QDBusObjectPath &device, const QString &pincode)
 {
-    emit displayRequested(device.path(), pincode);
+    emit asked(device.path(), QStringLiteral("show"), pincode);
 }
 
-/* Legacy pairing: the device has no screen, and its PIN is printed on a label
-   or fixed in its firmware. The shell used to reject these outright, because
-   there was nowhere to type the code — which meant every older keyboard, car
-   stereo and set of speakers was simply unpairable. There is a field now. */
 QString BluetoothAgent::RequestPinCode(const QDBusObjectPath &device)
 {
-    holdForAnswer();
-    m_pendingIsInput = true;
-    m_pendingIsNumeric = false;
-    emit inputRequested(device.path(), false);
-    return QString();   // ignored: the reply is sent from submitInput()
+    if (hold(Text, device.path()))
+        emit asked(device.path(), QStringLiteral("pin"), QString());
+    return QString();                   // not sent: submitInput() answers
 }
 
 uint BluetoothAgent::RequestPasskey(const QDBusObjectPath &device)
 {
-    holdForAnswer();
-    m_pendingIsInput = true;
-    m_pendingIsNumeric = true;
-    emit inputRequested(device.path(), true);
-    return 0;           // ignored: the reply is sent from submitInput()
+    if (hold(Number, device.path()))
+        emit asked(device.path(), QStringLiteral("passkey"), QString());
+    return 0;                           // not sent: submitInput() answers
 }

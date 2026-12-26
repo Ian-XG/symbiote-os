@@ -19,6 +19,9 @@ libinput10
 pipewire
 pipewire-pulse
 wireplumber
+# Without this one headphones pair, connect and stay silent: it is what gives
+# PipeWire the Bluetooth audio profiles, and nothing above pulls it in.
+libspa-0.2-bluetooth
 
 # The system services the shell drives over D-Bus. These are what actually
 # provide wifi and bluetooth; the shell is only their client.

@@ -58,6 +58,13 @@ NetworkService::NetworkService(QObject *parent)
 {
     m_persists = !livesInMemory();
     connect(&m_nm, &BusMirror::changed, this, &NetworkService::rebuild);
+    connect(&m_nm, &BusMirror::gone, this, [this] {
+        m_profiles.clear();
+        m_reading.clear();
+        m_trying = m_scanning = false;
+        m_try = {};
+        m_patience.stop();
+    });
 
     QDBusConnection bus = QDBusConnection::systemBus();
     bus.connect(NM, QString(), DEVICE, "StateChanged", this, SLOT(onDeviceState(QDBusMessage)));
