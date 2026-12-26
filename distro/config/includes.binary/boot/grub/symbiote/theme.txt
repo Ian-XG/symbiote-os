@@ -1,0 +1,56 @@
+# Boot menu theme: black on white, over ../splash.png.
+#
+# This is a directory of our own, not an edit of live-build's live-theme, so
+# no later bootloader stage can overwrite it. 0210-boot-branding points
+# theme.cfg here.
+
+desktop-image: "../splash.png"
+# The splash is 16:9 and the menu runs at 800x600. The default, "stretch",
+# would squash the spider.
+desktop-image-scale-method: "crop"
+desktop-color: "#ffffff"
+title-text: ""
+message-font: "Unifont Regular 16"
+message-color: "#000000"
+terminal-font: "Unifont Regular 16"
+
++ boot_menu {
+	left = 20%
+	width = 60%
+	top = 52%
+	height = 48%-90
+	item_font = "Unifont Regular 16"
+	item_color = "#444444"
+	selected_item_color = "#ffffff"
+	selected_item_pixmap_style = "select_*.png"
+	item_height = 24
+	item_padding = 8
+	item_spacing = 4
+	icon_width = 0
+	icon_height = 0
+	item_icon_space = 0
+	scrollbar = false
+}
+
++ label {
+	left = 0
+	top = 100%-50
+	width = 100%
+	height = 20
+	align = "center"
+	color = "#555555"
+	font = "Unifont Regular 16"
+	text = "enter boot    e edit    c command line"
+}
+
++ progress_bar {
+	id = "__timeout__"
+	left = 20%
+	top = 100%-74
+	width = 60%
+	height = 4
+	text = ""
+	fg_color = "#000000"
+	bg_color = "#dddddd"
+	border_color = "#dddddd"
+}

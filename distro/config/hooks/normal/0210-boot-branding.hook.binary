@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs after the binary stage, on the assembled image tree.
 #
-# Replaces the Debian branding in the boot menu: the swirl splash and the
+# Replaces the Debian branding in the boot menu: the swirl splash, its colours and the
 # "Live System" entry labels. live-build writes these itself during the
 # bootloader stages, so dropping files in includes.binary is not enough —
 # whatever is there gets overwritten. This runs afterwards.
@@ -25,6 +25,33 @@ done
 
 patched=0
 
+# The splash is white and Debian's menu text is white too, so every colour has
+# to be restated. All of them, not only the ones Debian sets: anything left out
+# falls back to vesamenu's defaults, which are also light on dark.
+# Fields are ANSI fallback, #AARRGGBB text, #AARRGGBB background, shadow.
+recolour_isolinux() {
+	sed -i '/^[[:space:]]*menu color /d' "$1"
+	cat >> "$1" <<-'EOF'
+
+		menu color screen      * #ff000000 #00000000 none
+		menu color border      * #00000000 #00000000 none
+		menu color title       * #ff000000 #00000000 none
+		menu color unsel       * #ff444444 #00000000 none
+		menu color hotkey      * #ff000000 #00000000 none
+		menu color sel         * #ffffffff #ff000000 none
+		menu color hotsel      * #ffffffff #ff000000 none
+		menu color disabled    * #ff999999 #00000000 none
+		menu color scrollbar   * #ff000000 #00000000 none
+		menu color tabmsg      * #ff555555 #00000000 none
+		menu color cmdmark     * #ff000000 #00000000 none
+		menu color cmdline     * #ff000000 #00000000 none
+		menu color timeout_msg * #ff555555 #00000000 none
+		menu color timeout     * #ff000000 #00000000 none
+		menu color help        * #ff444444 #00000000 none
+		menu color msg07       * #ff000000 #00000000 none
+	EOF
+}
+
 # ── isolinux / syslinux (BIOS) ─────────────────────────────────────────────
 for d in $(find . .. -maxdepth 4 -type d -name isolinux 2>/dev/null); do
 	if [ -n "$SPLASH" ] && [ "$SPLASH" != "$d/splash.png" ]; then
@@ -40,6 +67,14 @@ for d in $(find . .. -maxdepth 4 -type d -name isolinux 2>/dev/null); do
 		# still reported success.
 		sed -i 's/[Ll]ive [Ss]ystem/Symbiote OS/g' "$cfg" 2>/dev/null || true
 	done
+	recoloured=0
+	for cfg in $(grep -l '^[[:space:]]*menu color ' "$d"/*.cfg 2>/dev/null); do
+		recolour_isolinux "$cfg"
+		recoloured=1
+	done
+	if [ "$recoloured" -eq 0 ]; then
+		echo "W: BOOT MENU COLOURS NOT APPLIED in $d — white text on a white splash" >&2
+	fi
 	echo "I:   branded $d"
 	patched=$((patched + 1))
 done
@@ -52,6 +87,15 @@ for cfg in $(find . .. -maxdepth 5 -name 'grub.cfg' 2>/dev/null); do
 		dir=$(dirname "$cfg")
 		[ -f "$dir/splash.png" ] || cp "$SPLASH" "$dir/splash.png" 2>/dev/null || true
 		sed -i '1i if background_image /boot/grub/splash.png ; then true ; fi' "$cfg" 2>/dev/null || true
+	fi
+	# Our own theme, black on white. theme.cfg is sourced again on entering
+	# every submenu, so this one file covers all of them.
+	dir=$(dirname "$cfg")
+	if [ -f "$dir/theme.cfg" ] && [ -f "$dir/symbiote/theme.txt" ]; then
+		sed -i 's|/boot/grub/live-theme/theme.txt|/boot/grub/symbiote/theme.txt|' "$dir/theme.cfg"
+	fi
+	if ! grep -qs '/boot/grub/symbiote/theme.txt' "$dir/theme.cfg"; then
+		echo "W: GRUB THEME NOT APPLIED in $dir — white text on a white splash" >&2
 	fi
 	echo "I:   branded $cfg"
 	patched=$((patched + 1))
