@@ -49,6 +49,7 @@ Window {
     property bool mediaOpen: false
     property bool dropOpen: false
     property bool btOpen: false
+    property bool clipOpen: false
     /** A device wants an answer. It may ask with every panel closed. */
     readonly property bool btAsks: Bluetooth.question.kind !== undefined
     property string clockText: ""
@@ -62,7 +63,7 @@ Window {
      * front. On a bare desktop they stay in this window, because the glass can
      * only bend what is drawn in the same one. */
     readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
-                                   || dropOpen || btAsks
+                                   || dropOpen || clipOpen || btAsks
                                    || desktopMenu.visible || iconMenu.visible
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
@@ -81,7 +82,7 @@ Window {
         if (lifted) settle.restart()
         else settle.stop()
     }
-    function handKeys() { if (launcherOpen) launcherPanel.takeKeys() }
+    function handKeys() { if (launcherOpen) launcherPanel.takeKeys(); else if (clipOpen) clipPanel.takeKeys() }
     /* The click that opens a menu may be the one that brings the keyboard to
        the desktop. Opened in the same breath, the menu got the keyboard first
        and Qt then asked for it back, and what was typed went nowhere. */
@@ -111,6 +112,7 @@ Window {
     onMediaOpenChanged: if (mediaOpen) lift()
     onBtOpenChanged: if (btOpen) lift()
     onDropOpenChanged: if (dropOpen) lift()
+    onClipOpenChanged: if (clipOpen) lift()
     onSettingsOpenChanged: if (settingsOpen) lift()
     readonly property bool frontNeeded: menuUp || settingsOpen
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
@@ -226,8 +228,11 @@ Window {
             { label: "Taskbar: " + Prefs.taskbarEdge, action: "taskbar" },
             { label: "Settings", action: "settings" },
             { separator: true },
-            { label: "Screenshot", action: "shot" },
-            { label: "Screenshot — region", action: "shotregion" },
+            { label: "Capture the screen", action: "shot" },
+            { label: "Capture a part of it", action: "shotregion" },
+            { label: Recorder.on ? "Stop recording" : "Record the screen", action: "record" },
+            { label: "Clipboard", action: "clipboard" },
+            { separator: true },
             { label: "Lock screen", action: "lock" },
             { label: "Session / power", action: "power" }
         ]
@@ -301,6 +306,8 @@ Window {
             btOpen = true
         } else if (parts[0] === "media") {
             mediaOpen = true
+        } else if (parts[0] === "clip") {
+            clipOpen = true
         } else if (parts[0] === "drop") {
             dropOpen = true
         } else if (parts[0] === "edge") {
@@ -346,6 +353,8 @@ Window {
             mediaOpen = false
         } else if (dropOpen) {
             dropOpen = false
+        } else if (clipOpen) {
+            clipOpen = false
         } else if (wifiOpen) {
             wifiOpen = false
         } else if (btOpen) {
@@ -368,7 +377,14 @@ Window {
     Connections {
         target: Windows
         function onAsked(what) {
+            // From the programs that take pictures: symbiote-shot and Capture.
+            if (what.indexOf("shot:") === 0) { win.pictured(what.slice(5)); return }
+            if (what.indexOf("say:") === 0) { win.notify(what.slice(4)); return }
+            if (what.indexOf("fail:") === 0) { win.notify(what.slice(5), true); return }
             switch (what) {
+            case "hush":      Above.hush(); break
+            case "clipboard": win.clipOpen = !win.clipOpen; break
+            case "record":    Recorder.toggle(win.screen.name); break
             case "applications": win.launcherOpen = !win.launcherOpen; break
             case "terminal":  win.openEntry("terminal", true); break
             case "files":     win.openEntry("files", true); break
@@ -387,6 +403,9 @@ Window {
     // The tray's Wi-Fi menu, without hunting for an 18px icon.
     Shortcut { sequences: ["Meta+W"]; onActivated: win.wifiOpen = !win.wifiOpen }
     Shortcut { sequences: ["Meta+B"]; onActivated: win.btOpen = !win.btOpen }
+    Shortcut { sequences: ["Meta+V"]; onActivated: win.clipOpen = !win.clipOpen }
+    Shortcut { sequences: ["Meta+Shift+S"]; onActivated: PowerActions.screenshot("region") }
+    Shortcut { sequences: ["Meta+Shift+R"]; onActivated: Recorder.toggle(win.screen.name) }
     /* Lock and capture are also bound in the compositor, so they work even
        when the shell is busy or restarting. These are the same actions from
        inside it. */
@@ -977,6 +996,32 @@ Window {
         function onFailed(message) { win.notify(message, true) }
     }
 
+    ClipboardPopup {
+        id: clipPanel
+        parent: win.deck
+        anchors.fill: parent
+        edge: Prefs.taskbarEdge
+        inset: win.barSize
+        visible: win.clipOpen
+        z: 61
+        onDismissed: win.clipOpen = false
+        onChosen: function (id) {
+            var to = Windows.windows.filter(function (w) { return w.activated && !w.minimized })[0]
+            win.clipOpen = false
+            if (to) Clipboard.paste(id, /foot|term/i.test(to.appId))
+            else { Clipboard.use(id); win.notify("Copied") }
+        }
+    }
+    Binding { target: Above; property: "dark"; value: Prefs.dark }
+    Binding { target: Above; property: "family"; value: Theme.face }
+    Connections { target: Above; function onWanted(what, path) { PowerActions.withPicture(what, path) } }
+    Connections {
+        target: Recorder
+        function onSaved(path) { win.notify("Recorded, in Videos: " + path.replace(/.*\//, "")) }
+        function onFailed(why) { win.notify(why, true) }
+    }
+    function pictured(path) { if (Above.available) Above.picture(path); else notify("Saved in Pictures: " + path.replace(/.*\//, "")) }
+
     PowerMenu {
         parent: win.deck
         anchors.fill: parent
@@ -1012,6 +1057,8 @@ Window {
             case "power":     win.powerOpen = true; break
             case "shot":       PowerActions.screenshot("full"); break
             case "shotregion": PowerActions.screenshot("region"); break
+            case "record":     Recorder.toggle(win.screen.name); break
+            case "clipboard":  win.clipOpen = true; break
             case "lock":       PowerActions.lockScreen(); break
             }
         }
@@ -1071,20 +1118,8 @@ Window {
     }
 
     // ── notifications ──────────────────────────────────────────
-    /* Inside the desktop window, which means underneath any application that
-       covers this corner. That is a real limitation and it is the better of
-       the two options available.
-     *
-     * The alternative was tried: a second top-level window with an always-on-
-     * top rule. It does float above other applications, and it arrives as an
-     * application window — server-side titlebar, minimise and close buttons,
-     * centred on the display, and holding the keyboard focus you were typing
-     * into. None of that is fixable from here. Wayland gives a client no way
-     * to position its own toplevel, and a surface that floats without stealing
-     * focus or decoration is what wlr-layer-shell exists for, which Qt does
-     * not speak. A decorated window called "Symbiote Notifications" landing in
-     * the middle of the screen and taking focus is worse than a message that
-     * is sometimes covered. */
+    /* Inside the desktop window, where the glass can be drawn, for as long as
+       nothing covers it. With windows open they go over them; see Above.h. */
     Notifications {
         id: toasts
         anchors.fill: parent
@@ -1104,11 +1139,15 @@ Window {
             var text = summary
             if (body) text = text ? text + " — " + body : body
             if (!text) text = appName
-            toasts.push(text, error)
+            win.notify(text, error)
         }
     }
 
-    function notify(text, isError) { toasts.push(text, isError === true) }
+    function notify(text, isError) {
+        // Seen from under a window it would not be seen at all.
+        if (Above.available && Windows.windows.some(function (w) { return !w.minimized })) Above.message(text, isError === true)
+        else toasts.push(text, isError === true)
+    }
 
     /* Everything that used to happen silently now says so. A launch that fails
        is one of these, not the only one. */

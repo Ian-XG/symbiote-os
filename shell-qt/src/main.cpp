@@ -14,6 +14,9 @@
 #include <QTimer>
 #include <memory>
 
+#include "Above.h"
+#include "ClipboardService.h"
+#include "Recorder.h"
 #include "SystemMonitor.h"
 #include "SecurityMonitor.h"
 #include "ProcessMonitor.h"
@@ -138,6 +141,9 @@ int main(int argc, char *argv[])
     ThemeService themeService;
     DropService drop;
     FileManagerService fileManager;
+    ClipboardService clipboard;
+    Above above;
+    Recorder recorder;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
@@ -164,6 +170,10 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
     ctx->setContextProperty(QStringLiteral("NightLight"), &nightLight);
     ctx->setContextProperty(QStringLiteral("Drop"), &drop);
+    engine.addImageProvider(QStringLiteral("clip"), new ClipProvider(&clipboard));
+    ctx->setContextProperty(QStringLiteral("Clipboard"), &clipboard);
+    ctx->setContextProperty(QStringLiteral("Above"), &above);
+    ctx->setContextProperty(QStringLiteral("Recorder"), &recorder);
     ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
     /* Whether there are shaders at all. The software renderer has none, and the

@@ -586,10 +586,13 @@ AppWindow {
             x: 10; y: 10
             ToolButton { glyph: "rows"; tip: "What was worked out"; on: win.history; onClicked: win.history = !win.history }
         }
-        HudSegmented {
+        // How large a number may get, in words: the bits alone say little.
+        HudDropdown {
             visible: win.bits
             x: 58; y: 14
-            options: [{ v: "8", t: "8" }, { v: "16", t: "16" }, { v: "32", t: "32" }, { v: "64", t: "64" }]
+            width: 226
+            options: [{ v: "8", t: "8 bits, up to 255" }, { v: "16", t: "16 bits, up to 65,535" },
+                      { v: "32", t: "32 bits, up to 4,294,967,295" }, { v: "64", t: "64 bits, the largest" }]
             current: String(win.wide)
             onPicked: function (v) { win.wide = Number(v) }
         }

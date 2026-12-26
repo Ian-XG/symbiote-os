@@ -42,6 +42,9 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"pictures",   {"symbiote-app", {"pictures"}}},
         {"calculator", {"symbiote-app", {"calculator"}}},
         {"scan",       {"symbiote-app", {"scan"}}},
+        {"writer", {"symbiote-app", {"writer"}}},
+        {"sheet", {"symbiote-app", {"sheet"}}},
+        {"slides", {"symbiote-app", {"slides"}}},
         /* Ollama has no interface of its own; the terminal client is the
            interface. Listing the models first turns an empty prompt into
            something you can act on. */
@@ -69,7 +72,8 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"calamares", "install"}, {"io.calamares.calamares", "install"},
              {"symbiote.files", "files"}, {"symbiote.editor", "editor"},
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
-             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}})
+             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"},
+             {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     scanDesktopEntries();

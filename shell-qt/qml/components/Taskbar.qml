@@ -576,6 +576,16 @@ Item {
                 onClicked: root.bluetoothRequested()
             }
 
+            // Only there while the screen is being recorded. A press ends it.
+            TrayButton {
+                visible: Recorder.on
+                glyph: "record"
+                text: root.vertical ? "" : Recorder.time
+                hint: "Recording the screen, " + Recorder.time + ". Press to stop"
+                lit: true
+                onClicked: Recorder.stop()
+            }
+
             // Files to and from the phone. Lit while this machine can be seen.
             TrayButton {
                 active: root.dropOpen

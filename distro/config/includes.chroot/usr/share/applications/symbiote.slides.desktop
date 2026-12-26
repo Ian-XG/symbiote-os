@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Slides
+Comment=Make and show slides
+Exec=symbiote-app slides %F
+Icon=x-office-presentation
+Terminal=false
+Categories=Office;Presentation;
+StartupWMClass=symbiote.slides
+MimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation;

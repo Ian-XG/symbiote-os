@@ -5,6 +5,8 @@
 #   symbiote-app editor|pictures [FILE...]
 #   symbiote-app monitor|calculator
 #   symbiote-app scan [TARGET]
+#   symbiote-app capture [PICTURE]
+#   symbiote-app writer|sheet|slides [FILE]
 #
 # The same program as the desktop, in a process of its own: if one falls over,
 # neither the desktop nor the others notice.

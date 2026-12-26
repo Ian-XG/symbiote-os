@@ -23,10 +23,16 @@ application/x-gzpdf=org.gnome.Papers.desktop
 application/postscript=org.gnome.Papers.desktop
 application/illustrator=org.gnome.Papers.desktop
 
+# Office files
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=symbiote.writer.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=symbiote.sheet.desktop
+text/csv=symbiote.sheet.desktop
+text/tab-separated-values=symbiote.sheet.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=symbiote.slides.desktop
+
 # Plain text, and the config and source files that are plain text wearing a hat
 text/plain=symbiote.editor.desktop
 text/markdown=symbiote.editor.desktop
-text/csv=symbiote.editor.desktop
 text/x-log=symbiote.editor.desktop
 text/x-python=symbiote.editor.desktop
 text/x-shellscript=symbiote.editor.desktop

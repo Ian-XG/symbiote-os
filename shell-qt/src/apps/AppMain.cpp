@@ -1,3 +1,7 @@
+#include "Capture.h"
+#include "../office/Book.h"
+#include "../office/Deck.h"
+#include "../office/Paper.h"
 #include "AppMain.h"
 
 #include "../Lens.h"
@@ -17,6 +21,8 @@
 
 #include <QImageReader>
 #include <QQmlApplicationEngine>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QQuickWindow>
@@ -36,6 +42,8 @@ const Known APPS[] = {
     {"files", "FilesApp", "Files"},       {"editor", "EditorApp", "Editor"},
     {"pictures", "PicturesApp", "Pictures"}, {"monitor", "MonitorApp", "Monitor"},
     {"calculator", "CalculatorApp", "Calculator"}, {"scan", "ScanApp", "Scan"},
+    {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
+    {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
 };
 
 /** Prefs asks the shell's launcher for icons. In here nobody else has one. */
@@ -58,6 +66,17 @@ public:
     using QObject::QObject;
     QStringList args;
     QString title;
+    /** Tell the desktop, which can be seen when this window is gone. */
+    Q_INVOKABLE void shell(const QString &what)
+    {
+        QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.symbiote.Shell"), QStringLiteral("/windows"),
+                                                        QStringLiteral("org.symbiote.Windows"), QStringLiteral("Open"));
+        m << what;
+        // Waited for: the program may be over right after this.
+        QDBusConnection::sessionBus().call(m, QDBus::Block, 1500);
+    }
+    Q_INVOKABLE void say(const QString &text) { shell(QStringLiteral("say:") + text); }
+    Q_INVOKABLE void complain(const QString &text) { qWarning("%s", qPrintable(text)); shell(QStringLiteral("fail:") + text); }
     /** What is on the window now, for the glass of a menu to bend. */
     Q_INVOKABLE void photograph(QQuickWindow *w)
     {
@@ -103,6 +122,10 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Scan>("Symbiote.Parts", 1, 0, "Scan");
     qmlRegisterType<Sums>("Symbiote.Parts", 1, 0, "Sums");
     qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
+    qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
+    qmlRegisterType<Paper>("Symbiote.Parts", 1, 0, "Paper");
+    qmlRegisterType<Book>("Symbiote.Parts", 1, 0, "Book");
+    qmlRegisterType<Deck>("Symbiote.Parts", 1, 0, "Deck");
 
     Photos photos;
     NoApps none;

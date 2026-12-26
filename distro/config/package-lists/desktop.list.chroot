@@ -46,6 +46,7 @@ libqt6qml6
 libqt6gui6
 # The arithmetic of the calculator.
 libmpfr6
+zlib1g
 libqt6dbus6
 qml6-module-qtquick
 qml6-module-qtquick-window
@@ -187,8 +188,12 @@ parted
 swaylock
 swayidle
 grim
+# For the portal, to choose what is shared.
 slurp
 wl-clipboard
+# Records the screen, and types the paste after a choice from the clipboard.
+wf-recorder
+wtype
 # swayidle turns the panel off through this.
 wlopm
 

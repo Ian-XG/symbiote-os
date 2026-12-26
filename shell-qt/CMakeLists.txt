@@ -28,6 +28,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 # The calculator counts with three hundred digits.
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr)
+# The files of the office programs are zip archives.
+pkg_check_modules(ZLIB REQUIRED IMPORTED_TARGET zlib)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 
 set(WLR_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml")
@@ -71,6 +73,19 @@ add_custom_command(
     COMMAND "${WAYLAND_SCANNER}" private-code "${GAMMA_XML}" "${GAMMA_SOURCE}"
     DEPENDS "${GAMMA_XML}" VERBATIM)
 
+# What has been copied; see ClipboardService.h.
+set(CLIP_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-data-control-unstable-v1.xml")
+set(CLIP_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-data-control-unstable-v1-client-protocol.h")
+set(CLIP_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/wlr-data-control-unstable-v1-protocol.c")
+add_custom_command(
+    OUTPUT "${CLIP_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${CLIP_XML}" "${CLIP_HEADER}"
+    DEPENDS "${CLIP_XML}" VERBATIM)
+add_custom_command(
+    OUTPUT "${CLIP_SOURCE}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${CLIP_XML}" "${CLIP_SOURCE}"
+    DEPENDS "${CLIP_XML}" VERBATIM)
+
 qt_standard_project_setup(REQUIRES 6.4)
 
 # NOT cosmetic. Without this the module's resources land under ':/Symbiote/'
@@ -99,6 +114,10 @@ qt_add_executable(symbiote-shell-qt
     src/apps/Scan.cpp
     src/apps/Tasks.cpp
     src/apps/Pictures.h
+    src/apps/Capture.cpp
+    src/ClipboardService.cpp
+    src/Above.cpp
+    src/Recorder.h
     src/NetworkService.cpp
     src/BluetoothService.cpp
     src/DisplayService.cpp
@@ -121,6 +140,8 @@ qt_add_executable(symbiote-shell-qt
     ${LAYER_SOURCE}
     ${GAMMA_HEADER}
     ${GAMMA_SOURCE}
+    "${CLIP_HEADER}"
+    "${CLIP_SOURCE}"
     src/NightLight.cpp
     src/DropService.cpp
     src/FileManagerService.h
@@ -185,6 +206,7 @@ set(SYMBIOTE_QML
     qml/components/BluetoothPanel.qml
     qml/components/ContextMenu.qml
     qml/components/WifiPopup.qml
+    qml/components/ClipboardPopup.qml
     qml/components/BluetoothPopup.qml
     qml/components/BluetoothQuestion.qml
     qml/components/BatteryGauge.qml
@@ -228,8 +250,15 @@ set(SYMBIOTE_QML
     qml/apps/PicturesApp.qml
     qml/apps/MonitorApp.qml
     qml/apps/CalculatorApp.qml
+    qml/apps/CaptureApp.qml
     qml/apps/ScanApp.qml
 )
+# Writer, Sheet and Slides.
+file(GLOB OFFICE_QML RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS qml/office/*.qml)
+file(GLOB OFFICE_SRC CONFIGURE_DEPENDS src/office/*.cpp src/office/*.h)
+list(APPEND SYMBIOTE_QML ${OFFICE_QML})
+target_sources(symbiote-shell-qt PRIVATE ${OFFICE_SRC})
+
 foreach(f IN LISTS SYMBIOTE_QML)
     get_filename_component(base "${f}" NAME)
     set_source_files_properties("${f}" PROPERTIES QT_RESOURCE_ALIAS "${base}")
@@ -251,6 +280,7 @@ target_link_libraries(symbiote-shell-qt PRIVATE
     Qt6::GuiPrivate
     PkgConfig::WAYLAND_CLIENT
     PkgConfig::MPFR
+    PkgConfig::ZLIB
 )
 
 # Only for checking the shell by script; see main.cpp.

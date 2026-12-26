@@ -146,6 +146,15 @@
     <keybind key="Print">
       <action name="Execute"><command>symbiote-shot full</command></action>
     </keybind>
+    <keybind key="W-S-s">
+      <action name="Execute"><command>symbiote-shot region</command></action>
+    </keybind>
+    <keybind key="W-S-r">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s record</command></action>
+    </keybind>
+    <keybind key="W-v">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s clipboard</command></action>
+    </keybind>
     <keybind key="S-Print">
       <action name="Execute"><command>symbiote-shot region</command></action>
     </keybind>
