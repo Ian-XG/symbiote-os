@@ -99,10 +99,44 @@ The filter adjusts the screen's own colour curves. Where a graphics driver does
 not allow that, as in most virtual machines, a tinted layer stands in for it
 and Settings says so.
 
+### Its own programs
+
+Drawn with the same glass as the desktop, each in a process of its own.
+
+- **Files**: search, archives, drives and checksums; moving, renaming and the
+  trash can be undone.
+- **Editor**: highlighting, find and replace, and a copy kept aside of what is
+  not saved yet.
+- **Calculator**: basic, scientific, programmer and conversions, exact to
+  hundreds of digits.
+- **Scan**: nmap with a face, and the command it runs always in sight.
+- **Pictures** and **Monitor**, for looking at images and at processes.
+
+### Copy, paste and pictures of the screen
+
+What is copied stays when the program it came from is closed. Super+V shows
+what was copied before, to search and paste again; it is kept in memory only,
+and what a password manager marks as a secret is not read.
+
+| Key | |
+| --- | --- |
+| Print | The whole screen, at once |
+| Super+Shift+S | A part of it, with arrows, boxes, words, numbers and black bars to draw on it |
+| Super+Shift+R | Record the screen, and stop |
+
+A small card over the windows then leads on: draw on it, show it, send it, or
+throw it away.
+
+### For programming
+
+Python 3 with pip, venv, pipx and IPython; gcc, make, gdb and git. Local
+models with Ollama, and two assistants for the terminal, `pentai` and `hermes`.
+None of them starts by itself.
+
 ### Drop
 
 Files to and from the phone on the table: the arrows in the tray, or right-click
-in Files → Scripts → Send with Drop.
+in Files → Send with Drop.
 
 - **Nothing to install:** the phone's camera reads the code on the screen and
   opens a page that sends and receives. That page is plain HTTP, so use it on a
@@ -263,7 +297,7 @@ quietly evaporate are worse than settings that tell you they will.
 ## Known gaps
 
 - APFS-formatted drives cannot be read. exFAT and NTFS work.
-- Bluetooth on a Mac needs a Broadcom firmware blob that Debian cannot
+- Some built-in Bluetooth radios need a firmware blob that Debian cannot
   redistribute; a USB dongle works without it.
 - Wi-Fi profiles live in `/etc/NetworkManager/system-connections`, which on a
   live boot is RAM. Networks joined are remembered for the session and lost on
