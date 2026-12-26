@@ -240,7 +240,7 @@ protected:
         if (w == "e") return Real(1).with(mpfr_exp);
         if (w == "ans") return ans;
         static const QStringList known{"sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "log2",
-                                       "abs", "exp", "cbrt", "sinh", "cosh", "tanh", "floor", "ceil", "round"};
+                                       "abs", "exp", "cbrt", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "floor", "ceil", "round"};
         if (!known.contains(w))
             throw Wrong{QStringLiteral("What is \"%1\"?").arg(w), i >= s.size()};
         deeper();
@@ -277,6 +277,9 @@ protected:
         if (w == "sinh") return v.with(mpfr_sinh);
         if (w == "cosh") return v.with(mpfr_cosh);
         if (w == "tanh") return v.with(mpfr_tanh);
+        if (w == "asinh") return v.with(mpfr_asinh);
+        if (w == "acosh") return v.with(mpfr_acosh);
+        if (w == "atanh") return v.with(mpfr_atanh);
         if (w == "exp") return v.with(mpfr_exp);
         const auto to = [&](int (*f)(mpfr_ptr, mpfr_srcptr)) { Real r; f(r.v, v.whole().v); return r; };
         if (w == "floor") return to(mpfr_floor);

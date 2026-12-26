@@ -12,7 +12,7 @@ AppWindow {
     minimumWidth: sizes[mode][0] - 10
     minimumHeight: sizes[mode][1] - 60
 
-    readonly property var sizes: ({ basic: [310, 500], science: [600, 460], bits: [440, 676], convert: [330, 560] })
+    readonly property var sizes: ({ basic: [284, 484], science: [600, 446], bits: [440, 676], convert: [284, 570] })
     property string mode: "basic"
     readonly property bool bits: mode === "bits"
     readonly property bool converts: mode === "convert"
@@ -33,6 +33,8 @@ AppWindow {
     property string stands: ""
     property string memory: ""
     property bool second: false
+    property bool history: false
+    onHistoryChanged: extra = history
     property var past: []
     readonly property var now: sum(line.text)
     readonly property var turned: converts && now.ok ? sums.convert(now.exact, kind, from, to, digits) : ({})
@@ -41,7 +43,7 @@ AppWindow {
 
     Component.onCompleted: {
         var m = Desk.recall("calculator/mode", "basic")
-        if (sizes[m]) go(m)
+        if (sizes[m] && m !== mode) go(m)
         pickKind(kind)
     }
 
@@ -131,14 +133,16 @@ AppWindow {
             h.push({ q: q, a: shown, ans: ans, stands: stands, bits: bits, base: base })
             past = h
         }
+        worked = q
         ans = v.exact
         stands = shown
         line.text = shown
         line.fresh = true
         line.cursorPosition = shown.length
-        tape.positionViewAtEnd()
     }
     property string again: ""
+    /** What the answer on the line is the answer to. */
+    property string worked: ""
     function recall(e) {
         if (e.bits !== bits) go(e.bits ? "bits" : "basic")
         base = e.bits ? e.base : base
@@ -170,7 +174,8 @@ AppWindow {
 
     readonly property var types: ({
         "x²": "²", "x³": "³", "xʸ": "^", "x⁻¹": "^−1", "EE": "e", "√": "√(", "³√": "cbrt(", "ʸ√": "^(1÷", "ln": "ln(", "log": "log(",
-        "log₂": "log2(", "eˣ": "exp(", "10ˣ": "10^", "2ˣ": "2^", "x!": "!", "|x|": "abs(", "π": "π", "sin": "sin(", "cos": "cos(", "tan": "tan(",
+        "log₂": "log2(", "1/x": "^−1", "²√": "√(", "sinh": "sinh(", "cosh": "cosh(", "tanh": "tanh(",
+        "sinh⁻¹": "asinh(", "cosh⁻¹": "acosh(", "tanh⁻¹": "atanh(", "eˣ": "exp(", "10ˣ": "10^", "2ˣ": "2^", "x!": "!", "|x|": "abs(", "π": "π", "sin": "sin(", "cos": "cos(", "tan": "tan(",
         "sin⁻¹": "asin(", "cos⁻¹": "acos(", "tan⁻¹": "atan(", "mod": " mod ", "AND": " and ", "OR": " or ", "XOR": " xor ", "NOT": "not ",
         "RoL": " rol ", "RoR": " ror ", "swap": "swap "
     })
@@ -187,7 +192,11 @@ AppWindow {
                 line.remove(line.cursorPosition - (piece ? piece[0].length : 1), line.cursorPosition)
             }
             return line.forceActiveFocus()
-        case "±": return negate()
+        case "+/−": return negate()
+        case "modes": return chooseMode()
+        case "Rad": degrees = false; return
+        case "Deg": degrees = true; return
+        case "Rand": type(String(Math.random()).slice(0, 12)); second = false; return
         case "2nd": second = !second; return
         case "m+": case "m−":
             if (!now.ok) return
@@ -217,8 +226,16 @@ AppWindow {
         return bits ? t.toUpperCase() : t
     }
     property string lit: ""
+    readonly property string clears: line.text && !line.fresh ? "⌫" : "AC"
     Timer { id: dark; interval: 110; onTriggered: win.lit = "" }
 
+    function chooseMode() {
+        var at = modesKey ? modesKey.mapToItem(win.contentItem, 0, -4) : Qt.point(14, 60)
+        var names = { basic: "Basic", science: "Scientific", bits: "Programmer", convert: "Convert" }
+        popup(win.contentItem, at.x, Math.max(8, at.y - 122), Object.keys(names).map(function (m) {
+            return { label: (m === mode ? "✓  " : "     ") + names[m], action: "mode:" + m } }))
+    }
+    property Item modesKey: null
     function menuAt(x, y) {
         popup(win.contentItem, x, y, [
             { label: "Copy the result", action: "copy", enabled: result !== "" },
@@ -232,53 +249,14 @@ AppWindow {
             { label: "Forget what was worked out", action: "forget", enabled: past.length > 0 }])
     }
     onPicked: function (a) {
-        if (a.indexOf("digits:") === 0) {
+        if (a.indexOf("mode:") === 0) go(a.slice(5))
+        else if (a.indexOf("digits:") === 0) {
             digits = Number(a.slice(7))
             if (line.fresh && !bits) { stands = sums.decimal("ans", ans, degrees, digits).grouped; line.text = stands }
         } else if (a === "copy") copy(result)
         else if (a === "line") copy(line.text, "The line")
         else if (a === "paste") { if (line.fresh) press("AC"); line.paste() }
         else if (a === "forget") past = []
-    }
-
-    // ── what was worked out before ──────────────────────────────────────────
-    ListView {
-        id: tape
-        visible: !win.converts
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: line.top; leftMargin: 12; rightMargin: 12; bottomMargin: 2 }
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: win.past
-        topMargin: Math.max(win.top, height - contentHeight)
-        onCountChanged: positionViewAtEnd()
-        delegate: Item {
-            id: old
-            required property var modelData
-            width: tape.width
-            height: 22
-            Rectangle { anchors.fill: parent; radius: 7; color: Theme.tint(overOld.hovered ? 0.07 : 0) }
-            Text {
-                anchors { left: parent.left; right: came.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideLeft
-                textFormat: Text.PlainText
-                text: old.modelData.q
-                color: Theme.textMuted
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs
-            }
-            Text {
-                id: came
-                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                width: Math.min(implicitWidth, parent.width * 0.6)
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: "  =  " + old.modelData.a
-                color: Theme.accent
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs
-            }
-            HoverHandler { id: overOld; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: win.recall(old.modelData) }
-        }
     }
 
     // ── the line ────────────────────────────────────────────────────────────
@@ -293,8 +271,8 @@ AppWindow {
         property bool fresh: false
         x: win.converts ? 146 : 18
         width: parent.width - x - 18
-        y: win.converts ? under.y + 6 : answer.y - height
-        height: 50
+        y: win.converts ? under.y + 6 : under.y - height
+        height: win.converts ? 50 : 60
         horizontalAlignment: TextInput.AlignRight
         verticalAlignment: TextInput.AlignVCenter
         focus: true
@@ -305,13 +283,13 @@ AppWindow {
         selectedTextColor: Theme.paper
         font.family: Theme.face
         font.weight: Theme.weightLarge
-        font.pixelSize: Math.max(13, Math.min(win.converts ? 30 : 40, Math.floor(40 * (width - 6) / Math.max(1, long_.advanceWidth))))
+        font.pixelSize: Math.max(13, Math.min(win.converts ? 30 : 50, Math.floor(40 * (width - 6) / Math.max(1, long_.advanceWidth))))
         Keys.onPressed: function (e) {
             if (e.matches(StandardKey.Copy) && !selectedText) { win.copy(win.result); e.accepted = true; return }
             if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
             win.lit = win.named(e)
             dark.restart()
-            if (e.key === Qt.Key_Escape) win.press("AC")
+            if (e.key === Qt.Key_Escape) { if (win.history) win.history = false; else win.press("AC") }
             else if (e.key === Qt.Key_Backspace) win.press("⌫")
             else if (e.text === "=") win.equals()
             else if (/^[*\/-]$/.test(e.text)) win.type(win.named(e))
@@ -329,9 +307,9 @@ AppWindow {
         }
         Text {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            visible: !line.text && !line.activeFocus
+            visible: !line.text
             text: "0"
-            color: Theme.textMuted
+            color: Theme.accent
             font: line.font
         }
         MouseArea {
@@ -349,17 +327,17 @@ AppWindow {
     }
     Text {
         id: answer
-        anchors { left: parent.left; right: parent.right; leftMargin: win.memory ? 120 : 18; rightMargin: 18 }
-        y: under.y - height
-        height: win.converts ? 0 : 26
+        anchors { left: parent.left; right: parent.right; leftMargin: win.memory && !win.bits ? 120 : 18; rightMargin: 18 }
+        y: line.y - height + 2
+        height: win.converts ? 0 : 24
         visible: !win.converts
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideLeft
         textFormat: Text.PlainText
-        text: line.fresh || !line.text ? "" : win.now.ok ? (win.written(win.now) === line.text ? "" : "= " + win.written(win.now))
+        text: line.fresh ? win.worked : !line.text ? "" : win.now.ok ? (win.written(win.now) === line.text ? "" : "= " + win.written(win.now))
               : win.now.unfinished ? "" : win.now.error
         color: overAnswer.hovered && win.now.ok ? Theme.accent : Theme.textMuted
-        font.family: Theme.face; font.pixelSize: win.now.ok ? Theme.sizeLg : Theme.sizeSm
+        font.family: Theme.face; font.pixelSize: win.now.ok ? Theme.sizeMd : Theme.sizeSm
         HoverHandler { id: overAnswer; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: win.copy(win.result) }
     }
@@ -493,12 +471,15 @@ AppWindow {
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
-                text: win.turned.ok ? win.turned.grouped : win.turned.error || (win.now.ok || win.now.unfinished ? "0" : win.now.error)
-                wrapMode: Text.Wrap
+                // As many digits as there is room for. Copied, it has them all.
+                readonly property var brief: win.converts && win.now.ok
+                    ? sums.convert(win.now.exact, win.kind, win.from, win.to, Math.min(win.digits, Math.floor(width / 10))) : ({})
+                text: win.turned.ok ? brief.grouped : win.turned.error || (win.now.ok || win.now.unfinished ? "0" : win.now.error)
+                wrapMode: win.turned.ok ? Text.NoWrap : Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 fontSizeMode: win.turned.ok ? Text.HorizontalFit : Text.FixedSize
-                minimumPixelSize: 14
+                minimumPixelSize: 10
                 color: win.turned.ok ? Theme.accent : Theme.textMuted
                 font.family: Theme.face
                 font.weight: win.turned.ok ? Theme.weightLarge : Font.Normal
@@ -513,18 +494,20 @@ AppWindow {
     Grid {
         id: pad
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14 }
-        columns: win.mode === "science" ? 9 : win.bits ? 6 : 4
-        spacing: 7
+        columns: win.mode === "science" ? 10 : win.bits ? 6 : 4
+        spacing: 8
         readonly property int lines: win.bits ? 6 : 5
         readonly property real cell: (width - spacing * (columns - 1)) / columns
         // They grow with the window, once there is room for what is above.
-        readonly property real tall: Math.max(36, Math.min(76, (parent.height - win.top - (win.bits ? 345 : win.converts ? 190 : 130)) / lines - spacing))
-        readonly property var plain: [["⌫", "AC", "%", "÷"], ["7", "8", "9", "×"], ["4", "5", "6", "−"], ["1", "2", "3", "+"], ["±", "0", ".", "="]]
+        readonly property real tall: Math.max(36, Math.min(90, (parent.height - win.top - (win.bits ? 341 : win.converts ? 184 : 98)) / lines - spacing))
+        readonly property var plain: [[win.clears, "+/−", "%", "÷"], ["7", "8", "9", "×"], ["4", "5", "6", "−"], ["1", "2", "3", "+"], ["modes", "0", ".", "="]]
         readonly property var more: win.second
-            ? [["2nd", "(", ")", "m−", "mc"], ["x²", "x³", "xʸ", "x⁻¹", "EE"], ["√", "³√", "ʸ√", "eˣ", "10ˣ"], ["x!", "sin⁻¹", "cos⁻¹", "tan⁻¹", "2ˣ"], ["|x|", "π", "e", "mod", "ans"]]
-            : [["2nd", "(", ")", "m+", "mr"], ["x²", "x³", "xʸ", "x⁻¹", "EE"], ["√", "³√", "ʸ√", "ln", "log"], ["x!", "sin", "cos", "tan", "log₂"], ["|x|", "π", "e", "mod", "ans"]]
-        readonly property var coded: ["A", "B", "C", "D", "E", "F",  "AND", "OR", "⌫", "AC", "mod", "÷",  "XOR", "NOT", "7", "8", "9", "×",
-                                      "<<", ">>", "4", "5", "6", "−",  "RoL", "RoR", "1", "2", "3", "+",  "(", ")", "±", "0", "swap", "="]
+            ? [["(", ")", "mc", "m+", "m−", "mr"], ["2nd", "x²", "x³", "xʸ", "eˣ", "2ˣ"], ["1/x", "²√", "³√", "ʸ√", "ln", "log₂"],
+               ["|x|", "sin⁻¹", "cos⁻¹", "tan⁻¹", "e", "EE"], ["mod", "sinh⁻¹", "cosh⁻¹", "tanh⁻¹", "π", win.degrees ? "Rad" : "Deg"]]
+            : [["(", ")", "mc", "m+", "m−", "mr"], ["2nd", "x²", "x³", "xʸ", "eˣ", "10ˣ"], ["1/x", "²√", "³√", "ʸ√", "ln", "log"],
+               ["x!", "sin", "cos", "tan", "e", "EE"], ["Rand", "sinh", "cosh", "tanh", "π", win.degrees ? "Rad" : "Deg"]]
+        readonly property var coded: ["A", "B", "C", "D", "E", "F",  "AND", "OR", win.clears, "+/−", "mod", "÷",  "XOR", "NOT", "7", "8", "9", "×",
+                                      "<<", ">>", "4", "5", "6", "−",  "RoL", "RoR", "1", "2", "3", "+",  "(", ")", "modes", "0", "swap", "="]
         readonly property var keys: {
             if (win.bits) return coded
             var out = []
@@ -539,8 +522,12 @@ AppWindow {
                 readonly property string label: pad.keys[index] || ""
                 readonly property bool digit: /^[0-9A-F.]$/.test(label)
                 readonly property bool sign: /^[÷×−+=]$/.test(label)
+                /** The column of the plain calculator, which is lighter than the functions. */
+                readonly property bool upper: /^(⌫|AC|\+\/−|%)$/.test(label)
+                Component.onCompleted: if (label === "modes") win.modesKey = key
+                onLabelChanged: if (label === "modes") win.modesKey = key
                 readonly property bool usable: !win.bits || !/^[0-9A-F]$/.test(label) || parseInt(label, 16) < win.base
-                readonly property bool down: usable && (tap.pressed || win.lit === label)
+                readonly property bool down: usable && (tap.pressed || win.lit === label || (label === "AC" && win.lit === "⌫"))
                 readonly property bool held: label === "2nd" && win.second
                 width: pad.cell
                 height: pad.tall
@@ -550,56 +537,131 @@ AppWindow {
                 Rectangle {
                     anchors.fill: parent
                     radius: Math.min(width, height) / 2
-                    color: key.sign ? (key.down ? Theme.paper : Theme.accent)
-                         : key.down || key.held ? Theme.accent : key.digit ? Theme.sheet(0.94) : Theme.tint(0.075)
-                    border.width: key.digit || key.down ? 1 : 0
-                    border.color: overKey.hovered || key.down ? Theme.accent : Theme.line
+                    color: key.sign ? (key.down ? Theme.tint(0.55) : Theme.accent) : key.held ? Theme.accent
+                         : Theme.tint((key.digit || key.label === "modes" ? 0.075 : key.upper ? 0.2 : 0.13) * (Prefs.dark ? 1.35 : 1) + (key.down ? 0.2 : 0))
                     Behavior on color { ColorAnimation { duration: key.down ? 0 : Prefs.dur(Theme.durFast) } }
                 }
                 ScanFill {
                     radius: Math.min(width, height) / 2
                     color: key.sign ? Theme.paper : Theme.accent
-                    level: hint; opacity: hintOpacity
+                    level: hint; opacity: hintOpacity * 0.6
                     visible: overKey.hovered && !key.down && !key.held
+                }
+                GlyphIcon {
+                    visible: key.label === "modes"
+                    anchors.centerIn: parent
+                    width: 22; height: 22
+                    glyph: "calc"
+                    stroke: Theme.accent
                 }
                 Text {
                     anchors.centerIn: parent
-                    text: key.label
-                    color: key.sign !== (key.down || key.held) ? Theme.paper : Theme.accent
+                    text: key.label === "modes" ? "" : key.label
+                    color: key.sign || key.held ? Theme.paper : Theme.accent
                     font.family: Theme.face
-                    font.weight: key.digit || key.sign ? Theme.weightLarge : Font.Normal
-                    font.pixelSize: key.sign ? 24 : key.digit ? 21 : key.label === "±" || key.label === "⌫" ? 17 : key.label.length > 3 ? Theme.sizeXs : Theme.sizeMd
+                    font.weight: Font.Normal
+                    font.pixelSize: key.sign ? 27 : key.digit ? 24 : key.upper ? 18 : key.label.length > 4 ? Theme.sizeXs : 15
                 }
                 HoverHandler { id: overKey; enabled: key.usable; cursorShape: Qt.PointingHandCursor }
-                TapHandler { id: tap; enabled: key.usable; onTapped: { if (key.label === "=") Fx.burst(key, 16); win.press(key.label) } }
+                TapHandler {
+                    id: tap
+                    enabled: key.usable
+                    onTapped: { if (key.label === "=") Fx.burst(key, 16); win.press(key.label) }
+                    // Held, it takes all of it away.
+                    onLongPressed: if (key.label === "⌫") win.press("AC")
+                }
             }
         }
     }
 
+    Shortcut { enabled: win.history; sequences: ["Escape"]; onActivated: win.history = false }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+1"]; onActivated: win.go("basic") }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+2"]; onActivated: win.go("science") }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+3"]; onActivated: win.go("bits") }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+4"]; onActivated: win.go("convert") }
 
-    chrome: Row {
-        x: 12; y: 14
-        spacing: 8
-        HudDropdown {
-            options: [{ v: "basic", t: "Basic" }, { v: "science", t: "Scientific" }, { v: "bits", t: "Bits" }, { v: "convert", t: "Convert" }]
-            current: win.mode
-            onPicked: function (v) { win.go(v) }
-        }
-        HudSegmented {
-            visible: win.mode === "science"
-            options: [{ v: "deg", t: "Deg" }, { v: "rad", t: "Rad" }]
-            current: win.degrees ? "deg" : "rad"
-            onPicked: function (v) { win.degrees = v === "deg" }
+    chrome: Item {
+        anchors.fill: parent
+        Capsule {
+            x: 10; y: 10
+            ToolButton { glyph: "rows"; tip: "What was worked out"; on: win.history; onClicked: win.history = !win.history }
         }
         HudSegmented {
             visible: win.bits
+            x: 58; y: 14
             options: [{ v: "8", t: "8" }, { v: "16", t: "16" }, { v: "32", t: "32" }, { v: "64", t: "64" }]
             current: String(win.wide)
             onPicked: function (v) { win.wide = Number(v) }
+        }
+        Text {
+            visible: win.mode === "science"
+            x: 60; y: 20
+            text: win.degrees ? "Deg" : "Rad"
+            color: Theme.textMuted
+            font.family: Theme.face; font.pixelSize: Theme.sizeXs
+        }
+
+        // Everything so far, at the side. One press brings a line back.
+        MouseArea { anchors.fill: parent; enabled: win.history; onPressed: win.history = false }
+        Item {
+            id: panel
+            width: Math.min(250, parent.width - 20)
+            anchors { top: parent.top; topMargin: win.top - 2; bottom: parent.bottom; bottomMargin: 10 }
+            x: win.history ? 10 : -width - 20
+            visible: x > -width - 19
+            Behavior on x { NumberAnimation { duration: Prefs.motionMoves ? Prefs.dur(Theme.durMed) : 0; easing.type: Theme.easeOut } }
+            Glass { radius: 18; clarity: 0.25; fixed: true }
+            Rectangle { anchors.fill: parent; radius: 18; color: Theme.sheet(0.7) }
+            MouseArea { anchors.fill: parent }
+            Text {
+                visible: !win.past.length
+                anchors.centerIn: parent
+                text: "Nothing yet"
+                color: Theme.textMuted
+                font.family: Theme.face; font.pixelSize: Theme.sizeSm
+            }
+            ListView {
+                id: tape
+                anchors { fill: parent; margins: 8; bottomMargin: win.past.length ? 46 : 8 }
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: win.past.slice().reverse()
+                delegate: Item {
+                    id: old
+                    required property var modelData
+                    width: tape.width
+                    height: 52
+                    Rectangle { anchors.fill: parent; radius: 11; color: Theme.tint(overOld.hovered ? 0.08 : 0) }
+                    Text {
+                        anchors { left: parent.left; right: parent.right; margins: 10 }
+                        y: 8
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideLeft
+                        textFormat: Text.PlainText
+                        text: old.modelData.q
+                        color: Theme.textMuted
+                        font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                    }
+                    Text {
+                        anchors { left: parent.left; right: parent.right; margins: 10 }
+                        y: 24
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: old.modelData.a
+                        color: Theme.accent
+                        font.family: Theme.face; font.pixelSize: Theme.sizeLg
+                    }
+                    HoverHandler { id: overOld; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: { win.history = false; win.recall(old.modelData) } }
+                }
+            }
+            HudButton {
+                visible: win.past.length > 0
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
+                text: "Clear"
+                onClicked: win.past = []
+            }
         }
     }
     HudDropdown {
