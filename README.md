@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/wordmark-dark.png">
-    <img src="docs/img/wordmark.png" width="420" alt="Symbiote OS">
+    <img src="docs/img/wordmark.png" width="460" alt="Symbiote OS">
   </picture>
 </p>
 

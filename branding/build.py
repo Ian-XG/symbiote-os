@@ -128,12 +128,12 @@ def wordmark(height, colour):
         a[..., :3] = 255 - a[..., :3]
         mark = Image.fromarray(a)
     gap = round(height * 0.22)
-    box = font.getbbox("symbiote", anchor="ls")
+    box = font.getbbox("symbiote os", anchor="ls")
     img = Image.new("RGBA", (mark.width + gap + box[2] + 2, height))
     img.alpha_composite(mark)
     # Centred on the x-height, so the ascenders do not push the word down.
     x = font.getbbox("x", anchor="ls")
-    ImageDraw.Draw(img).text((mark.width + gap, height / 2 - x[1] / 2), "symbiote",
+    ImageDraw.Draw(img).text((mark.width + gap, height / 2 - x[1] / 2), "symbiote os",
                              font=font, fill=colour, anchor="ls")
     return img
 

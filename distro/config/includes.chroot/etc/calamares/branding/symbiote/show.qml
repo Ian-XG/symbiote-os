@@ -27,7 +27,7 @@ Presentation {
             spacing: 10
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "symbiote"
+                text: "symbiote os"
                 color: "#000000"
                 font.family: "Inter"
                 font.weight: Font.Thin
