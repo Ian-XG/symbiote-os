@@ -329,6 +329,16 @@ void AppLauncher::scanDesktopEntries()
         QStringLiteral("/usr/share/applications")
     };
 
+    /* Programs the shell already has a tile for, under its own name and drawing.
+       Their desktop entries put a second one beside it: Files and Files, Firefox
+       and Firefox ESR. Matched on the whole command, so an entry that opens
+       something else in the same program still gets its tile. */
+    static const QSet<QString> builtIn = {
+        QStringLiteral("nautilus --new-window"), QStringLiteral("nautilus"),
+        QStringLiteral("foot"), QStringLiteral("firefox"), QStringLiteral("firefox-esr"),
+        QStringLiteral("symbiote-install"), QStringLiteral("foot -T PentAI pentai"),
+    };
+
     QSet<QString> seen;
     for (const QString &dir : dirs) {
         const QFileInfoList files = QDir(dir).entryInfoList({QStringLiteral("*.desktop")},
@@ -407,6 +417,8 @@ void AppLauncher::scanDesktopEntries()
                 continue;
 
             seen.insert(id);
+            if (builtIn.contains(exec.section(QLatin1Char('/'), -1)))
+                continue;
 
             QVariantMap row;
             row["id"] = QStringLiteral("xdg:") + id;

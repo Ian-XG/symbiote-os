@@ -100,6 +100,15 @@ Item {
         return out
     }
 
+    function canOpen(entry) {
+        return entry.exec !== undefined || entry.bin !== undefined
+            || entry.id === "settings" || Apps.isInstalled(entry.id)
+    }
+    function open(entry) {
+        if (entry.bin !== undefined) launchedTool(entry.id, entry.title, entry.probe || "")
+        else launched(entry.id, entry.exec || "")
+    }
+
     // Only the tools drawer has anything to filter by.
     readonly property bool sidebarVisible: mode === "tools" && !searching
 
@@ -227,6 +236,11 @@ Item {
                 label: "Search"
                 placeholder: "apps and tools"
                 onEdited: function (t) { root.query = t }
+                // Type a name, press Enter: the first thing found that can run.
+                onAccepted: {
+                    var hit = root.searching ? root.pool.find(root.canOpen) : undefined
+                    if (hit) root.open(hit)
+                }
                 // Escape reaches the window's own binding only when nothing has
                 // keyboard focus, and the search box always does.
                 onEscaped: root.dismissed()
@@ -332,10 +346,7 @@ Item {
                    read, and command-line tools likewise, so both are installed
                    by construction. Settings lives inside the shell and has no
                    binary to find. */
-                readonly property bool installed: cell.modelData.exec !== undefined
-                                                  || cell.modelData.bin !== undefined
-                                                  || cell.modelData.id === "settings"
-                                                  || Apps.isInstalled(cell.modelData.id)
+                readonly property bool installed: root.canOpen(cell.modelData)
                 readonly property bool isOpen: Apps.openIds.indexOf(cell.modelData.id) !== -1
 
                 Item {
@@ -348,11 +359,7 @@ Item {
                         enabled: cell.installed
                         onTapped: {
                             Fx.burst(tile, 26)
-                            if (cell.modelData.bin !== undefined)
-                                root.launchedTool(cell.modelData.id, cell.modelData.title,
-                                                  cell.modelData.probe || "")
-                            else
-                                root.launched(cell.modelData.id, cell.modelData.exec || "")
+                            root.open(cell.modelData)
                         }
                     }
 

@@ -166,13 +166,13 @@ QtObject {
            blue GNOME icon appeared in the dock, looking like a regression
            because it was one. Firefox is drawn too: one logo in a row of
            drawings was a different size and weight from all the rest. */
-        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "" },
-        { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "" },
-        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "" },
+        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "nautilus folder" },
+        { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "", search: "foot console shell" },
+        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
         { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
         { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
-        { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "" },
+        { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "", search: "calamares disk" },
         { id: "nmap",     glyph: "radar",    title: "Network scan", short: "Scan",     code: "REC_10", kind: "tool", category: "Reconnaissance" },
         { id: "vuln",     glyph: "bug",      title: "Vuln scanner", short: "Vuln",     code: "REC_11", kind: "tool", category: "Reconnaissance" },
         { id: "firewall", glyph: "shield",   title: "Firewall",     short: "Firewall", code: "DEF_20", kind: "tool", category: "Defense" },

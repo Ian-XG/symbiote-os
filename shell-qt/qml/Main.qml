@@ -72,7 +72,17 @@ Window {
         // Shown afresh each time: a new window arrives on top, an old one may
         // be under something by now.
         front.visible = false
-        if (lifted) front.showFullScreen()
+        if (lifted) settle.restart()
+        else settle.stop()
+    }
+    function handKeys() { if (launcherOpen) launcherPanel.takeKeys() }
+    /* The click that opens a menu may be the one that brings the keyboard to
+       the desktop. Opened in the same breath, the menu got the keyboard first
+       and Qt then asked for it back, and what was typed went nowhere. */
+    Timer {
+        id: settle
+        interval: 40
+        onTriggered: if (win.frontNeeded) front.showFullScreen()
     }
     function openSettings() {
         // Asked for again means it could not be seen.
@@ -109,7 +119,7 @@ Window {
                       settingsPanel.width, settingsPanel.height)
         onCatchesChanged: WorkArea.catchInside(front, catches)
         onVisibleChanged: if (visible) WorkArea.catchInside(front, catches)
-        onActiveChanged: if (active && win.launcherOpen) launcherPanel.takeKeys()
+        onActiveChanged: if (active) win.handKeys()
 
         Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
     }
@@ -666,7 +676,7 @@ Window {
                 width: parent.width
                 title: "Network"
                 code: {
-                    var p = System.primaryInterface()
+                    var p = System.primary
                     return p && p.name ? p.name : "No link"
                 }
                 Column {
@@ -677,7 +687,7 @@ Window {
                         width: parent.width
                         height: 34 * win.s
                         live: {
-                            var p = System.primaryInterface()
+                            var p = System.primary
                             return !!(p && p.name)
                         }
 
@@ -689,7 +699,7 @@ Window {
                         Connections {
                             target: System
                             function onChanged() {
-                                var p = System.primaryInterface()
+                                var p = System.primary
                                 var total = (p.downMbs || 0) + (p.upMbs || 0)
                                 netTrace.peak = Math.max(netTrace.peak, total)
                                 var h = netTrace.series.slice(-59)
@@ -704,14 +714,14 @@ Window {
                         Text {
                             id: downText
                             anchors.left: parent.left
-                            text: "Down " + (System.primaryInterface().downMbs || 0) + " MB/s"
+                            text: "Down " + (System.primary.downMbs || 0) + " MB/s"
                             color: Theme.textMuted
                             font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                         }
                         Text {
                             anchors.right: parent.right
-                            text: "Up " + (System.primaryInterface().upMbs || 0) + " MB/s"
+                            text: "Up " + (System.primary.upMbs || 0) + " MB/s"
                             color: Theme.textMuted
                             font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
@@ -1073,7 +1083,7 @@ Window {
             return false
         }
         ifaceName: {
-            var p = System.primaryInterface()
+            var p = System.primary
             return p && p.name ? p.name : ""
         }
         battery: Power.percent

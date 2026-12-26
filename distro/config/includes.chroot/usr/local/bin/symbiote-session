@@ -16,6 +16,13 @@ export XDG_CURRENT_DESKTOP=Symbiote
 export MOZ_ENABLE_WAYLAND=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 
+# Debian leaves these out for ordinary users, and john, arp-scan and tcpdump
+# live there: "command not found" for tools that are installed.
+case ":$PATH:" in
+	*:/usr/sbin:*) ;;
+	*) export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin" ;;
+esac
+
 mkdir -p "$XDG_RUNTIME_DIR"
 
 SESSION_LOG=/tmp/symbiote-session.log

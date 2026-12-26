@@ -227,6 +227,10 @@ void SystemMonitor::readNetwork()
             QVariantMap t;
             t["downMbs"] = QString::number((rx - p.rx) / seconds / 1048576.0, 'f', 1).toDouble();
             t["upMbs"] = QString::number((tx - p.tx) / seconds / 1048576.0, 'f', 1).toDouble();
+            // A tunnel has no carrier to report and says "unknown" while it works.
+            const QString state =
+                readAll(QStringLiteral("/sys/class/net/%1/operstate").arg(iface)).trimmed();
+            t["up"] = state == QLatin1String("up") || state == QLatin1String("unknown");
             out[iface] = t;
         }
         m_prevNet[iface] = NetSample{rx, tx};
@@ -234,12 +238,14 @@ void SystemMonitor::readNetwork()
     m_network = out;
 }
 
-QVariantMap SystemMonitor::primaryInterface() const
+QVariantMap SystemMonitor::primary() const
 {
     QVariantMap best;
     double bestTotal = -1;
     for (auto it = m_network.constBegin(); it != m_network.constEnd(); ++it) {
         const QVariantMap t = it.value().toMap();
+        if (!t["up"].toBool())
+            continue;
         const double total = t["downMbs"].toDouble() + t["upMbs"].toDouble();
         if (total > bestTotal) {
             bestTotal = total;
