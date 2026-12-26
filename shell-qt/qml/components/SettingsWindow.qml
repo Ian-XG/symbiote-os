@@ -32,18 +32,27 @@ Item {
        at the bottom. `key` is what the capture harness and Main.qml address. */
     readonly property var sections: [
         { key: "APPEARANCE", label: "Appearance", glyph: "settings" },
-        { key: "TASKBAR",    label: "Taskbar",    glyph: "app" },
-        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume" },
+        { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
         { key: "SCREENS",    label: "Screens",    glyph: "display" },
-        { key: "NETWORK",    label: "Network",    glyph: "wifi" },
+        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume" },
+        { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true },
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
-        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard" },
-        { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "key" },
+        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", first: true },
+        { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
+        { key: "SECURITY",   label: "Security",   glyph: "shield", first: true },
         { key: "SYSTEM",     label: "System",     glyph: "pulse" },
-        { key: "SECURITY",   label: "Security",   glyph: "shield" },
-        { key: "ABOUT",      label: "About",      glyph: "agent" }
+        { key: "ABOUT",      label: "About",      glyph: "info" }
     ]
+
+    /** Where a row starts. The ones marked `first` open a group: the look, the
+        connections, the keys, the machine. */
+    function rowTop(index) {
+        var y = 10
+        for (var i = 0; i <= index; i++)
+            y += (i < index ? Theme.navRow : 0) + (sections[i].first ? 11 : 0)
+        return y
+    }
 
     function indexOfSection(key) {
         for (var i = 0; i < sections.length; i++)
@@ -162,7 +171,7 @@ Item {
     Item {
         id: nav
         anchors { left: parent.left; top: titleBar.bottom; bottom: parent.bottom }
-        width: 176
+        width: 190
 
         /* The marker travels between rows rather than being redrawn on each
            one. It is the same object moving, which is what makes the list feel
@@ -170,17 +179,17 @@ Item {
         Rectangle {
             id: marker
             width: nav.width - 20
-            height: 28
-            radius: 9
+            height: Theme.navRow - 2
+            radius: 10
             x: 12
-            y: 10 + root.indexOfSection(root.section) * 30 + 1
+            y: root.rowTop(root.indexOfSection(root.section)) + 1
             color: Theme.accent
             Behavior on y { NumberAnimation { duration: Prefs.dur(Theme.durMed)
                                               easing.type: Theme.easeOut } }
         }
 
-        Column {
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 10 }
+        Item {
+            anchors.fill: parent
 
             Repeater {
                 model: root.sections
@@ -188,8 +197,17 @@ Item {
                 delegate: Item {
                     id: navRow
                     required property var modelData
+                    required property int index
                     width: nav.width
-                    height: 30
+                    height: Theme.navRow
+                    y: root.rowTop(index)
+
+                    Rectangle {
+                        visible: navRow.modelData.first === true
+                        x: 22; y: -6
+                        width: parent.width - 42; height: 1
+                        color: Theme.rule
+                    }
 
                     readonly property bool on: navRow.modelData.key === root.section
 
@@ -198,18 +216,19 @@ Item {
 
                     GlyphIcon {
                         anchors { left: parent.left; leftMargin: 22; verticalCenter: parent.verticalCenter }
-                        width: 18; height: 18
+                        width: Theme.navIcon; height: Theme.navIcon
                         glyph: navRow.modelData.glyph
                         stroke: navRow.on ? Theme.paper : Theme.accent
                     }
 
                     Text {
-                        anchors { left: parent.left; leftMargin: 50; right: parent.right
-                                  rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 22 + Theme.navIcon + Theme.navGap
+                                  right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                         text: navRow.modelData.label
                         color: navRow.on ? Theme.paper : Theme.textBody
                         font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
+                        font.pixelSize: Theme.navText
+                        font.weight: Theme.navWeight
                         elide: Text.ElideRight
                         Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
                     }
@@ -406,7 +425,7 @@ Item {
                             }
                             AppIcon {
                                 anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-                                width: 18; height: 18
+                                width: Theme.navIcon; height: Theme.navIcon
                                 glyph: pinRow.modelData.glyph
                                 source: Prefs.iconPaths[pinRow.modelData.id] || ""
                                 lit: pinRow.pinned

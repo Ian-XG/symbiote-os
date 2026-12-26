@@ -1,141 +1,192 @@
-/* GTK3 apps (Nautilus, the text editor, the image viewer) recoloured to the
-   Symbiote palette. Only surfaces, accents and typography are touched — layout
-   is left to the app so nothing breaks when it updates. */
+/* GTK4 programs, in the shell's black and white. Surfaces, type and controls
+   are restyled; layout is left to the program so nothing breaks when it
+   updates. The same rules are in gtk-3.0 and gtk-4.0: change both. */
 
-@define-color symbiote_bg          #080808;
-@define-color symbiote_bg_raised   #0d120f;
-@define-color symbiote_fg          #c8c8c8;
-@define-color symbiote_muted       #6b6f6b;
-@define-color symbiote_accent      #00ff88;
-@define-color symbiote_accent_dim  #04412a;
-@define-color symbiote_line        #1c1f1c;
-@define-color symbiote_alert       #ff1744;
+@define-color symbiote_bg      #ffffff;
+@define-color symbiote_raised  #f7f7f7;
+@define-color symbiote_fg      #000000;
+@define-color symbiote_muted   #666666;
+@define-color symbiote_line    #dedede;
+@define-color symbiote_edge    #a6a6a6;
 
-@define-color theme_bg_color        @symbiote_bg;
-@define-color theme_base_color      @symbiote_bg;
-@define-color theme_fg_color        @symbiote_fg;
-@define-color theme_text_color      @symbiote_fg;
-@define-color theme_selected_bg_color @symbiote_accent_dim;
-@define-color theme_selected_fg_color @symbiote_accent;
-@define-color borders               @symbiote_line;
-@define-color accent_color          @symbiote_accent;
-@define-color accent_bg_color       @symbiote_accent_dim;
-@define-color accent_fg_color       @symbiote_accent;
-@define-color destructive_color     @symbiote_alert;
+@define-color theme_bg_color          @symbiote_bg;
+@define-color theme_base_color        @symbiote_bg;
+@define-color theme_fg_color          @symbiote_fg;
+@define-color theme_text_color        @symbiote_fg;
+@define-color theme_selected_bg_color @symbiote_fg;
+@define-color theme_selected_fg_color @symbiote_bg;
+@define-color borders                 @symbiote_line;
+@define-color accent_color            @symbiote_fg;
+@define-color accent_bg_color         @symbiote_fg;
+@define-color accent_fg_color         @symbiote_bg;
+@define-color destructive_color       @symbiote_fg;
 
 * {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10pt;
-  border-radius: 0;
-  outline-color: @symbiote_accent;
+  font-family: "Inter", sans-serif;
+  outline-color: alpha(@symbiote_fg, 0.4);
 }
 
-window, .background, dialog, popover, popover contents {
+window, .background, dialog {
   background-color: @symbiote_bg;
   color: @symbiote_fg;
 }
 
-headerbar, .titlebar {
-  background: @symbiote_bg_raised;
-  border-bottom: 1px solid @symbiote_accent;
-  color: @symbiote_accent;
-  min-height: 34px;
-  text-shadow: none;
-}
-headerbar .title {
-  font-size: 9pt;
-  color: @symbiote_accent;
-}
-
-button {
-  background: transparent;
-  border: 1px solid @symbiote_line;
+/* ── the title bar ──────────────────────────────────────────
+   Some programs draw their own instead of letting the compositor do it. This
+   makes theirs the same height, type and buttons as the ones labwc draws from
+   /usr/share/themes/Symbiote/labwc. */
+headerbar, .titlebar:not(headerbar) {
+  background: @symbiote_bg;
   color: @symbiote_fg;
+  border: none;
+  border-bottom: 1px solid @symbiote_line;
+  box-shadow: none;
+  min-height: 37px;
+  padding: 0 9px;
   text-shadow: none;
-  padding: 4px 10px;
 }
-button:hover {
-  border-color: @symbiote_accent;
-  color: @symbiote_accent;
-  background: alpha(@symbiote_accent, 0.08);
+headerbar .title { font-size: 9pt; font-weight: 400; }
+headerbar .subtitle { font-size: 8pt; color: @symbiote_muted; }
+window:backdrop headerbar .title { color: @symbiote_muted; }
+
+windowcontrols > button {
+  min-width: 27px;
+  min-height: 27px;
+  padding: 0;
+  margin: 0 0 0 3px;
+  border: none;
+  border-radius: 9px;
+  box-shadow: none;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
 }
-button:checked, button:active {
-  background: @symbiote_accent_dim;
-  border-color: @symbiote_accent;
-  color: @symbiote_accent;
+windowcontrols > button > image { opacity: 0; background: none; }
+windowcontrols > button.minimize { background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify-active.svg"); }
+windowcontrols > button.minimize:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify-inactive.svg"); }
+windowcontrols > button.minimize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify_hover-active.svg"); }
+windowcontrols > button.maximize { background-image: url("file:///usr/share/themes/Symbiote/labwc/max-active.svg"); }
+windowcontrols > button.maximize:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/max-inactive.svg"); }
+windowcontrols > button.maximize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/max_hover-active.svg"); }
+windowcontrols > button.close { background-image: url("file:///usr/share/themes/Symbiote/labwc/close-active.svg"); }
+windowcontrols > button.close:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/close-inactive.svg"); }
+windowcontrols > button.close:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/close_hover-active.svg"); }
+window.maximized windowcontrols > button.maximize { background-image: url("file:///usr/share/themes/Symbiote/labwc/max_toggled-active.svg"); }
+window.maximized windowcontrols > button.maximize:hover { background-image: url("file:///usr/share/themes/Symbiote/labwc/max_toggled_hover-active.svg"); }
+
+/* ── controls ───────────────────────────────────────────────── */
+button {
+  background-image: none;
+  background-color: transparent;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
+  color: @symbiote_fg;
+  box-shadow: none;
+  text-shadow: none;
 }
-button.destructive-action:hover {
-  border-color: @symbiote_alert;
-  color: @symbiote_alert;
-  background: alpha(@symbiote_alert, 0.1);
+button:hover { border-color: @symbiote_fg; background-color: alpha(@symbiote_fg, 0.05); }
+button:active, button:checked, button.suggested-action, button.destructive-action {
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+  color: @symbiote_bg;
 }
+button:disabled { border-color: @symbiote_line; color: @symbiote_muted; }
+button.flat, headerbar button, .linked > button { border-color: transparent; }
+headerbar button { border-radius: 9px; }
 
 entry, spinbutton, searchbar entry {
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid @symbiote_line;
-  color: @symbiote_accent;
-  caret-color: @symbiote_accent;
-}
-entry:focus { border-color: @symbiote_accent; }
-
-/* Sidebars and lists: the file manager spends most of its time here. */
-placessidebar, .sidebar, stacksidebar {
-  background: @symbiote_bg;
-  border-right: 1px solid @symbiote_line;
-}
-row:selected, list row:selected, .view:selected {
-  background: @symbiote_accent_dim;
-  color: @symbiote_accent;
-}
-row:hover { background: alpha(@symbiote_accent, 0.06); }
-
-treeview.view, .view, iconview {
-  background: @symbiote_bg;
+  background-image: none;
+  background-color: @symbiote_raised;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
   color: @symbiote_fg;
+  caret-color: @symbiote_fg;
+  box-shadow: none;
 }
-treeview.view:selected, iconview:selected { background: @symbiote_accent_dim; color: @symbiote_accent; }
+entry:focus, entry:focus-within { border-color: @symbiote_fg; }
+spinbutton button { border: none; border-radius: 0; }
 
-scrollbar { background: @symbiote_bg; border: none; }
+switch, checkbutton check, radiobutton radio, check, radio {
+  background-image: none;
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  color: @symbiote_bg;
+  box-shadow: none;
+}
+switch:checked, check:checked, radio:checked, check:indeterminate {
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+}
+switch slider, switch > slider { background: @symbiote_edge; border: none; box-shadow: none; }
+switch:checked slider, switch:checked > slider { background: @symbiote_bg; }
+
+/* ── lists ──────────────────────────────────────────────────── */
+placessidebar, .sidebar, stacksidebar, .navigation-sidebar {
+  background-color: @symbiote_bg;
+  border-color: @symbiote_line;
+}
+row:hover { background-color: alpha(@symbiote_fg, 0.05); }
+row:selected, .view:selected, iconview:selected, treeview.view:selected {
+  background-color: @symbiote_fg;
+  color: @symbiote_bg;
+}
+row:selected image, row:selected label { color: @symbiote_bg; }
+.view, iconview, treeview.view { background-color: @symbiote_bg; color: @symbiote_fg; }
+selection { background-color: @symbiote_fg; color: @symbiote_bg; }
+
+scrollbar { background: transparent; border: none; }
 scrollbar slider {
-  background: @symbiote_line;
-  border-radius: 0;
-  min-width: 6px;
-  min-height: 6px;
+  background: @symbiote_edge;
+  border-radius: 3px;
+  min-width: 5px;
+  min-height: 5px;
 }
-scrollbar slider:hover { background: @symbiote_accent; }
+scrollbar slider:hover { background: @symbiote_fg; }
 
-menu, .menu, .context-menu {
-  background: @symbiote_bg_raised;
-  border: 1px solid @symbiote_accent;
+/* ── what floats ────────────────────────────────────────────── */
+popover > contents {
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
   color: @symbiote_fg;
 }
-menuitem:hover { background: @symbiote_accent_dim; color: @symbiote_accent; }
+popover modelbutton:hover, popover modelbutton:selected { background-color: @symbiote_fg; color: @symbiote_bg; border-radius: 9px; }
 
-notebook > header { background: @symbiote_bg; border-color: @symbiote_line; }
-notebook > header tab:checked { border-bottom: 1px solid @symbiote_accent; color: @symbiote_accent; }
-
-progressbar progress { background: @symbiote_accent; }
-progressbar trough { background: @symbiote_line; }
-
-separator { background: @symbiote_line; }
-
-tooltip {
-  background: @symbiote_bg_raised;
-  border: 1px solid @symbiote_accent;
-  color: @symbiote_accent;
+tooltip, tooltip.background {
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  border-radius: 9px;
+  color: @symbiote_fg;
 }
+tooltip * { color: @symbiote_fg; }
 
-selection { background: @symbiote_accent_dim; color: @symbiote_accent; }
+/* ── the rest ───────────────────────────────────────────────── */
+notebook > header { background-color: @symbiote_bg; border-color: @symbiote_line; }
+notebook > header tab:checked { box-shadow: inset 0 -1px @symbiote_fg; color: @symbiote_fg; }
+progressbar progress, progressbar > trough > progress, scale highlight, levelbar block.filled {
+  background-image: none;
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+}
+progressbar trough, scale trough { background-color: @symbiote_line; border: none; }
+separator { background-color: @symbiote_line; }
+link, button.link { color: @symbiote_fg; }
 
-/* libadwaita named colours (GTK4 apps read these instead of the GTK3 names) */
-@define-color window_bg_color      #080808;
-@define-color window_fg_color      #c8c8c8;
-@define-color view_bg_color        #080808;
-@define-color view_fg_color        #c8c8c8;
-@define-color headerbar_bg_color   #0d120f;
-@define-color headerbar_fg_color   #00ff88;
-@define-color sidebar_bg_color     #080808;
-@define-color sidebar_fg_color     #c8c8c8;
-@define-color card_bg_color        #0d120f;
-@define-color popover_bg_color     #0d120f;
-@define-color dialog_bg_color      #080808;
+/* libadwaita reads these names instead of the ones at the top. */
+@define-color window_bg_color    #ffffff;
+@define-color window_fg_color    #000000;
+@define-color view_bg_color      #ffffff;
+@define-color view_fg_color      #000000;
+@define-color headerbar_bg_color #ffffff;
+@define-color headerbar_fg_color #000000;
+@define-color headerbar_border_color #dedede;
+@define-color sidebar_bg_color   #ffffff;
+@define-color sidebar_fg_color   #000000;
+@define-color card_bg_color      #ffffff;
+@define-color card_fg_color      #000000;
+@define-color popover_bg_color   #ffffff;
+@define-color popover_fg_color   #000000;
+@define-color dialog_bg_color    #ffffff;
+@define-color dialog_fg_color    #000000;
+@define-color destructive_bg_color #000000;
+@define-color destructive_fg_color #ffffff;

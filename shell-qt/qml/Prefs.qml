@@ -164,10 +164,11 @@ QtObject {
            which was an accident: Qt could not decode the SVG and fell through
            to the glyph. Installing the SVG plugin fixed the decoding and the
            blue GNOME icon appeared in the dock, looking like a regression
-           because it was one. */
+           because it was one. Firefox is drawn too: one logo in a row of
+           drawings was a different size and weight from all the rest. */
         { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "" },
         { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "" },
-        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", iconName: "firefox-esr" },
+        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
         { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
         { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
@@ -197,8 +198,8 @@ QtObject {
 
     // What the operator has chosen to keep where. Both are editable.
     property var desktopIds: ["files", "browser", "settings", "trash"]
-    property var taskbarIds: ["files", "terminal", "browser", "nmap",
-                              "vuln", "firewall", "monitor"]
+    property var taskbarIds: ["files", "terminal", "browser", "monitor",
+                              "nmap", "vuln", "firewall"]
 
     function toggleIn(listName, id) {
         var list = (listName === "desktop" ? desktopIds : taskbarIds).slice()

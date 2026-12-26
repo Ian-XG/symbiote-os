@@ -46,7 +46,7 @@ Column {
             id: cell
             required property var modelData
             width: 76
-            height: 62
+            height: 70
 
             readonly property bool isOpen: root.openIds.indexOf(modelData.id) !== -1
             readonly property bool isStarting: root.startingIds.indexOf(modelData.id) !== -1
@@ -68,7 +68,7 @@ Column {
                boxes. Selecting one fills in behind it. */
             Item {
                 id: frame
-                width: 40; height: 36
+                width: 46; height: 42
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 ScanFill {
@@ -79,7 +79,7 @@ Column {
                 AppIcon {
                     id: icon
                     anchors.centerIn: parent
-                    width: 27; height: 27
+                    width: 33; height: 33
                     glyph: cell.modelData.glyph
                     source: Prefs.iconPaths[cell.modelData.id] || ""
                     stroke: cell.selected ? Theme.paper : Theme.accent
@@ -115,7 +115,8 @@ Column {
                 style: Text.Outline
                 styleColor: Theme.halo
                 font.family: Theme.face
-                font.pixelSize: Theme.sizeXs
+                font.pixelSize: Theme.navText
+                font.weight: Theme.navWeight
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: frame.bottom
                 anchors.topMargin: 3

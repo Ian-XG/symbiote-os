@@ -176,6 +176,31 @@ def splash(width, height, mark_height, centre_y, quiet_below, vignette=False):
     return Image.fromarray(out).convert("RGB")
 
 
+def lock_screen(width, height):
+    """What is behind the password ring: the spider in the signal, no words.
+
+    Drawn on the shell's own terms: scan lines three pixels apart, bending
+    round the animal. swaylock scales it to the monitor, so it is made at the
+    size most monitors are.
+    """
+    dark = Image.new("L", (width, height))
+    mark = spider(round(height * 0.24))
+    dark.paste(mark.getchannel("A"), ((width - mark.width) // 2, round(height * 0.12)))
+    ink = np.asarray(dark, float) / 255
+    near = ndimage.gaussian_filter(ink, height / 22)
+    near /= near.max()
+    y, x = np.mgrid[0:height, 0:width].astype(float)
+    bent = y - near * 30 + np.sin(x * 0.0035) * 5
+    line = np.abs((bent / 5) % 1 - 0.5) * 5
+    wave = 0.5 + 0.5 * np.sin(y * 0.009 + np.sin(x * 0.003))
+    paper = 1 - np.clip(0.95 - line, 0, 1) * (0.05 + 0.10 * wave + near * 0.3)
+    # The lines cross the spider too, as gaps: it is in the picture, not on it.
+    gap = 1 - 0.55 * ((y % 3) == 2)
+    out = paper * (1 - ink * gap)
+    # Not fewer greys to save space: at sixteen the faint lines break into bands.
+    return Image.fromarray((out * 255).round().astype("uint8"), "L")
+
+
 def save(img, *paths):
     for p in paths:
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -208,6 +233,7 @@ def main():
     save(icon(256), ROOT / "docs/img/logo.png", CALAMARES / "logo.png")
     save(splash(640, 300, 200, 150, 300, vignette=True), CALAMARES / "welcome.png")
     save(splash(1600, 900, 420, 330, 640, vignette=True), CALAMARES / "slide.png")
+    save(lock_screen(1920, 1080), CHROOT / "usr/share/symbiote/lock.png")
     # Drop-down arrow for the installer's stylesheet.
     arrow = Image.new("RGBA", (9, 5))
     for y in range(5):

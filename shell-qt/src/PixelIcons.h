@@ -7,7 +7,7 @@
 #include <QUrl>
 
 /*
- * Every icon in the shell, on a nine by nine grid.
+ * Every icon in the shell, on a eleven by eleven grid.
  *
  * "image://px/<name>/<rrggbbaa>" is one of the drawings below in one colour, one
  * image pixel per cell. QML scales it up by a whole number with smoothing off,
@@ -31,12 +31,12 @@ public:
         const quint32 rgba = id.section(QLatin1Char('/'), 1, 1).toUInt(nullptr, 16);
         const QColor ink(int(rgba >> 24), int(rgba >> 16 & 255), int(rgba >> 8 & 255), int(rgba & 255));
 
-        QImage out(9, 9, QImage::Format_ARGB32_Premultiplied);
+        QImage out(11, 11, QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::transparent);
         const char *map = drawing(name);
-        for (int y = 0; y < 9; ++y)
-            for (int x = 0; x < 9; ++x)
-                if (map[y * 10 + x] == 'X')
+        for (int y = 0; y < 11; ++y)
+            for (int x = 0; x < 11; ++x)
+                if (map[y * 12 + x] == 'X')
                     out.setPixelColor(x, y, ink);
         if (size)
             *size = out.size();
@@ -46,33 +46,347 @@ public:
 private:
     static const char *drawing(const QString &name)
     {
-        // Rows are separated by a slash only so they can be read here.
+        /* Eleven, because odd means a middle to be symmetrical about, and
+           twice eleven is the size the bars use. All of them reach the edge
+           of the grid in at least one direction, so none looks smaller than
+           its neighbour. The slashes only separate the rows. */
         static const QHash<QString, const char *> maps = {
-            {"files",     "........./.XXX...../X...XXXX./X......X./XXXXXXXX./X......X./X......X./XXXXXXXX./........."},
-            {"terminal",  "XXXXXXXXX/X.......X/X.X.....X/X..X....X/X...X...X/X..X....X/X.X..XX.X/X.......X/XXXXXXXXX"},
-            {"browser",   "..XXXXX../.X..X..X./X..X.X..X/XXXXXXXXX/X..X.X..X/XXXXXXXXX/X..X.X..X/.X..X..X./..XXXXX.."},
-            {"settings",  "..X....../XXXXXXXXX/..X....../......X../XXXXXXXXX/......X../...X...../XXXXXXXXX/...X....."},
-            {"trash",     "...XXX.../XXXXXXXXX/.X.....X./.X.X.X.X./.X.X.X.X./.X.X.X.X./.X.X.X.X./.X.....X./.XXXXXXX."},
-            {"radar",     "..XXXXX../.X.....X./X.......X/X...X...X/X..XXX..X/X...X...X/X.......X/.X.....X./..XXXXX.."},
-            {"shield",    "XXXXXXXXX/X.......X/X.......X/X...X...X/X..XXX..X/X...X...X/.X.....X./..X...X../...XXX..."},
-            {"bug",       "X.......X/.X.XXX.X./..XXXXX../XXX.X.XXX/..XXXXX../XXX.X.XXX/..XXXXX../.X.XXX.X./X.......X"},
-            {"wifi",      "........./.XXXXXXX./X.......X/..XXXXX../.X.....X./...XXX.../........./....X..../........."},
-            {"app",       "XXXXXXXXX/X.X.....X/XXXXXXXXX/X.......X/X.......X/X.......X/X.......X/X.......X/XXXXXXXXX"},
-            {"power",     "....X..../.XX.X.XX./X...X...X/X...X...X/X.......X/X.......X/X.......X/.X.....X./..XXXXX.."},
-            {"install",   "....X..../....X..../....X..../.X..X..X./..X.X.X../...XXX.../X...X...X/X.......X/XXXXXXXXX"},
-            {"agent",     "....X..../....X..../...XXX.../..X...X../XXX.X.XXX/..X...X../...XXX.../....X..../....X...."},
-            {"volume",    "...X....X/..XX.X..X/XXXX..X.X/X..X..X.X/X..X..X.X/X..X..X.X/XXXX..X.X/..XX.X..X/...X....X"},
-            {"mute",      "...X...../..XX...../XXXX.X..X/X..X..X.X/X..X...X./X..X..X.X/XXXX.X..X/..XX...../...X....."},
-            {"key",       "........./.XX....../X..X...../X..XXXXXX/X..X..X.X/.XX...X.X/........./........./........."},
-            {"database",  "XXXXXXXXX/X.......X/XXXXXXXXX/X.......X/XXXXXXXXX/X.......X/XXXXXXXXX/X.......X/XXXXXXXXX"},
-            {"bluetooth", "....XX.../....X.X../.X..X..X./..X.X.X../...XXX.../..X.X.X../.X..X..X./....X.X../....XX..."},
-            {"display",   "XXXXXXXXX/X.......X/X.......X/X.......X/X.......X/X.......X/XXXXXXXXX/....X..../..XXXXX.."},
-            {"keyboard",  "........./XXXXXXXXX/X.......X/X.X.X.X.X/X.......X/X.XXXXX.X/X.......X/XXXXXXXXX/........."},
-            {"lock",      "..XXXXX../..X...X../..X...X../XXXXXXXXX/X.......X/X...X...X/X...X...X/X.......X/XXXXXXXXX"},
-            {"pulse",     "........X/........X/.....X..X/.....X..X/..X..X..X/..X..X..X/X.X..X..X/X.X..X..X/X.X..X..X"},
-            {"down",      "........./........./X.......X/.X.....X./..X...X../...X.X.../....X..../........./........."},
-            {"close",     "X.......X/.X.....X./..X...X../...X.X.../....X..../...X.X.../..X...X../.X.....X./X.......X"},
-            {"search",    "..XXX..../.X...X.../X.....X../X.....X../X.....X../.X...X.../..XXX.X../.......X./........X"},
+            {"files",
+             ".........../"
+             ".XXXX....../"
+             "X....X...../"
+             "X.....XXXX./"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             ".XXXXXXXXX./"
+             "..........."},
+            {"terminal",
+             ".........../"
+             ".XXXXXXXXX./"
+             "X.........X/"
+             "X.X.......X/"
+             "X..X......X/"
+             "X...X.....X/"
+             "X..X......X/"
+             "X.X..XXXX.X/"
+             "X.........X/"
+             ".XXXXXXXXX./"
+             "..........."},
+            {"browser",
+             "...XXXXX.../"
+             ".XX.X.X.XX./"
+             ".X..X.X..X./"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             "XXXXXXXXXXX/"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             ".X..X.X..X./"
+             ".XX.X.X.XX./"
+             "...XXXXX..."},
+            {"settings",
+             "..XXX....../"
+             "XXX.XXXXXXX/"
+             "..XXX....../"
+             ".........../"
+             "......XXX../"
+             "XXXXXXX.XXX/"
+             "......XXX../"
+             ".........../"
+             "...XXX...../"
+             "XXXX.XXXXXX/"
+             "...XXX....."},
+            {"trash",
+             "....XXX..../"
+             "XXXXXXXXXXX/"
+             ".........../"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             ".X.X.X.X.X./"
+             ".X.X.X.X.X./"
+             ".X.X.X.X.X./"
+             ".X.X.X.X.X./"
+             ".X.......X./"
+             "..XXXXXXX.."},
+            {"radar",
+             "...XXXXX.../"
+             ".XX.....XX./"
+             ".X..XXX..X./"
+             "X..X...X..X/"
+             "X.X..X..X.X/"
+             "X.X.XXX.X.X/"
+             "X.X..X..X.X/"
+             "X..X...X..X/"
+             ".X..XXX..X./"
+             ".XX.....XX./"
+             "...XXXXX..."},
+            {"shield",
+             "XXXXXXXXXXX/"
+             "X....XXXXXX/"
+             "X....XXXXXX/"
+             "X....XXXXXX/"
+             "X....XXXXXX/"
+             "XXXXXX....X/"
+             "XXXXXX....X/"
+             ".XXXXX...X./"
+             "..XXXX..X../"
+             "...XXX.X.../"
+             ".....X....."},
+            {"bug",
+             "..X.....X../"
+             "...X...X.../"
+             "X...XXX...X/"
+             ".X.XXXXX.X./"
+             "..XXXXXXX../"
+             "..XXX.XXX../"
+             "XXXXX.XXXXX/"
+             "..XXX.XXX../"
+             "..XXX.XXX../"
+             ".X.XX.XX.X./"
+             "X...XXX...X"},
+            {"wifi",
+             ".........../"
+             "...XXXXX.../"
+             ".XX.....XX./"
+             "X.........X/"
+             "...XXXXX.../"
+             "..X.....X../"
+             ".........../"
+             ".....X...../"
+             "....XXX..../"
+             ".....X...../"
+             "..........."},
+            {"app",
+             ".........../"
+             ".XXXXXXXXX./"
+             "X.X.X.....X/"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             ".XXXXXXXXX./"
+             "..........."},
+            {"taskbar",
+             ".........../"
+             ".XXXXXXXXX./"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             "X.XX.XX.X.X/"
+             "X.XX.XX.X.X/"
+             ".XXXXXXXXX./"
+             "..........."},
+            {"power",
+             ".....X...../"
+             ".....X...../"
+             "..XX.X.XX../"
+             ".X...X...X./"
+             "X....X....X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             ".X.......X./"
+             "..XX...XX../"
+             "....XXX...."},
+            {"install",
+             ".....X...../"
+             ".....X...../"
+             ".....X...../"
+             ".....X...../"
+             "..X..X..X../"
+             "...X.X.X.../"
+             "....XXX..../"
+             "X....X....X/"
+             "X.........X/"
+             "X.........X/"
+             "XXXXXXXXXXX"},
+            {"agent",
+             "...X.X.X.../"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             "XX.XXXXX.XX/"
+             ".X.X...X.X./"
+             "XX.X...X.XX/"
+             ".X.X...X.X./"
+             "XX.XXXXX.XX/"
+             ".X.......X./"
+             ".XXXXXXXXX./"
+             "...X.X.X..."},
+            {"info",
+             "...XXXXX.../"
+             ".XX.....XX./"
+             ".X...X...X./"
+             "X.........X/"
+             "X...XX....X/"
+             "X....X....X/"
+             "X....X....X/"
+             "X...XXX...X/"
+             ".X.......X./"
+             ".XX.....XX./"
+             "...XXXXX..."},
+            {"volume",
+             ".........../"
+             "....X...X../"
+             "...XX....X./"
+             "XXXXX.X...X/"
+             "X...X..X..X/"
+             "X...X..X..X/"
+             "X...X..X..X/"
+             "XXXXX.X...X/"
+             "...XX....X./"
+             "....X...X../"
+             "..........."},
+            {"mute",
+             ".........../"
+             "....X....../"
+             "...XX....../"
+             "XXXXX.X...X/"
+             "X...X..X.X./"
+             "X...X...X../"
+             "X...X..X.X./"
+             "XXXXX.X...X/"
+             "...XX....../"
+             "....X....../"
+             "..........."},
+            {"key",
+             ".........../"
+             ".........../"
+             "..XXX....../"
+             ".X...X...../"
+             "X.....X..../"
+             "X.....XXXXX/"
+             "X.....X.X.X/"
+             ".X...X..X.X/"
+             "..XXX....../"
+             ".........../"
+             "..........."},
+            {"shortcut",
+             ".XX.....XX./"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             ".XXXXXXXXX./"
+             "...X...X.../"
+             "...X...X.../"
+             "...X...X.../"
+             ".XXXXXXXXX./"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             ".XX.....XX."},
+            {"database",
+             "..XXXXXXX../"
+             ".X.......X./"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             ".X.......X./"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             ".X.......X./"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             "..XXXXXXX.."},
+            {"bluetooth",
+             ".....XX..../"
+             ".....X.X.../"
+             "..X..X..X../"
+             "...X.X.X.../"
+             "....XXX..../"
+             ".....X...../"
+             "....XXX..../"
+             "...X.X.X.../"
+             "..X..X..X../"
+             ".....X.X.../"
+             ".....XX...."},
+            {"display",
+             ".XXXXXXXXX./"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             "X.........X/"
+             ".XXXXXXXXX./"
+             ".....X...../"
+             ".....X...../"
+             "..XXXXXXX.."},
+            {"keyboard",
+             ".........../"
+             ".XXXXXXXXX./"
+             "X.........X/"
+             "X.X.X.X.X.X/"
+             "X.........X/"
+             "X.X.X.X.X.X/"
+             "X.........X/"
+             "X..XXXXX..X/"
+             "X.........X/"
+             ".XXXXXXXXX./"
+             "..........."},
+            {"lock",
+             "...XXXXX.../"
+             "..X.....X../"
+             "..X.....X../"
+             "..X.....X../"
+             ".XXXXXXXXX./"
+             ".X.......X./"
+             ".X...X...X./"
+             ".X...X...X./"
+             ".X...X...X./"
+             ".X.......X./"
+             ".XXXXXXXXX."},
+            {"pulse",
+             ".........../"
+             "....X....../"
+             "....X....../"
+             "...X.X...../"
+             "...X.X..X../"
+             "XXXX.X.X.XX/"
+             ".....X.X.../"
+             ".....X.X.../"
+             "......X..../"
+             "......X..../"
+             "..........."},
+            {"down",
+             ".........../"
+             ".........../"
+             ".........../"
+             "..X.....X../"
+             "...X...X.../"
+             "....X.X..../"
+             ".....X...../"
+             ".........../"
+             ".........../"
+             ".........../"
+             "..........."},
+            {"close",
+             ".........../"
+             ".X.......X./"
+             "..X.....X../"
+             "...X...X.../"
+             "....X.X..../"
+             ".....X...../"
+             "....X.X..../"
+             "...X...X.../"
+             "..X.....X../"
+             ".X.......X./"
+             "..........."},
+            {"search",
+             "..XXXX...../"
+             ".X....X..../"
+             "X......X.../"
+             "X......X.../"
+             "X......X.../"
+             "X......X.../"
+             ".X....X..../"
+             "..XXXX.X.../"
+             "........X../"
+             ".........X./"
+             "..........X"},
         };
         const auto it = maps.constFind(name);
         return it != maps.constEnd() ? *it : *maps.constFind(QStringLiteral("app"));

@@ -61,6 +61,15 @@ QtObject {
     readonly property int ctrlHeightSm: 22
     readonly property int rowHeight: 50
 
+    /* Anything that is a list of places to go: the taskbar, the launcher's
+       tabs and phases, the sections of Settings. One icon size, one letter
+       size and one row height between them, so learning one is learning all. */
+    readonly property int navIcon: 22          // two pixels to a cell, see GlyphIcon
+    readonly property int navText: 12
+    readonly property int navWeight: Font.Normal
+    readonly property int navRow: 34
+    readonly property int navGap: 10           // icon to its name
+
     // ── motion ─────────────────────────────────────────────────
     /* Four durations, not a number picked per animation.
      *

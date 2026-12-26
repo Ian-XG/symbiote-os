@@ -126,7 +126,7 @@ Item {
        than roomy. Past the ceiling the grid scrolls, which is the point of
        having categories at all. */
     readonly property int sheetWidth: Math.min(720, width - 36)
-    readonly property int gridWidth: sheetWidth - 36 - (sidebarVisible ? 168 : 0)
+    readonly property int gridWidth: sheetWidth - 36 - (sidebarVisible ? 184 : 0)
     readonly property int columns: Math.max(1, Math.floor(gridWidth / 104))
     readonly property int rowsNeeded: Math.max(1, Math.ceil(pool.length / columns))
 
@@ -135,7 +135,7 @@ Item {
         width: root.sheetWidth
         height: Math.min(500,
                          Math.max(root.sidebarVisible ? 372 : 232,
-                                  112 + root.rowsNeeded * 72),
+                                  124 + root.rowsNeeded * 84),
                          root.height - root.inset - 36)
         Behavior on height {
             enabled: Prefs.motionOn
@@ -167,7 +167,7 @@ Item {
         Item {
             id: header
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
-            height: 62
+            height: 74
 
             /* Two tabs, written out rather than repeated over a model.
                The rule below has to know where each one is, and reaching for
@@ -196,9 +196,10 @@ Item {
             /* One rule that slides between the two tabs. Two rules that each
                fade would say "something changed"; this says which way. */
             Rectangle {
-                y: 24
+                y: Theme.navRow - 4
                 x: root.mode === "tools" ? toolsTab.x : appsTab.x
-                width: root.mode === "tools" ? toolsTab.width : appsTab.width
+                // Under the words, not under the gap to the next tab.
+                width: (root.mode === "tools" ? toolsTab.width : appsTab.width) - 24
                 height: 1
                 color: Theme.accent
 
@@ -209,7 +210,7 @@ Item {
             }
 
             Text {
-                anchors { right: parent.right; top: parent.top }
+                anchors { right: parent.right; top: parent.top; topMargin: 8 }
                 text: root.pool.length + " of " + root.catalog.length
                     + (root.searching ? " matching" : " indexed")
                 color: Theme.textMuted
@@ -235,7 +236,7 @@ Item {
             anchors { left: parent.left; leftMargin: 18
                       top: header.bottom; topMargin: 14
                       bottom: parent.bottom; bottomMargin: 18 }
-            width: root.sidebarVisible ? 164 : 0
+            width: root.sidebarVisible ? 180 : 0
             clip: true
             visible: width > 0
             Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durMed)
@@ -257,7 +258,7 @@ Item {
                     id: catRow
                     required property var modelData
                     width: ListView.view.width
-                    height: 27
+                    height: Theme.navRow - 4
 
                     readonly property bool on: catRow.modelData.v === root.category
 
@@ -275,7 +276,8 @@ Item {
                         text: catRow.modelData.t
                         color: catRow.on ? Theme.paper : Theme.textBody
                         font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
+                        font.pixelSize: Theme.navText
+                        font.weight: Theme.navWeight
                         elide: Text.ElideRight
                     }
                     Text {
@@ -284,7 +286,7 @@ Item {
                         text: catRow.modelData.n
                         color: catRow.on ? Theme.paper : Theme.textMuted
                         font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
+                        font.pixelSize: Theme.sizeXs
                     }
                 }
             }
@@ -300,7 +302,7 @@ Item {
             clip: true
             model: root.pool
             cellWidth: Math.floor(width / Math.max(1, Math.floor(width / 104)))
-            cellHeight: 72
+            cellHeight: 84
             boundsBehavior: Flickable.StopAtBounds
             cacheBuffer: 400
 
@@ -372,7 +374,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 5
                         AppIcon {
-                            width: 27; height: 27
+                            width: 33; height: 33
                             anchors.horizontalCenter: parent.horizontalCenter
                             glyph: cell.modelData.glyph
                             source: cell.modelData.icon !== undefined
@@ -390,7 +392,8 @@ Item {
                             color: !cell.installed ? Theme.textMuted
                                  : tileHover.hovered ? Theme.paper : Theme.textBody
                             font.family: Theme.face
-                            font.pixelSize: Theme.size2xs
+                            font.pixelSize: Theme.sizeXs
+                            font.weight: Theme.navWeight
                             elide: Text.ElideRight
                         }
                         // Where a tool sits, on the tile itself. When a search
@@ -437,8 +440,8 @@ Item {
 
         readonly property bool on: tab.value === root.mode
 
-        width: tabRow.implicitWidth + 32
-        height: 24
+        width: tabRow.implicitWidth + 24
+        height: Theme.navRow - 4
 
         HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.mode = tab.value }
@@ -453,7 +456,8 @@ Item {
                 color: tab.on ? Theme.accent
                      : tabHover.hovered ? Theme.textBody : Theme.textMuted
                 font.family: Theme.face
-                font.pixelSize: Theme.sizeXs
+                font.pixelSize: Theme.navText
+                font.weight: Theme.navWeight
                 Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }
             }
             Text {
@@ -461,7 +465,7 @@ Item {
                 text: tab.count
                 color: Theme.textMuted
                 font.family: Theme.face
-                font.pixelSize: Theme.size2xs
+                font.pixelSize: Theme.sizeXs
             }
         }
     }

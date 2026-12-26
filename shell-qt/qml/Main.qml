@@ -985,7 +985,6 @@ Window {
             var p = System.primaryInterface()
             return p && p.name ? p.name : ""
         }
-        cpu: System.cpu.usage
         battery: Power.percent
         batteryPresent: Power.present
         batteryCharging: Power.onAc

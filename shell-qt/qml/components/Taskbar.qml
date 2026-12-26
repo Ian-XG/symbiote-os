@@ -52,7 +52,6 @@ Item {
     property string date: ""
     property bool vpnUp: false
     property string ifaceName: ""
-    property int cpu: 0
     property int battery: 100
     property bool batteryPresent: false
     property bool batteryCharging: false
@@ -140,8 +139,23 @@ Item {
         Windows.activate(group.wins[(focused + 1) % group.count].key)
     }
 
-    readonly property int cell: Math.round(root.band * 0.60)
-    readonly property int iconSize: Math.max(18, Math.round(cell * 0.6))
+    readonly property int cell: Math.round(root.band * 0.70)
+    /* Whole pixels to a cell of the drawing, and the same number for every icon
+       on the bar, tray included. */
+    readonly property int iconSize: Theme.navIcon / 2 * Math.max(2, Math.round(
+        (Prefs.taskbarSize === "large" ? 3 : 2) * root.band / Prefs.taskbarBase))
+    readonly property int trayIcon: Theme.navIcon
+
+    /* What is pinned, everyday programs first and hacking tools after them, each
+       in the order they were pinned. A `null` is the line between the two. */
+    readonly property var pinned: {
+        var apps = [], tools = []
+        for (var i = 0; i < Prefs.taskbarIds.length; i++) {
+            var a = Prefs.appById(Prefs.taskbarIds[i])
+            if (a) (a.kind === "tool" ? tools : apps).push(a)
+        }
+        return apps.length && tools.length ? apps.concat([null], tools) : apps.concat(tools)
+    }
 
     /** From the screen edge to the glass, on every side. */
     readonly property int gap: 6
@@ -240,7 +254,7 @@ Item {
                    on it. Reached for, it lifts, like everything beside it. */
                 Image {
                     anchors.centerIn: parent
-                    width: Math.round(root.cell * 0.68)
+                    width: root.iconSize + 6
                     height: width
                     source: "qrc:/assets/symbiote-128.png"
                     fillMode: Image.PreserveAspectFit
@@ -253,31 +267,26 @@ Item {
                 }
             }
 
-            // A rule between the mark and what is pinned.
-            Item {
-                width: root.vertical ? root.cell : 9
-                height: root.vertical ? 9 : root.cell
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: root.vertical ? root.cell * 0.55 : 1
-                    height: root.vertical ? 1 : root.cell * 0.5
-                    color: Theme.line
-                }
-            }
+            BarRule {}
 
             Repeater {
-                model: {
-                    var out = []
-                    for (var i = 0; i < Prefs.taskbarIds.length; i++) {
-                        var a = Prefs.appById(Prefs.taskbarIds[i])
-                        if (a) out.push(a)
-                    }
-                    return out
-                }
+                model: root.pinned
 
-                delegate: Item {
-                    id: pin
+                delegate: Loader {
+                    id: slot
                     required property var modelData
+                    sourceComponent: modelData ? pinned : between
+                    Component { id: between; BarRule {} }
+                    Component { id: pinned; Pin { modelData: slot.modelData } }
+                }
+            }
+        }
+    }
+
+    // One pinned program.
+    component Pin: Item {
+                    id: pin
+                    property var modelData
                     width: root.cell
                     height: root.cell
 
@@ -345,7 +354,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 1
-                        width: (pin.isOpen || pin.isStarting) ? 9 : 0
+                        width: (pin.isOpen || pin.isStarting) ? 10 : 0
                         height: 2
                         color: Theme.accent
                         Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
@@ -366,11 +375,21 @@ Item {
                         text: pin.modelData.short || pin.modelData.title
                         color: Theme.textBody
                         font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
+                        font.pixelSize: Theme.navText
+                        font.weight: Theme.navWeight
                         elide: Text.ElideRight
                     }
-                }
-            }
+    }
+
+    /** The line between two groups on the bar. */
+    component BarRule: Item {
+        width: root.vertical ? root.cell : 13
+        height: root.vertical ? 13 : root.cell
+        Rectangle {
+            anchors.centerIn: parent
+            width: root.vertical ? root.iconSize : 1
+            height: root.vertical ? 1 : root.iconSize
+            color: Theme.line
         }
     }
 
@@ -378,8 +397,8 @@ Item {
     Item {
         id: trayZone
         // Always the far corner. Same reasoning as leadZone.
-        width: root.vertical ? root.depth : tray.width + 30
-        height: root.vertical ? tray.height + 26 : root.depth
+        width: root.vertical ? root.depth : tray.width + 24
+        height: root.vertical ? tray.height + 20 : root.depth
         x: root.width - width - root.gap
         y: root.height - height - root.gap
 
@@ -409,10 +428,13 @@ Item {
                One column stacks; a column count past the item count is a row. */
             columns: root.vertical ? 1 : 99
             flow: Grid.LeftToRight
-            spacing: root.vertical ? 8 : 13
+            spacing: root.vertical ? 4 : 2
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
 
+            /* Connections, then power, then the time, then the way out: what is
+               read most sits nearest the corner, and the one button that ends
+               the session is alone at the end of the row. */
             TrayBadge {
                 label: "VPN"
                 on: root.vpnUp
@@ -426,8 +448,9 @@ Item {
                 active: root.wifiOpen
                 glyph: "wifi"
                 lit: root.wifiConnected
-                text: root.vertical ? "" : (root.wifiConnected ? root.wifiSsid
-                                          : root.wifiAvailable ? "not connected" : "no adapter")
+                text: root.vertical || !root.wifiConnected ? "" : root.wifiSsid
+                hint: root.wifiConnected ? (root.vertical ? root.wifiSsid : "Wi-Fi")
+                    : root.wifiAvailable ? "Wi-Fi, not connected" : "Wi-Fi, no adapter"
                 onClicked: root.wifiRequested()
             }
 
@@ -436,6 +459,7 @@ Item {
             TrayButton {
                 visible: Bluetooth.present
                 glyph: "bluetooth"
+                hint: "Bluetooth"
                 lit: Bluetooth.powered || root.btOpen
                 text: {
                     var n = 0
@@ -446,22 +470,6 @@ Item {
                 onClicked: root.bluetoothRequested()
             }
 
-            // Labelled. An unlabelled percentage next to the battery's
-            // percentage told you nothing about which was which.
-            Text {
-                visible: !root.vertical
-                text: "CPU " + root.cpu + "%"
-                color: Theme.textMuted
-                font.family: Theme.face
-                font.pixelSize: Theme.size2xs
-            }
-            BatteryGauge {
-                visible: root.batteryPresent
-                percent: root.battery
-                charging: root.batteryCharging
-                present: root.batteryPresent
-            }
-
             /* Volume and brightness. Neither existed anywhere in the
                interface before, and the icon is now the mute state as well:
                the icon changes, not its shade. */
@@ -469,6 +477,7 @@ Item {
                 visible: Media.audioAvailable || Media.backlightAvailable
                 active: root.mediaOpen
                 glyph: Media.muted ? "mute" : "volume"
+                hint: Media.muted ? "Sound, muted" : "Sound and brightness"
                 lit: !Media.muted
                 onClicked: root.mediaRequested()
                 /* Right-click mutes without opening anything. The taskbar is
@@ -476,15 +485,14 @@ Item {
                 onSecondaryClicked: Media.setMuted(!Media.muted)
             }
 
-            /* The way out. There was none: on a live image the only exit was
-               the power button on the case, which is how you corrupt a USB
-               stick. */
-            TrayButton {
-                active: root.powerOpen
-                glyph: "power"
-                lit: true
-                onClicked: root.powerRequested()
+            BatteryGauge {
+                visible: root.batteryPresent
+                percent: root.battery
+                charging: root.batteryCharging
+                present: root.batteryPresent
             }
+
+            BarRule {}
 
             /* Date over time.
                Horizontal: "Sun 9 Aug" above the clock, right-aligned in the
@@ -531,7 +539,8 @@ Item {
                     text: root.vertical && parts ? parts[1] : root.clock
                     color: Theme.accent
                     font.family: Theme.face
-                    font.pixelSize: root.vertical ? Theme.sizeSm : Theme.sizeMd
+                    font.pixelSize: root.vertical ? Theme.navText : Theme.sizeMd
+                    font.weight: Theme.navWeight
                 }
                 Text {
                     visible: root.vertical && text !== ""
@@ -544,6 +553,19 @@ Item {
                     font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                 }
+            }
+
+            BarRule {}
+
+            /* The way out. There was none: on a live image the only exit was
+               the power button on the case, which is how you corrupt a USB
+               stick. */
+            TrayButton {
+                active: root.powerOpen
+                glyph: "power"
+                hint: "Session"
+                lit: true
+                onClicked: root.powerRequested()
             }
         }
     }
@@ -645,7 +667,8 @@ Item {
                     color: winButton.modelData.activated ? Theme.paper
                          : winButton.modelData.minimized ? Theme.textMuted : Theme.textBody
                     font.family: Theme.face
-                    font.pixelSize: Theme.size2xs
+                    font.pixelSize: Theme.navText
+                    font.weight: Theme.navWeight
                     elide: Text.ElideRight
                     // Minimised is stated by the label going quiet, not by an
                     // extra badge competing with the open-app marks.
@@ -685,11 +708,17 @@ Item {
         signal clicked()
         signal secondaryClicked()
 
-        width: root.vertical ? Math.max(30, root.cell * 0.62)
-                             : (tbRow.implicitWidth + 14)
-        height: root.vertical ? Math.max(30, root.cell * 0.62) : 27
+        /** What it says when pointed at: the icon alone has to be guessed. */
+        property string hint: ""
 
-        HoverHandler { id: tbHover; cursorShape: Qt.PointingHandCursor }
+        width: root.vertical ? 34 : tbRow.implicitWidth + 12
+        height: 34
+
+        HoverHandler {
+            id: tbHover
+            cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: hovered ? root.tip(tb, tb.hint) : root.untip(tb)
+        }
         TapHandler { onTapped: { Fx.burst(tb, 14); tb.clicked() } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: tb.secondaryClicked() }
 
@@ -705,7 +734,7 @@ Item {
             anchors.centerIn: parent
             spacing: 6
             GlyphIcon {
-                width: 18; height: 18
+                width: root.trayIcon; height: root.trayIcon
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: tb.glyph
                 stroke: tb.lit || tbHover.hovered || tb.active ? Theme.accent : Theme.textMuted
@@ -716,7 +745,8 @@ Item {
                 text: tb.text
                 color: tb.lit ? Theme.accent : Theme.textMuted
                 font.family: Theme.face
-                font.pixelSize: Theme.size2xs
+                font.pixelSize: Theme.navText
+                font.weight: Theme.navWeight
                 elide: Text.ElideRight
                 // Long SSIDs must not push the clock off the bar.
                 width: Math.min(implicitWidth, 110)
@@ -729,9 +759,9 @@ Item {
         property string label: ""
         property bool on: false
 
-        width: badgeText.implicitWidth + 14
-        height: 18
-        radius: 9
+        width: badgeText.implicitWidth + 16
+        height: 22
+        radius: 11
         color: badge.on ? Theme.accent : "transparent"
         border.width: 1
         border.color: badge.on ? Theme.accent : Theme.line
