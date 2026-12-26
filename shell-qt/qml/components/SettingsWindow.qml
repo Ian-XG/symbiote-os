@@ -31,18 +31,18 @@ Item {
     /* Order matters: what people change often at the top, what only reports
        at the bottom. `key` is what the capture harness and Main.qml address. */
     readonly property var sections: [
-        { key: "APPEARANCE", label: "APPEARANCE", glyph: "settings" },
-        { key: "TASKBAR",    label: "TASKBAR",    glyph: "app" },
-        { key: "SOUND & DISPLAY", label: "SOUND & DISPLAY", glyph: "volume" },
-        { key: "SCREENS",    label: "SCREENS",    glyph: "display" },
-        { key: "NETWORK",    label: "NETWORK",    glyph: "wifi" },
-        { key: "BLUETOOTH",  label: "BLUETOOTH",  glyph: "bluetooth" },
+        { key: "APPEARANCE", label: "Appearance", glyph: "settings" },
+        { key: "TASKBAR",    label: "Taskbar",    glyph: "app" },
+        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume" },
+        { key: "SCREENS",    label: "Screens",    glyph: "display" },
+        { key: "NETWORK",    label: "Network",    glyph: "wifi" },
+        { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
-        { key: "KEYBOARD",   label: "KEYBOARD",   glyph: "keyboard" },
-        { key: "SHORTCUTS",  label: "SHORTCUTS",  glyph: "key" },
-        { key: "SYSTEM",     label: "SYSTEM",     glyph: "pulse" },
-        { key: "SECURITY",   label: "SECURITY",   glyph: "shield" },
-        { key: "ABOUT",      label: "ABOUT",      glyph: "agent" }
+        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard" },
+        { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "key" },
+        { key: "SYSTEM",     label: "System",     glyph: "pulse" },
+        { key: "SECURITY",   label: "Security",   glyph: "shield" },
+        { key: "ABOUT",      label: "About",      glyph: "agent" }
     ]
 
     function indexOfSection(key) {
@@ -64,7 +64,7 @@ Item {
     }
 
     /* Draggable, and it has to be: the window is centred on the desktop and
-       covers the hologram and half the status rail, with no way to see what a
+       covers the spider and half the status rail, with no way to see what a
        setting was doing to either. */
     property real dragX: 0
     property real dragY: 0
@@ -79,17 +79,8 @@ Item {
         onWheel: function (wheel) { wheel.accepted = true }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.bgVoid
-    }
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.hairline
-    }
-    Brackets { color: Theme.accent }
+    // A window with this much to read on it is mostly frosted, whatever the look.
+    Glass { clarity: Math.min(0.10, Prefs.clarity * 0.4); radius: 22 }
 
     // Arrives rather than appears.
     opacity: root.visible ? 1 : 0
@@ -123,11 +114,10 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "SETTINGS"
+                text: "Settings"
                 color: Theme.accent
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
-                font.letterSpacing: Theme.trackWider
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
@@ -137,11 +127,10 @@ Item {
             // Says where you are without making you find the highlighted row.
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.section
+                text: root.sections[root.indexOfSection(root.section)].label
                 color: Theme.textMuted
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
             }
         }
 
@@ -150,19 +139,15 @@ Item {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.closed() }
-            Rectangle {
-                anchors.fill: parent
-                color: closeHover.hovered ? Qt.rgba(1, 0.09, 0.27, 0.15) : "transparent"
-                border.width: 1
-                border.color: closeHover.hovered ? Theme.alert : Theme.line
-                Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
+            ScanFill {
+                level: closeHover.hovered ? 1 : 0
+                Behavior on level { NumberAnimation { duration: Prefs.dur(180) } }
             }
-            Text {
-                anchors.centerIn: parent
-                text: "×"
-                color: closeHover.hovered ? Theme.alert : Theme.textMuted
-                font.family: Theme.mono
-                font.pixelSize: Theme.sizeMd
+            GlyphIcon {
+                anchors.fill: parent
+                anchors.margins: 9
+                glyph: "close"
+                stroke: closeHover.hovered ? Theme.paper : Theme.accent
             }
         }
 
@@ -179,25 +164,16 @@ Item {
         anchors { left: parent.left; top: titleBar.bottom; bottom: parent.bottom }
         width: 176
 
-        Rectangle {
-            anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.28)
-        }
-        Rectangle {
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-            width: 1
-            color: Theme.line
-        }
-
         /* The marker travels between rows rather than being redrawn on each
            one. It is the same object moving, which is what makes the list feel
            like a place you are in rather than ten states it can be in. */
         Rectangle {
             id: marker
-            width: 2
-            height: 34
-            x: 0
-            y: 10 + root.indexOfSection(root.section) * 34
+            width: nav.width - 20
+            height: 28
+            radius: 9
+            x: 12
+            y: 10 + root.indexOfSection(root.section) * 30 + 1
             color: Theme.accent
             Behavior on y { NumberAnimation { duration: Prefs.dur(Theme.durMed)
                                               easing.type: Theme.easeOut } }
@@ -213,37 +189,27 @@ Item {
                     id: navRow
                     required property var modelData
                     width: nav.width
-                    height: 34
+                    height: 30
 
                     readonly property bool on: navRow.modelData.key === root.section
 
                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.section = navRow.modelData.key }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        color: navRow.on ? Theme.tint(0.09)
-                             : navHover.hovered ? Theme.tint(0.05) : "transparent"
-                        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-                    }
-
                     GlyphIcon {
-                        anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-                        width: 14; height: 14
+                        anchors { left: parent.left; leftMargin: 22; verticalCenter: parent.verticalCenter }
+                        width: 18; height: 18
                         glyph: navRow.modelData.glyph
-                        stroke: navRow.on ? Theme.accent
-                              : navHover.hovered ? Theme.textBody : Theme.textMuted
+                        stroke: navRow.on ? Theme.paper : Theme.accent
                     }
 
                     Text {
-                        anchors { left: parent.left; leftMargin: 40; right: parent.right
+                        anchors { left: parent.left; leftMargin: 50; right: parent.right
                                   rightMargin: 10; verticalCenter: parent.verticalCenter }
                         text: navRow.modelData.label
-                        color: navRow.on ? Theme.accent
-                             : navHover.hovered ? Theme.textBody : Theme.textMuted
-                        font.family: Theme.mono
+                        color: navRow.on ? Theme.paper : Theme.textBody
+                        font.family: Theme.face
                         font.pixelSize: Theme.size2xs
-                        font.letterSpacing: Theme.trackWide
                         elide: Text.ElideRight
                         Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
                     }
@@ -253,27 +219,22 @@ Item {
 
         // What this boot actually is, at the foot of the list.
         Column {
-            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 12
+            anchors { left: parent.left; leftMargin: 22; right: parent.right; rightMargin: 12
                       bottom: parent.bottom; bottomMargin: 14 }
             spacing: 3
             Text {
-                text: "SYMBIOTE OS"
+                text: "Symbiote OS"
                 color: Theme.textMuted
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
             }
-            Text {
-                text: Store.persistent() ? "persistent" : "live · not persistent"
-                /* Amber, not red. Running from the USB without persistence is
-                   the ordinary state of a live image, not a fault -- and red
-                   is what the shell uses for a temperature over 85°, a failed
-                   pairing, a process being killed. Spending it on the normal
-                   case is how it stops meaning anything. It is still worth
-                   saying: settings changed here do not survive a reboot. */
-                color: Store.persistent() ? Theme.textMuted : Theme.warn
-                font.family: Theme.mono
-                font.pixelSize: Theme.size2xs
+            StateTag {
+                text: Store.persistent() ? "Persistent" : "Live, not persistent"
+                /* Marked, not alarmed. Running from the USB without
+                   persistence is the ordinary state of a live image, not a
+                   fault. It is still worth saying: settings changed here do
+                   not survive a reboot. */
+                state_: Store.persistent() ? "idle" : "attention"
             }
         }
     }
@@ -310,21 +271,29 @@ Item {
                 shown: root.section === "APPEARANCE"
 
                 SettingGroup {
-                    title: "PALETTE"
+                    title: "Look"
                     SettingRow {
-                        label: "Accent colour"
-                        hint: "Recolours the whole shell. Red stays reserved for critical states."
+                        label: "Glass and signal"
+                        hint: "How clear the glass is and how strong the picture behind it."
                         HudSegmented {
-                            options: [{ v: "toxin", t: "TOXIN GREEN" }, { v: "signal", t: "SIGNAL BLUE" }]
-                            current: Theme.accentMode
-                            onPicked: function (v) { Theme.accentMode = v }
+                            options: [{ v: "clean", t: "Clean" }, { v: "signal", t: "Signal" },
+                                      { v: "broadcast", t: "Broadcast" }, { v: "frosted", t: "Frosted" }]
+                            current: Prefs.look
+                            onPicked: function (v) { Prefs.look = v }
                         }
+                    }
+                    SettingRow {
+                        label: "Television signal"
+                        hint: "Scan lines and static behind the desktop. The static thickens with "
+                            + "network traffic. Off is plain white."
+                        HudToggle { on: Prefs.scanline; onToggled: Prefs.scanline = !Prefs.scanline }
                     }
                     SettingRow {
                         label: "Interface scale"
                         hint: "Doubled automatically on high-density panels. Change it if the text is the wrong size."
+                        separator: false
                         HudDropdown {
-                            options: [{ v: "auto", t: "AUTOMATIC" }, { v: "1", t: "1×" },
+                            options: [{ v: "auto", t: "Automatic" }, { v: "1", t: "1×" },
                                       { v: "1.25", t: "1.25×" }, { v: "1.5", t: "1.5×" },
                                       { v: "2", t: "2×" }]
                             current: Prefs.scaleMode
@@ -334,53 +303,43 @@ Item {
                 }
 
                 SettingGroup {
-                    title: "DESKTOP"
-                    SettingRow {
-                        label: "Scan line"
-                        hint: "Sweeping highlight across the screen"
-                        HudToggle { on: Prefs.scanline; onToggled: Prefs.scanline = !Prefs.scanline }
-                    }
-                    SettingRow {
-                        label: "Background grid"
-                        hint: "Technical grid behind the desktop"
-                        HudToggle { on: Prefs.grid; onToggled: Prefs.grid = !Prefs.grid }
-                    }
-                    SettingRow {
-                        label: "Screen vignette"
-                        hint: "Darkens the edges of the display"
-                        HudToggle { on: Prefs.vignette; onToggled: Prefs.vignette = !Prefs.vignette }
-                    }
-                }
-
-                SettingGroup {
-                    title: "MOTION"
+                    title: "Motion"
                     SettingRow {
                         label: "Interface animation"
                         hint: "Reduced keeps the fades and drops the movement. Off is instant — "
                             + "worth it on a machine with no GPU, where every transition is "
                             + "rasterised by the processor."
                         HudDropdown {
-                            options: [{ v: "full", t: "FULL" }, { v: "reduced", t: "REDUCED" },
-                                      { v: "off", t: "OFF" }]
+                            options: [{ v: "full", t: "Full" }, { v: "reduced", t: "Reduced" },
+                                      { v: "off", t: "Off" }]
                             current: Prefs.motion
                             onPicked: function (v) { Prefs.motion = v }
                         }
                     }
                     SettingRow {
-                        label: "Hologram detail"
-                        hint: "Two thirds of the shell's CPU when there is no GPU to draw it. "
-                            + "Auto reduces it on machines without one."
+                        label: "Effects"
+                        hint: softwareRender
+                            ? "This machine draws without a GPU, so the glass does not refract and "
+                              + "the signal stands still."
+                            : "Light swaps the refracting glass for plain translucent panels and "
+                              + "stops the signal moving."
+                        enabled: !softwareRender
                         HudDropdown {
-                            options: [{ v: "auto", t: "AUTOMATIC" }, { v: "full", t: "FULL" },
-                                      { v: "reduced", t: "REDUCED" }, { v: "off", t: "OFF" }]
-                            current: Prefs.holoDetail
-                            onPicked: function (v) { Prefs.holoDetail = v }
+                            options: [{ v: "auto", t: "Automatic" }, { v: "light", t: "Light" }]
+                            current: softwareRender ? "light" : Prefs.effects === "full" ? "auto" : Prefs.effects
+                            onPicked: function (v) { Prefs.effects = v }
                         }
                     }
                     SettingRow {
-                        label: "Hologram rotation"
-                        hint: "Stops only while a panel is covering it."
+                        label: "Spider"
+                        hint: "Restless when the processor is busy; its breath deepens as memory fills."
+                        HudToggle { on: Prefs.spider; onToggled: Prefs.spider = !Prefs.spider }
+                    }
+                    SettingRow {
+                        label: "Spider moves"
+                        hint: "Off, it stands still. It also stops while a panel is covering it."
                         separator: false
+                        enabled: Prefs.spider
                         HudToggle { on: Prefs.spin; onToggled: Prefs.spin = !Prefs.spin }
                     }
                 }
@@ -391,13 +350,13 @@ Item {
                 shown: root.section === "TASKBAR"
 
                 SettingGroup {
-                    title: "POSITION"
+                    title: "Position"
                     note: "default: bottom"
 
                     SettingRow {
                         label: "Edge"
                         hint: "Where the bar lives. On a 16:9 laptop panel vertical pixels are "
-                            + "the scarce ones, and a bar down the side gives back seventy of them."
+                            + "the scarce ones, and a bar down the side gives back sixty of them."
                         stacked: true
                         EdgePicker {
                             current: Prefs.taskbarEdge
@@ -408,8 +367,8 @@ Item {
                         label: "Thickness"
                         hint: "How much room the bar takes from the desktop"
                         HudSegmented {
-                            options: [{ v: "compact", t: "COMPACT" }, { v: "normal", t: "NORMAL" },
-                                      { v: "large", t: "LARGE" }]
+                            options: [{ v: "compact", t: "Compact" }, { v: "normal", t: "Normal" },
+                                      { v: "large", t: "Large" }]
                             current: Prefs.taskbarSize
                             onPicked: function (v) { Prefs.taskbarSize = v }
                         }
@@ -425,7 +384,7 @@ Item {
                 }
 
                 SettingGroup {
-                    title: "PINNED"
+                    title: "Pinned"
                     note: Prefs.taskbarIds.length + " on the bar"
 
                     Repeater {
@@ -447,31 +406,30 @@ Item {
                             }
                             AppIcon {
                                 anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-                                width: 16; height: 16
+                                width: 18; height: 18
                                 glyph: pinRow.modelData.glyph
                                 source: Prefs.iconPaths[pinRow.modelData.id] || ""
                                 lit: pinRow.pinned
                                 stroke: pinRow.pinned ? Theme.accent : Theme.textMuted
                             }
                             Text {
-                                anchors { left: parent.left; leftMargin: 32; verticalCenter: parent.verticalCenter }
+                                anchors { left: parent.left; leftMargin: 34; verticalCenter: parent.verticalCenter }
                                 text: pinRow.modelData.title
                                 color: pinRow.pinned ? Theme.textBody : Theme.textMuted
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
                             }
                             Text {
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                text: pinRow.pinned ? "ON BAR" : "—"
+                                text: pinRow.pinned ? "on the bar" : "—"
                                 color: pinRow.pinned ? Theme.accent : Theme.textMuted
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.size2xs
-                                font.letterSpacing: Theme.trackWide
                             }
                             Rectangle {
                                 anchors.bottom: parent.bottom
                                 width: parent.width; height: 1
-                                color: Qt.rgba(1, 1, 1, 0.04)
+                                color: Theme.rule
                             }
                         }
                     }
@@ -483,7 +441,7 @@ Item {
                 shown: root.section === "SOUND & DISPLAY"
 
                 SettingGroup {
-                    title: "OUTPUT"
+                    title: "Output"
                     SettingRow {
                         label: "Volume"
                         hint: Media.audioAvailable
@@ -492,7 +450,7 @@ Item {
                         stacked: true
                         HudSlider {
                             width: parent ? parent.width : 300
-                            label: "LEVEL"
+                            label: "Level"
                             value: Media.volume
                             muted: Media.muted
                             enabled: Media.audioAvailable
@@ -501,7 +459,7 @@ Item {
                             onMoved: function (v) { Media.setVolume(v) }
 
                             HudButton {
-                                text: Media.muted ? "UNMUTE" : "MUTE"
+                                text: Media.muted ? "Unmute" : "Mute"
                                 danger: Media.muted
                                 enabled: Media.audioAvailable
                                 onClicked: Media.setMuted(!Media.muted)
@@ -511,7 +469,7 @@ Item {
                 }
 
                 SettingGroup {
-                    title: "DISPLAY"
+                    title: "Display"
                     SettingRow {
                         label: "Screen brightness"
                         hint: Media.backlightAvailable
@@ -521,7 +479,7 @@ Item {
                         separator: false
                         HudSlider {
                             width: parent ? parent.width : 300
-                            label: "BACKLIGHT"
+                            label: "Backlight"
                             value: Media.brightness
                             minimum: 5
                             enabled: Media.backlightAvailable
@@ -542,7 +500,7 @@ Item {
                 shown: root.section === "SCREENS"
 
                 SettingGroup {
-                    title: "ATTACHED"
+                    title: "Attached"
 
                     Repeater {
                         model: Displays.screens
@@ -557,11 +515,10 @@ Item {
                                 id: scrName
                                 anchors { left: parent.left; top: parent.top; topMargin: 6 }
                                 text: scr.modelData.name
-                                      + (scr.modelData.primary ? "   ·   PRIMARY" : "")
-                                color: scr.modelData.primary ? Theme.accent : Theme.text
-                                font.family: Theme.mono
+                                      + (scr.modelData.primary ? "   ·   primary" : "")
+                                color: scr.modelData.primary ? Theme.accent : Theme.textBody
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
-                                font.letterSpacing: Theme.trackWide
                             }
 
                             Text {
@@ -575,13 +532,13 @@ Item {
                                     return bits.join("   ")
                                 }
                                 color: Theme.textMuted
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.size2xs
                             }
 
                             HudButton {
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                text: "TURN OFF"
+                                text: "Turn off"
                                 danger: true
                                 // The primary is never offered: switching off the
                                 // screen holding the panel leaves nothing to undo it with.
@@ -592,7 +549,7 @@ Item {
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                 height: 1
-                                color: Theme.hairline
+                                color: Theme.rule
                             }
                         }
                     }
@@ -612,7 +569,7 @@ Item {
                             spacing: 8
 
                             HudButton {
-                                text: "SIDE BY SIDE"
+                                text: "Side by side"
                                 enabled: Displays.manageable && Displays.count > 1
                                 onClicked: {
                                     var order = []
@@ -623,7 +580,7 @@ Item {
                             }
 
                             HudButton {
-                                text: "MIRROR"
+                                text: "Mirror"
                                 enabled: Displays.manageable && Displays.count > 1
                                 onClicked: Displays.mirrorAll()
                             }
@@ -632,14 +589,14 @@ Item {
                 }
 
                 SettingGroup {
-                    title: "NOTES"
+                    title: "Notes"
                     visible: Displays.count < 2 || Displays.lastError !== ""
 
                     SettingRow {
                         visible: Displays.count < 2
                         label: "One display"
                         hint: "Only one monitor is attached. Plug in another and it appears here, "
-                              + "with its own wallpaper and taskbar, straight away — no restart."
+                              + "straight away. The desktop itself stays on the main one."
                         separator: false
                         enabled: false
                     }
@@ -650,7 +607,7 @@ Item {
                         hint: Displays.lastError
                         separator: false
                         HudButton {
-                            text: "DISMISS"
+                            text: "Dismiss"
                             onClicked: Displays.clearError()
                         }
                     }
@@ -668,7 +625,7 @@ Item {
                 shown: root.section === "VPN"
 
                 SettingGroup {
-                    title: "TUNNELS"
+                    title: "Tunnels"
                     note: Vpn.anyActive ? "up · " + Vpn.activeName : "none up"
 
                     Repeater {
@@ -684,17 +641,16 @@ Item {
                                 id: vname
                                 anchors { left: parent.left; top: parent.top; topMargin: 8 }
                                 text: vrow.modelData.name
-                                color: vrow.modelData.active ? Theme.accent : Theme.text
-                                font.family: Theme.mono
+                                color: vrow.modelData.active ? Theme.accent : Theme.textBody
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
-                                font.letterSpacing: Theme.trackWide
                             }
                             Text {
                                 anchors { left: parent.left; top: vname.bottom; topMargin: 3 }
                                 text: vrow.modelData.type
-                                      + (vrow.modelData.active ? "   ·   CONNECTED" : "")
+                                      + (vrow.modelData.active ? "   ·   connected" : "")
                                 color: Theme.textMuted
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.size2xs
                             }
 
@@ -702,7 +658,7 @@ Item {
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                 spacing: 8
                                 HudButton {
-                                    text: vrow.modelData.active ? "DISCONNECT" : "CONNECT"
+                                    text: vrow.modelData.active ? "Disconnect" : "Connect"
                                     danger: vrow.modelData.active
                                     enabled: !Vpn.busy
                                     onClicked: vrow.modelData.active
@@ -710,7 +666,7 @@ Item {
                                                : Vpn.activate(vrow.modelData.uuid)
                                 }
                                 HudButton {
-                                    text: "FORGET"
+                                    text: "Forget"
                                     danger: true
                                     enabled: !Vpn.busy && !vrow.modelData.active
                                     onClicked: Vpn.forget(vrow.modelData.uuid)
@@ -720,7 +676,7 @@ Item {
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                 height: 1
-                                color: Theme.hairline
+                                color: Theme.rule
                             }
                         }
                     }
@@ -736,7 +692,7 @@ Item {
                 }
 
                 SettingGroup {
-                    title: "IMPORT"
+                    title: "Import"
 
                     SettingRow {
                         label: "Profile file"
@@ -755,7 +711,7 @@ Item {
                                 placeholder: "~/Downloads/mullvad-xx.conf"
                             }
                             HudButton {
-                                text: "IMPORT"
+                                text: "Import"
                                 enabled: !Vpn.busy && vpnPath.text !== ""
                                 onClicked: {
                                     Vpn.importProfile(vpnPath.text)
@@ -770,7 +726,7 @@ Item {
                         label: "Last error"
                         hint: Vpn.lastError
                         separator: false
-                        HudButton { text: "DISMISS"; onClicked: Vpn.clearError() }
+                        HudButton { text: "Dismiss"; onClicked: Vpn.clearError() }
                     }
                 }
             }
@@ -780,7 +736,7 @@ Item {
                 shown: root.section === "KEYBOARD"
 
                 SettingGroup {
-                    title: "LAYOUT"
+                    title: "Layout"
                     SettingRow {
                         label: "Keyboard layout"
                         hint: "Where the symbols are. On the wrong layout a Wi-Fi password fails "
@@ -805,7 +761,7 @@ Item {
                     Notice {
                         visible: Keyboard.restartNeeded
                         text: "Saved, but not yet in effect. The compositor reads the layout once, "
-                            + "at start. Sign out and back in (Super+L → LOG OUT) to apply it."
+                            + "at start. Sign out and back in (Super+L, Log out) to apply it."
                     }
                 }
             }
@@ -815,7 +771,7 @@ Item {
                 shown: root.section === "SHORTCUTS"
 
                 SettingGroup {
-                    title: "KEYS"
+                    title: "Keys"
                     note: "13 bindings"
 
                     Text {
@@ -825,7 +781,7 @@ Item {
                         text: "Nothing in the interface announced these, so until now they only "
                             + "existed if somebody told you."
                         color: Theme.textMuted
-                        font.family: Theme.mono
+                        font.family: Theme.face
                         font.pixelSize: Theme.size2xs
                         wrapMode: Text.WordWrap
                     }
@@ -860,15 +816,16 @@ Item {
                                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                 width: keyLabel.implicitWidth + 18
                                 height: 20
-                                color: Qt.rgba(0, 0, 0, 0.3)
+                                radius: 6
+                                color: "transparent"
                                 border.width: 1
-                                border.color: Theme.line
+                                border.color: Theme.hairline
                                 Text {
                                     id: keyLabel
                                     anchors.centerIn: parent
                                     text: keyRow.modelData.k
                                     color: Theme.accent
-                                    font.family: Theme.mono
+                                    font.family: Theme.face
                                     font.pixelSize: Theme.size2xs
                                 }
                             }
@@ -877,13 +834,13 @@ Item {
                                           verticalCenter: parent.verticalCenter }
                                 text: keyRow.modelData.v
                                 color: Theme.textBody
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
                             }
                             Rectangle {
                                 anchors.bottom: parent.bottom
                                 width: parent.width; height: 1
-                                color: Qt.rgba(1, 1, 1, 0.04)
+                                color: Theme.rule
                             }
                         }
                     }
@@ -913,14 +870,14 @@ Item {
                 shown: root.section === "SYSTEM"
 
                 SettingGroup {
-                    title: "IDENTITY"
+                    title: "Identity"
                     SettingRow {
                         label: "Device name"
                         hint: "Read from the running system"
                         Text {
                             text: System.hostname
                             color: Theme.textBody
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                         }
                     }
@@ -931,14 +888,14 @@ Item {
                         Text {
                             text: System.edition
                             color: Theme.textBody
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                         }
                     }
                 }
 
                 SettingGroup {
-                    title: "CLOCK"
+                    title: "Clock"
                     SettingRow {
                         label: "24-hour clock"
                         hint: "Affects the taskbar clock"
@@ -989,13 +946,13 @@ Item {
                                         text: tzRow.modelData
                                         color: tzRow.modelData === Clock.timezone
                                                ? Theme.accent : Theme.textMuted
-                                        font.family: Theme.mono
+                                        font.family: Theme.face
                                         font.pixelSize: Theme.size2xs
                                     }
 
                                     HudButton {
                                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                        text: tzRow.modelData === Clock.timezone ? "CURRENT" : "USE"
+                                        text: tzRow.modelData === Clock.timezone ? "Current" : "Use"
                                         enabled: tzRow.modelData !== Clock.timezone
                                         onClicked: Clock.setTimezone(tzRow.modelData)
                                     }
@@ -1017,7 +974,7 @@ Item {
                         label: "Last error"
                         hint: Clock.lastError
                         separator: false
-                        HudButton { text: "DISMISS"; onClicked: Clock.clearError() }
+                        HudButton { text: "Dismiss"; onClicked: Clock.clearError() }
                     }
                 }
             }
@@ -1027,7 +984,7 @@ Item {
                 shown: root.section === "SECURITY"
 
                 SettingGroup {
-                    title: "THIS BOOT"
+                    title: "This boot"
                     note: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
 
                     /* States what is actually true of this boot rather than
@@ -1045,6 +1002,7 @@ Item {
 
                     StatusList {
                         width: parent.width
+                        topPadding: Theme.space3
                         rows: Security.rows
                     }
                 }
@@ -1055,7 +1013,7 @@ Item {
                 shown: root.section === "ABOUT"
 
                 SettingGroup {
-                    title: "MACHINE"
+                    title: "Machine"
 
                     Repeater {
                         model: [
@@ -1068,6 +1026,7 @@ Item {
                             { k: "Storage", v: System.storage.totalGb + " GB" },
                             { k: "Uptime", v: Math.floor(System.uptime / 3600) + "h "
                                 + Math.floor((System.uptime % 3600) / 60) + "m" },
+                            { k: "Kernel", v: System.kernel || "—" },
                             { k: "Shell", v: "Symbiote Shell (Qt)" },
                             { k: "Licence", v: "MIT OR GPL-3.0-or-later" },
                             { k: "Settings file", v: Store.path() },
@@ -1084,7 +1043,7 @@ Item {
                                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                 text: aboutRow.modelData.k
                                 color: Theme.textMuted
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
                             }
                             Text {
@@ -1093,14 +1052,14 @@ Item {
                                 horizontalAlignment: Text.AlignRight
                                 text: aboutRow.modelData.v
                                 color: Theme.textBody
-                                font.family: Theme.mono
+                                font.family: Theme.face
                                 font.pixelSize: Theme.sizeXs
                                 elide: Text.ElideMiddle
                             }
                             Rectangle {
                                 anchors.bottom: parent.bottom
                                 width: parent.width; height: 1
-                                color: Qt.rgba(1, 1, 1, 0.05)
+                                color: Theme.rule
                             }
                         }
                     }
@@ -1160,9 +1119,10 @@ Item {
 
         width: parent ? parent.width : 400
         height: visible ? noticeText.implicitHeight + 22 : 0
-        color: notice.alert ? Qt.rgba(1, 0.09, 0.27, 0.06) : Theme.tint(0.06)
+        radius: Theme.radiusSm
+        color: notice.alert ? Theme.accent : Theme.tint(0.03)
         border.width: 1
-        border.color: notice.alert ? Theme.alert : Theme.hairline
+        border.color: notice.alert ? Theme.accent : Theme.line
 
         Text {
             id: noticeText
@@ -1175,8 +1135,8 @@ Item {
             anchors { left: parent.left; right: parent.right; top: parent.top
                       margins: 11 }
             text: notice.text
-            color: notice.alert ? Theme.alert : Theme.textMuted
-            font.family: Theme.mono
+            color: notice.alert ? Theme.paper : Theme.textBody
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
             wrapMode: Text.WordWrap
             lineHeight: 1.4
@@ -1184,7 +1144,7 @@ Item {
     }
 
     /* ── the edge picker ────────────────────────────────────────
-       A dropdown reading "LEFT / RIGHT / TOP / BOTTOM" makes you translate a
+       A dropdown reading "Left / right / top / bottom" makes you translate a
        word into a place. Four positions around a rectangle do not: the control
        is a small picture of the screen, and you click the side you want the
        bar on. */
@@ -1203,7 +1163,8 @@ Item {
             id: screen
             width: parent.width
             height: 118
-            color: Qt.rgba(0, 0, 0, 0.35)
+            radius: 12
+            color: Theme.sunk
             border.width: 1
             border.color: Theme.line
         }
@@ -1217,7 +1178,8 @@ Item {
             y: picker.current === "top" ? 22 : 5
             width: screen.width - x - (picker.current === "right" ? 30 : 5)
             height: screen.height - y - (picker.current === "bottom" ? 22 : 5)
-            color: Theme.tint(0.05)
+            radius: 6
+            color: "transparent"
             border.width: 1
             border.color: Theme.hairline
             Behavior on x { NumberAnimation { duration: Prefs.dur(Theme.durMed)
@@ -1259,11 +1221,9 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: edge.on ? Theme.tint(0.30)
-                         : edgeHover.hovered ? Theme.tint(0.14) : Qt.rgba(1, 1, 1, 0.03)
-                    border.width: 1
-                    border.color: edge.on ? Theme.accent
-                                : edgeHover.hovered ? Theme.textMuted : "transparent"
+                    radius: 7
+                    color: edge.on ? Theme.accent
+                         : edgeHover.hovered ? Theme.tint(0.14) : "transparent"
                     Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }
                 }
 
@@ -1275,8 +1235,8 @@ Item {
                     Repeater {
                         model: 3
                         Rectangle {
-                            width: 4; height: 4
-                            color: edge.on ? Theme.accent : Theme.textMuted
+                            width: 3; height: 3
+                            color: edge.on ? Theme.paper : Theme.tint(0.35)
                         }
                     }
                 }
@@ -1285,11 +1245,10 @@ Item {
 
         Text {
             anchors { left: parent.left; top: screen.bottom; topMargin: 7 }
-            text: picker.current.toUpperCase()
+            text: picker.current
             color: Theme.accent
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
-            font.letterSpacing: Theme.trackWide
         }
     }
 }

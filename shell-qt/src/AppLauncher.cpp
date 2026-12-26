@@ -67,35 +67,43 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
  * called. An operator looking for a way to see traffic on the wire does not
  * know in advance whether this machine has tcpdump, tshark or both.
  *
- * The categories and their order are Kali's, because that vocabulary is the one
- * anyone doing this work already has. The names are shortened — a sidebar has
- * about eighteen characters, and "Information Gathering" is what the long form
- * would be truncated to anyway.
+ * The categories are the phases of an attack, in the order one happens, with
+ * the names MITRE ATT&CK gives them. Kali moved its own menu to the same names.
+ * Filing by kind of program ("web", "database") asks the operator to know what
+ * a tool is before they can find it; filing by phase only asks what they are
+ * trying to do next.
  */
 namespace {
 
 const char *const TOOL_CATEGORY_ORDER[] = {
-    "RECON",          // information gathering
-    "VULNERABILITY",  // vulnerability analysis
-    "WEB",            // web application analysis
-    "DATABASE",       // database assessment
-    "PASSWORDS",      // password attacks
-    "WIRELESS",       // wireless attacks
-    "EXPLOITATION",   // exploitation tools
-    "SNIFFING",       // sniffing and spoofing
-    "POST",           // post exploitation
-    "REVERSING",      // reverse engineering
-    "FORENSICS",      // forensics
-    "ANONYMITY",      // tunnels, VPNs, proxies
-    "DEFENSE",        // the local machine's own posture
-    "ASSISTANT",      // PentAI: reasons about the rest of this list
-    "OTHER",
+    "Reconnaissance",       // what is out there, asked from outside
+    "Initial access",       // the way in
+    "Credential access",    // passwords, hashes and whoever is holding them
+    "Discovery",            // what is on this network, seen from inside
+    "Wireless",
+    "Command and control",  // keeping and routing the connection
+    "Reversing",
+    "Forensics",
+    "Defense",              // this machine's own posture
+    "Local AI",             // PentAI and Ollama: a terminal, like the rest
+    "Other",
 };
 
 bool contains(const QString &hay, std::initializer_list<const char *> needles)
 {
     for (const char *n : needles)
         if (hay.contains(QLatin1String(n)))
+            return true;
+    return false;
+}
+
+/* For names short enough to turn up inside other words. "evince" contains
+   "nc", and a document viewer filed under command and control is not a joke
+   anyone enjoys twice. */
+bool isOne(const QString &name, std::initializer_list<const char *> names)
+{
+    for (const char *n : names)
+        if (name == QLatin1String(n))
             return true;
     return false;
 }
@@ -109,75 +117,74 @@ QString toolCategory(const QString &bin, const QString &categories, const QStrin
     const QString c = categories.toLower();
     const QString n = name.toLower();
 
-    if (contains(b, {"nmap", "zenmap", "masscan", "netdiscover", "whois", "dig",
-                     "host", "nslookup", "dnsenum", "dnsrecon", "fierce",
-                     "theharvester", "recon-ng", "amass", "arp-scan", "sublist3r",
-                     "traceroute", "nbtscan", "onesixtyone", "snmpwalk"})
-        || contains(n, {"port scan", "dns lookup", "network discovery"}))
-        return QStringLiteral("RECON");
+    /* Discovery before reconnaissance: "traceroute" and the scanners that only
+       work on the local segment would otherwise be caught by the shorter names
+       in the list after it. */
+    if (contains(b, {"netdiscover", "arp-scan", "nbtscan", "traceroute", "fping",
+                     "smbclient", "onesixtyone", "snmpwalk", "wireshark", "tshark",
+                     "tcpdump", "ettercap", "bettercap", "dsniff", "mitmproxy",
+                     "netsniff", "driftnet", "sslsplit", "sslstrip", "arpspoof"})
+        || contains(n, {"network discovery"}))
+        return QStringLiteral("Discovery");
 
-    if (contains(b, {"nikto", "openvas", "lynis", "nuclei", "wpscan", "legion",
-                     "searchsploit", "vulscan"})
-        || contains(n, {"vulnerability"}))
-        return QStringLiteral("VULNERABILITY");
+    if (isOne(b, {"dig", "host"})
+        || contains(b, {"nmap", "zenmap", "masscan", "whois", "nslookup",
+                     "dnsenum", "dnsrecon", "fierce", "theharvester",
+                     "recon-ng", "amass", "sublist3r", "nikto", "openvas",
+                     "nuclei", "wpscan", "legion", "vulscan", "dirb", "gobuster",
+                     "ffuf", "feroxbuster", "wfuzz", "zaproxy", "whatweb",
+                     "wafw00f", "skipfish"})
+        || contains(n, {"port scan", "dns lookup", "vulnerability"}))
+        return QStringLiteral("Reconnaissance");
 
-    if (contains(b, {"dirb", "gobuster", "ffuf", "feroxbuster", "wfuzz", "burp",
-                     "zaproxy", "whatweb", "wafw00f", "commix", "skipfish",
-                     "cadaver", "davtest"}))
-        return QStringLiteral("WEB");
-
-    if (contains(b, {"sqlmap", "sqlninja", "jsql", "mdb-", "sqlite3", "mysql",
-                     "psql", "sqlitebrowser"}))
-        return QStringLiteral("DATABASE");
+    if (contains(b, {"searchsploit", "sqlmap", "sqlninja", "jsql", "burp",
+                     "commix", "cadaver", "davtest", "msfconsole", "msfvenom",
+                     "metasploit", "armitage", "beef", "exploitdb", "sqlbrute",
+                     "routersploit", "setoolkit", "social-engineer"}))
+        return QStringLiteral("Initial access");
 
     if (contains(b, {"hydra", "john", "hashcat", "medusa", "ncrack", "crunch",
                      "cewl", "hashid", "ophcrack", "chntpw", "patator",
-                     "hash-identifier", "rsmangler", "wordlists"}))
-        return QStringLiteral("PASSWORDS");
+                     "hash-identifier", "rsmangler", "wordlists", "responder",
+                     "mimikatz"}))
+        return QStringLiteral("Credential access");
 
     if (contains(b, {"aircrack", "airodump", "aireplay", "airmon", "airbase",
                      "kismet", "reaver", "bully", "wifite", "fern", "mdk4",
-                     "hcxdumptool", "hcxtools", "bettercap", "pixiewps"}))
-        return QStringLiteral("WIRELESS");
+                     "hcxdumptool", "hcxtools", "pixiewps", "macchanger"}))
+        return QStringLiteral("Wireless");
 
-    if (contains(b, {"msfconsole", "msfvenom", "metasploit", "armitage",
-                     "beef", "exploitdb", "sqlbrute", "routersploit",
-                     "setoolkit", "social-engineer"}))
-        return QStringLiteral("EXPLOITATION");
+    if (isOne(b, {"openvpn", "wg", "wg-quick"}))
+        return QStringLiteral("Defense");
 
-    if (contains(b, {"wireshark", "tshark", "tcpdump", "ettercap", "dsniff",
-                     "responder", "mitmproxy", "netsniff", "driftnet",
-                     "sslsplit", "sslstrip", "macchanger", "arpspoof"}))
-        return QStringLiteral("SNIFFING");
+    if (contains(b, {"powersploit", "empire", "weevely", "chisel", "socat",
+                     "netcat", "ncat", "rlwrap", "pwncat", "proxychains",
+                     "torbrowser", "obfs4proxy", "sshuttle"})
+        || isOne(b, {"nc", "tor"}))
+        return QStringLiteral("Command and control");
 
-    if (contains(b, {"mimikatz", "powersploit", "empire", "weevely", "chisel",
-                     "socat", "netcat", "nc", "ncat", "rlwrap", "pwncat"}))
-        return QStringLiteral("POST");
-
-    if (contains(b, {"ghidra", "radare2", "r2", "gdb", "objdump", "cutter",
-                     "hexedit", "ltrace", "strace", "edb", "jadx", "apktool",
+    if (isOne(b, {"r2", "edb"})
+        || contains(b, {"ghidra", "radare2", "gdb", "objdump", "cutter",
+                     "hexedit", "ltrace", "strace", "jadx", "apktool",
                      "binwalk", "hopper"}))
-        return QStringLiteral("REVERSING");
+        return QStringLiteral("Reversing");
 
     if (contains(b, {"autopsy", "sleuthkit", "volatility", "foremost", "scalpel",
                      "testdisk", "photorec", "bulk_extractor", "dc3dd",
                      "guymager", "exiftool", "steghide", "ddrescue"}))
-        return QStringLiteral("FORENSICS");
+        return QStringLiteral("Forensics");
 
-    if (contains(b, {"openvpn", "wg", "wg-quick", "proxychains", "proxychains4",
-                     "tor", "torbrowser", "obfs4proxy", "sshuttle"}))
-        return QStringLiteral("ANONYMITY");
-
-    if (contains(b, {"nft", "iptables", "ufw", "gufw", "firewalld", "aa-status",
+    if (isOne(b, {"nft"})
+        || contains(b, {"iptables", "ufw", "gufw", "firewalld", "aa-status",
                      "apparmor", "fail2ban", "clamav", "rkhunter", "chkrootkit",
                      "cryptsetup", "lynis"}))
-        return QStringLiteral("DEFENSE");
+        return QStringLiteral("Defense");
 
     /* A desktop entry that declares itself Security but names nothing we
-       recognise is still a tool — better in OTHER than filed as an ordinary
+       recognise is still a tool — better in Other than filed as an ordinary
        application, where nobody hunting for it would look. */
     if (contains(c, {"security", "pentest", "forensic"}))
-        return QStringLiteral("OTHER");
+        return QStringLiteral("Other");
 
     return QString();
 }
@@ -187,7 +194,7 @@ QString toolCategory(const QString &bin, const QString &categories, const QStrin
 /* Find a real icon file for an application.
  *
  * The shell's own furniture — settings, trash, power, the session — stays
- * drawn in the HUD's line vocabulary. Third-party applications get their own
+ * drawn on the shell's own pixel grid. Third-party applications get their own
  * icon, because a wall of identical outlines tells you nothing about which one
  * is Firefox.
  *
@@ -403,8 +410,8 @@ void AppLauncher::scanDesktopEntries()
 
             QVariantMap row;
             row["id"] = QStringLiteral("xdg:") + id;
-            row["title"] = name.toUpper();
-            row["short"] = name.toUpper();
+            row["title"] = name;
+            row["short"] = name;
             row["exec"] = exec;
             row["categories"] = categories;
             /* Everything the filter may match on besides the name, flattened
@@ -464,108 +471,91 @@ void AppLauncher::scanCommandLineTools()
     };
 
     static const Tool TOOLS[] = {
-        // ── recon ─────────────────────────────────────────────────────────
-        {"nmap",        "NMAP",         "RECON",         "radar",    "nmap --help", "nmap"},
-        {"masscan",     "MASSCAN",      "RECON",         "radar",    "masscan --help 2>&1 | head -40", ""},
-        {"whois",       "WHOIS",        "RECON",         "radar",    "whois --help 2>&1 | head -20", ""},
-        {"dig",         "DIG",          "RECON",         "radar",    "dig -h 2>&1 | head -30", ""},
-        {"host",        "HOST",         "RECON",         "radar",    "host 2>&1 | head -20", ""},
-        {"dnsrecon",    "DNSRECON",     "RECON",         "radar",    "dnsrecon --help 2>&1 | head -30", ""},
-        {"dnsenum",     "DNSENUM",      "RECON",         "radar",    "dnsenum --help 2>&1 | head -30", ""},
-        {"theHarvester","THEHARVESTER", "RECON",         "radar",    "theHarvester --help 2>&1 | head -35", ""},
-        {"netdiscover", "NETDISCOVER",  "RECON",         "radar",    "netdiscover -h 2>&1 | head -25", ""},
-        {"arp-scan",    "ARP SCAN",     "RECON",         "radar",    "arp-scan --help 2>&1 | head -30", ""},
-        {"fping",       "FPING",        "RECON",         "radar",    "fping -h 2>&1 | head -30", ""},
-        {"traceroute",  "TRACEROUTE",   "RECON",         "radar",    "traceroute --help 2>&1 | head -25", ""},
-        {"nbtscan",     "NBTSCAN",      "RECON",         "radar",    "nbtscan -h 2>&1 | head -25", ""},
-        {"smbclient",   "SMBCLIENT",    "RECON",         "radar",    "smbclient --help 2>&1 | head -30", ""},
-
-        // ── vulnerability ─────────────────────────────────────────────────
-        {"nikto",       "NIKTO",        "VULNERABILITY", "bug",      "nikto -Help 2>&1 | head -30", ""},
-        {"wapiti",      "WAPITI",       "VULNERABILITY", "bug",      "wapiti --help 2>&1 | head -30", ""},
-        {"sslscan",     "SSLSCAN",      "VULNERABILITY", "bug",      "sslscan --help 2>&1 | head -30", ""},
-        {"lynis",       "LYNIS",        "VULNERABILITY", "bug",      "lynis show help 2>&1 | head -30", ""},
-
-        // ── web ───────────────────────────────────────────────────────────
-        {"dirb",        "DIRB",         "WEB",           "bug",      "dirb 2>&1 | head -25", ""},
-        {"gobuster",    "GOBUSTER",     "WEB",           "bug",      "gobuster --help 2>&1 | head -30", ""},
-        {"ffuf",        "FFUF",         "WEB",           "bug",      "ffuf -h 2>&1 | head -40", ""},
-        {"wfuzz",       "WFUZZ",        "WEB",           "bug",      "wfuzz --help 2>&1 | head -35", ""},
-        {"whatweb",     "WHATWEB",      "WEB",           "bug",      "whatweb --help 2>&1 | head -30", ""},
-
-        // ── database ──────────────────────────────────────────────────────
-        {"sqlmap",      "SQLMAP",       "DATABASE",      "database", "sqlmap --help 2>&1 | head -40", ""},
-
-        // ── passwords ─────────────────────────────────────────────────────
-        {"hydra",       "HYDRA",        "PASSWORDS",     "key",      "hydra -h 2>&1 | head -40", ""},
-        {"john",        "JOHN",         "PASSWORDS",     "key",      "john --help 2>&1 | head -35", ""},
-        {"hashcat",     "HASHCAT",      "PASSWORDS",     "key",      "hashcat --help 2>&1 | head -40", "hashcat"},
-        {"medusa",      "MEDUSA",       "PASSWORDS",     "key",      "medusa -h 2>&1 | head -35", ""},
-        {"ncrack",      "NCRACK",       "PASSWORDS",     "key",      "ncrack --help 2>&1 | head -30", ""},
-        {"crunch",      "CRUNCH",       "PASSWORDS",     "key",      "crunch 2>&1 | head -25", ""},
-        {"cewl",        "CEWL",         "PASSWORDS",     "key",      "cewl --help 2>&1 | head -30", ""},
-
-        // ── wireless ──────────────────────────────────────────────────────
-        {"aircrack-ng", "AIRCRACK-NG",  "WIRELESS",      "wifi",     "aircrack-ng --help 2>&1 | head -35", ""},
-        {"airodump-ng", "AIRODUMP-NG",  "WIRELESS",      "wifi",     "airodump-ng --help 2>&1 | head -35", ""},
-        {"aireplay-ng", "AIREPLAY-NG",  "WIRELESS",      "wifi",     "aireplay-ng --help 2>&1 | head -35", ""},
-        {"airmon-ng",   "AIRMON-NG",    "WIRELESS",      "wifi",     "airmon-ng --help 2>&1 | head -25", ""},
-        {"reaver",      "REAVER",       "WIRELESS",      "wifi",     "reaver -h 2>&1 | head -30", ""},
-        {"wifite",      "WIFITE",       "WIRELESS",      "wifi",     "wifite --help 2>&1 | head -35", ""},
-        {"mdk4",        "MDK4",         "WIRELESS",      "wifi",     "mdk4 --help 2>&1 | head -30", ""},
-        {"macchanger",  "MACCHANGER",   "WIRELESS",      "wifi",     "macchanger --help 2>&1 | head -25", ""},
-
-        // ── sniffing ──────────────────────────────────────────────────────
-        {"wireshark",   "WIRESHARK",    "SNIFFING",      "pulse",    "", "wireshark"},
-        {"tshark",      "TSHARK",       "SNIFFING",      "pulse",    "tshark --help 2>&1 | head -35", ""},
-        {"tcpdump",     "TCPDUMP",      "SNIFFING",      "pulse",    "tcpdump --help 2>&1 | head -30", ""},
-        {"ettercap",    "ETTERCAP",     "SNIFFING",      "pulse",    "ettercap --help 2>&1 | head -30", "ettercap"},
-        {"bettercap",   "BETTERCAP",    "SNIFFING",      "pulse",    "bettercap --help 2>&1 | head -30", ""},
-        {"mitmproxy",   "MITMPROXY",    "SNIFFING",      "pulse",    "mitmproxy --help 2>&1 | head -30", ""},
-        {"responder",   "RESPONDER",    "SNIFFING",      "pulse",    "responder --help 2>&1 | head -30", ""},
-
-        // ── exploitation ──────────────────────────────────────────────────
-        {"searchsploit","SEARCHSPLOIT", "EXPLOITATION",  "bug",      "searchsploit --help 2>&1 | head -30", ""},
-
-        // ── post exploitation ─────────────────────────────────────────────
-        {"ncat",        "NCAT",         "POST",          "terminal", "ncat --help 2>&1 | head -35", ""},
-        {"nc",          "NETCAT",       "POST",          "terminal", "nc -h 2>&1 | head -25", ""},
-        {"socat",       "SOCAT",        "POST",          "terminal", "socat -h 2>&1 | head -30", ""},
-        {"rlwrap",      "RLWRAP",       "POST",          "terminal", "rlwrap --help 2>&1 | head -25", ""},
-
-        // ── reverse engineering ───────────────────────────────────────────
-        {"objdump",     "OBJDUMP",      "REVERSING",     "bug",      "objdump --help 2>&1 | head -30", ""},
-        {"gdb",         "GDB",          "REVERSING",     "bug",      "gdb --help 2>&1 | head -25", ""},
-        {"ltrace",      "LTRACE",       "REVERSING",     "bug",      "ltrace --help 2>&1 | head -25", ""},
-        {"strace",      "STRACE",       "REVERSING",     "bug",      "strace --help 2>&1 | head -25", ""},
-        {"binwalk",     "BINWALK",      "REVERSING",     "bug",      "binwalk --help 2>&1 | head -35", ""},
-
-        // ── forensics ─────────────────────────────────────────────────────
-        {"foremost",    "FOREMOST",     "FORENSICS",     "bug",      "foremost -h 2>&1 | head -30", ""},
-        {"testdisk",    "TESTDISK",     "FORENSICS",     "bug",      "testdisk /help 2>&1 | head -25", ""},
-        {"exiftool",    "EXIFTOOL",     "FORENSICS",     "bug",      "exiftool 2>&1 | head -25", ""},
-        {"steghide",    "STEGHIDE",     "FORENSICS",     "bug",      "steghide --help 2>&1 | head -30", ""},
-
-        // ── anonymity ─────────────────────────────────────────────────────
-        {"openvpn",     "OPENVPN",      "ANONYMITY",     "shield",   "openvpn --help 2>&1 | head -30", "openvpn"},
-        {"wg",          "WIREGUARD",    "ANONYMITY",     "shield",   "wg --help 2>&1 | head -25", ""},
-        {"proxychains4","PROXYCHAINS",  "ANONYMITY",     "shield",   "proxychains4 2>&1 | head -20", ""},
-        {"tor",         "TOR",          "ANONYMITY",     "shield",   "tor --help 2>&1 | head -25", "tor"},
-
-        // ── defense ───────────────────────────────────────────────────────
-        {"nft",         "NFTABLES",     "DEFENSE",       "shield",   "nft list ruleset 2>&1 | head -40", ""},
-        {"aa-status",   "APPARMOR",     "DEFENSE",       "shield",   "aa-status 2>&1 | head -30", ""},
-        {"cryptsetup",  "CRYPTSETUP",   "DEFENSE",       "shield",   "cryptsetup --help 2>&1 | head -30", ""},
-
-        /* ── the assistants ───────────────────────────────────────────────
-           PentAI and Ollama both install a .desktop entry from their hooks,
+        // ── reconnaissance ────────────────────────────────────────────────────
+        {"nmap",        "nmap",         "Reconnaissance",      "radar",    "nmap --help", "nmap"},
+        {"masscan",     "masscan",      "Reconnaissance",      "radar",    "masscan --help 2>&1 | head -40", ""},
+        {"whois",       "whois",        "Reconnaissance",      "radar",    "whois --help 2>&1 | head -20", ""},
+        {"dig",         "dig",          "Reconnaissance",      "radar",    "dig -h 2>&1 | head -30", ""},
+        {"host",        "host",         "Reconnaissance",      "radar",    "host 2>&1 | head -20", ""},
+        {"dnsrecon",    "dnsrecon",     "Reconnaissance",      "radar",    "dnsrecon --help 2>&1 | head -30", ""},
+        {"dnsenum",     "dnsenum",      "Reconnaissance",      "radar",    "dnsenum --help 2>&1 | head -30", ""},
+        {"theHarvester", "theharvester", "Reconnaissance",      "radar",    "theHarvester --help 2>&1 | head -35", ""},
+        {"nikto",       "nikto",        "Reconnaissance",      "radar",    "nikto -Help 2>&1 | head -30", ""},
+        {"wapiti",      "wapiti",       "Reconnaissance",      "radar",    "wapiti --help 2>&1 | head -30", ""},
+        {"sslscan",     "sslscan",      "Reconnaissance",      "radar",    "sslscan --help 2>&1 | head -30", ""},
+        {"dirb",        "dirb",         "Reconnaissance",      "radar",    "dirb 2>&1 | head -25", ""},
+        {"gobuster",    "gobuster",     "Reconnaissance",      "radar",    "gobuster --help 2>&1 | head -30", ""},
+        {"ffuf",        "ffuf",         "Reconnaissance",      "radar",    "ffuf -h 2>&1 | head -40", ""},
+        {"wfuzz",       "wfuzz",        "Reconnaissance",      "radar",    "wfuzz --help 2>&1 | head -35", ""},
+        {"whatweb",     "whatweb",      "Reconnaissance",      "radar",    "whatweb --help 2>&1 | head -30", ""},
+        // ── initial access ────────────────────────────────────────────────────
+        {"sqlmap",      "sqlmap",       "Initial access",      "database", "sqlmap --help 2>&1 | head -40", ""},
+        {"searchsploit", "searchsploit", "Initial access",      "bug",      "searchsploit --help 2>&1 | head -30", ""},
+        // ── credential access ─────────────────────────────────────────────────
+        {"hydra",       "hydra",        "Credential access",   "key",      "hydra -h 2>&1 | head -40", ""},
+        {"john",        "john",         "Credential access",   "key",      "john --help 2>&1 | head -35", ""},
+        {"hashcat",     "hashcat",      "Credential access",   "key",      "hashcat --help 2>&1 | head -40", "hashcat"},
+        {"medusa",      "medusa",       "Credential access",   "key",      "medusa -h 2>&1 | head -35", ""},
+        {"ncrack",      "ncrack",       "Credential access",   "key",      "ncrack --help 2>&1 | head -30", ""},
+        {"crunch",      "crunch",       "Credential access",   "key",      "crunch 2>&1 | head -25", ""},
+        {"cewl",        "cewl",         "Credential access",   "key",      "cewl --help 2>&1 | head -30", ""},
+        {"responder",   "responder",    "Credential access",   "key",      "responder --help 2>&1 | head -30", ""},
+        // ── discovery ─────────────────────────────────────────────────────────
+        {"netdiscover", "netdiscover",  "Discovery",           "pulse",    "netdiscover -h 2>&1 | head -25", ""},
+        {"arp-scan",    "arp scan",     "Discovery",           "pulse",    "arp-scan --help 2>&1 | head -30", ""},
+        {"fping",       "fping",        "Discovery",           "pulse",    "fping -h 2>&1 | head -30", ""},
+        {"traceroute",  "traceroute",   "Discovery",           "pulse",    "traceroute --help 2>&1 | head -25", ""},
+        {"nbtscan",     "nbtscan",      "Discovery",           "pulse",    "nbtscan -h 2>&1 | head -25", ""},
+        {"smbclient",   "smbclient",    "Discovery",           "pulse",    "smbclient --help 2>&1 | head -30", ""},
+        {"wireshark",   "wireshark",    "Discovery",           "pulse",    "", "wireshark"},
+        {"tshark",      "tshark",       "Discovery",           "pulse",    "tshark --help 2>&1 | head -35", ""},
+        {"tcpdump",     "tcpdump",      "Discovery",           "pulse",    "tcpdump --help 2>&1 | head -30", ""},
+        {"ettercap",    "ettercap",     "Discovery",           "pulse",    "ettercap --help 2>&1 | head -30", "ettercap"},
+        {"bettercap",   "bettercap",    "Discovery",           "pulse",    "bettercap --help 2>&1 | head -30", ""},
+        {"mitmproxy",   "mitmproxy",    "Discovery",           "pulse",    "mitmproxy --help 2>&1 | head -30", ""},
+        // ── wireless ──────────────────────────────────────────────────────────
+        {"aircrack-ng", "aircrack-ng",  "Wireless",            "wifi",     "aircrack-ng --help 2>&1 | head -35", ""},
+        {"airodump-ng", "airodump-ng",  "Wireless",            "wifi",     "airodump-ng --help 2>&1 | head -35", ""},
+        {"aireplay-ng", "aireplay-ng",  "Wireless",            "wifi",     "aireplay-ng --help 2>&1 | head -35", ""},
+        {"airmon-ng",   "airmon-ng",    "Wireless",            "wifi",     "airmon-ng --help 2>&1 | head -25", ""},
+        {"reaver",      "reaver",       "Wireless",            "wifi",     "reaver -h 2>&1 | head -30", ""},
+        {"wifite",      "wifite",       "Wireless",            "wifi",     "wifite --help 2>&1 | head -35", ""},
+        {"mdk4",        "mdk4",         "Wireless",            "wifi",     "mdk4 --help 2>&1 | head -30", ""},
+        {"macchanger",  "macchanger",   "Wireless",            "wifi",     "macchanger --help 2>&1 | head -25", ""},
+        // ── command and control ───────────────────────────────────────────────
+        {"ncat",        "ncat",         "Command and control", "terminal", "ncat --help 2>&1 | head -35", ""},
+        {"nc",          "netcat",       "Command and control", "terminal", "nc -h 2>&1 | head -25", ""},
+        {"socat",       "socat",        "Command and control", "terminal", "socat -h 2>&1 | head -30", ""},
+        {"rlwrap",      "rlwrap",       "Command and control", "terminal", "rlwrap --help 2>&1 | head -25", ""},
+        {"proxychains4", "proxychains",  "Command and control", "terminal", "proxychains4 2>&1 | head -20", ""},
+        {"tor",         "tor",          "Command and control", "terminal", "tor --help 2>&1 | head -25", "tor"},
+        // ── reversing ─────────────────────────────────────────────────────────
+        {"objdump",     "objdump",      "Reversing",           "app",      "objdump --help 2>&1 | head -30", ""},
+        {"gdb",         "gdb",          "Reversing",           "app",      "gdb --help 2>&1 | head -25", ""},
+        {"ltrace",      "ltrace",       "Reversing",           "app",      "ltrace --help 2>&1 | head -25", ""},
+        {"strace",      "strace",       "Reversing",           "app",      "strace --help 2>&1 | head -25", ""},
+        {"binwalk",     "binwalk",      "Reversing",           "app",      "binwalk --help 2>&1 | head -35", ""},
+        // ── forensics ─────────────────────────────────────────────────────────
+        {"foremost",    "foremost",     "Forensics",           "search",   "foremost -h 2>&1 | head -30", ""},
+        {"testdisk",    "testdisk",     "Forensics",           "search",   "testdisk /help 2>&1 | head -25", ""},
+        {"exiftool",    "exiftool",     "Forensics",           "search",   "exiftool 2>&1 | head -25", ""},
+        {"steghide",    "steghide",     "Forensics",           "search",   "steghide --help 2>&1 | head -30", ""},
+        // ── defense ───────────────────────────────────────────────────────────
+        {"lynis",       "lynis",        "Defense",             "shield",   "lynis show help 2>&1 | head -30", ""},
+        {"openvpn",     "openvpn",      "Defense",             "shield",   "openvpn --help 2>&1 | head -30", "openvpn"},
+        {"wg",          "wireguard",    "Defense",             "shield",   "wg --help 2>&1 | head -25", ""},
+        {"nft",         "nftables firewall", "Defense",             "shield",   "nft list ruleset 2>&1 | head -40", ""},
+        {"aa-status",   "apparmor",     "Defense",             "shield",   "aa-status 2>&1 | head -30", ""},
+        {"cryptsetup",  "cryptsetup",   "Defense",             "shield",   "cryptsetup --help 2>&1 | head -30", ""},
+        // ── local ai ──────────────────────────────────────────────────────────
+        /* PentAI and Ollama both install a .desktop entry from their hooks,
            so they are already in the discovered list — but only if the hook
            ran, which needs network at build time. Naming them here as well
-           means the launcher shows them in the ASSISTANT drawer even on an
-           image where the entry did not get written, and the de-duplication
-           below drops whichever copy the discovered list already has. */
-        {"pentai",      "PENTAI",       "ASSISTANT",     "agent",    "pentai", ""},
-        {"ollama",      "OLLAMA",       "ASSISTANT",     "agent",    "ollama-setup", ""},
+           means the launcher lists them even on an image where the entry did
+           not get written, and the de-duplication below drops whichever copy
+           the discovered list already has. */
+        {"pentai",      "pentai",       "Local AI",            "agent",    "pentai", ""},
+        {"ollama",      "ollama",       "Local AI",            "agent",    "ollama-setup", ""},
     };
 
     /* Everything the curated list already covers, so a tool does not appear
@@ -573,8 +563,8 @@ void AppLauncher::scanCommandLineTools()
      *
      * The curated entries do not name their tool as the command — they run
      * `foot -T "Network Scan" sh -c "nmap --help; …"` — so the binary has to be
-     * dug out of the arguments. Without this the launcher showed both NETWORK
-     * SCAN and NMAP, which are the same program with two labels. */
+     * dug out of the arguments. Without this the launcher showed both Network
+     * Scan and nmap, which are the same program with two labels. */
     QSet<QString> curated;
     for (auto it = m_catalog.constBegin(); it != m_catalog.constEnd(); ++it) {
         QStringList words = it.value().args;
@@ -604,8 +594,11 @@ void AppLauncher::scanCommandLineTools()
 
         QVariantMap row;
         row["id"] = QStringLiteral("cli:") + bin;
-        row["title"] = QString::fromLatin1(t.title);
-        row["short"] = QString::fromLatin1(t.title);
+        /* Listed under the command itself: it is what gets typed in the
+           terminal the tile opens, and what every guide calls it. */
+        row["title"] = bin;
+        row["short"] = bin;
+        row["search"] = QString::fromLatin1(t.title);
         row["glyph"] = QString::fromLatin1(t.glyph);
         row["icon"] = icon;
         row["code"] = bin.left(8).toUpper();

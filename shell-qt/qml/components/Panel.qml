@@ -1,13 +1,14 @@
 import QtQuick
 import Symbiote
 
-/* The framed module every readout sits in. Title left, code right, corner
-   brackets, hairline border, glass tint over the wallpaper. */
+/* The pane every readout sits in: a sheet of glass, a title and a quiet note
+   opposite it. */
 Item {
     id: root
 
     property string title: ""
     property string code: ""
+    /** Something in here wants looking at. A mark appears beside the title. */
     property bool active: false
     /** Stretch the body to the panel's height instead of hugging its content. */
     property bool stretch: false
@@ -21,16 +22,7 @@ Item {
     implicitHeight: header.height + (stretch ? 0 : body.childrenRect.height)
         + Theme.space5 * 2 + (title || code ? Theme.space4 : 0)
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.panel
-        border.width: 1
-        border.color: root.active ? Theme.hairline : Theme.line
-    }
-
-    Brackets {
-        color: root.active ? Theme.accent : Theme.tint(0.10)
-    }
+    Glass {}
 
     Item {
         id: header
@@ -42,19 +34,25 @@ Item {
             right: parent.right; rightMargin: Theme.space5
         }
 
+        Rectangle {
+            id: mark
+            visible: root.active
+            width: 5; height: 5
+            color: Theme.accent
+            anchors.verticalCenter: label.verticalCenter
+        }
         Text {
             id: label
             text: root.title
             color: Theme.accent
-            font.family: Theme.mono
-            font.pixelSize: Theme.sizeXs
-            font.letterSpacing: Theme.trackWider
-            anchors.left: parent.left
+            font.family: Theme.face
+            font.pixelSize: Theme.sizeSm
+            anchors { left: parent.left; leftMargin: root.active ? 11 : 0 }
         }
         Text {
             text: root.code
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
             anchors.right: parent.right
             anchors.baseline: label.baseline

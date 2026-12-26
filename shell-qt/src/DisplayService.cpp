@@ -52,7 +52,7 @@ void DisplayService::rescan()
         if (list[i] != primary)
             continue;
         m_primaryName = list[i]->name().isEmpty()
-                            ? QStringLiteral("DISPLAY %1").arg(i + 1)
+                            ? QStringLiteral("Display %1").arg(i + 1)
                             : list[i]->name();
         break;
     }
@@ -65,7 +65,7 @@ void DisplayService::rescan()
            offscreen platform never does — and an unnamed row reads as a blank
            space where a heading should be, so number it instead. */
         row["name"] = s->name().isEmpty()
-                          ? QStringLiteral("DISPLAY %1").arg(index)
+                          ? QStringLiteral("Display %1").arg(index)
                           : s->name();
         // The model string, when the monitor bothers to report one.
         row["model"] = s->model().isEmpty() ? s->manufacturer() : s->model();

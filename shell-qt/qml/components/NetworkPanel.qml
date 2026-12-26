@@ -9,7 +9,7 @@ import Symbiote
  * conclusion was that the machine forgets. It does not — the profile was
  * always saved; the panel simply never asked whether one existed.
  *
- * A known network now shows JOIN, and the field only appears when there is
+ * A known network now shows Join, and the field only appears when there is
  * genuinely nothing to try, or when you ask for it because the saved key is
  * wrong.
  */
@@ -22,7 +22,7 @@ Item {
     property string retyping: ""
 
     /* True when there will never be a list: no radio, so no scan, no rows, no
-     * SCAN button that would do anything. The tray sheet reads this to stop
+     * Scan button that would do anything. The tray sheet reads this to stop
      * reserving four hundred pixels of list height for one sentence -- a panel
      * that tall with two lines at the top of it looks like it is still
      * loading, which is the wrong thing to say about a permanent condition. */
@@ -49,19 +49,19 @@ Item {
                 Text {
                     text: "Wi-Fi"
                     color: Theme.textBody
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeSm
                 }
                 Text {
                     text: {
-                        if (!Network.available) return "no adapter"
+                        if (!Network.available) return "No adapter"
                         var conn = root.connectedSsid()
                         return Network.device
                              + (conn ? " · connected to " + conn
                                      : Network.enabled ? " · not connected" : " · radio off")
                     }
                     color: Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                 }
             }
@@ -73,19 +73,19 @@ Item {
 
                 HudButton {
                     visible: Network.available
-                    text: Network.enabled ? "TURN OFF" : "TURN ON"
+                    text: Network.enabled ? "Turn off" : "Turn on"
                     onClicked: Network.setEnabled(!Network.enabled)
                 }
                 HudButton {
                     visible: Network.available && Network.enabled
-                    text: "SCAN"
+                    text: "Scan"
                     busy: Network.busy && Network.busySsid === ""
-                    busyText: "SCANNING…"
+                    busyText: "Scanning…"
                     onClicked: Network.scan()
                 }
                 HudButton {
                     visible: root.connectedSsid() !== ""
-                    text: "DISCONNECT"
+                    text: "Disconnect"
                     danger: true
                     onClicked: Network.disconnect()
                 }
@@ -94,7 +94,7 @@ Item {
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width; height: 1
-                color: Qt.rgba(1, 1, 1, 0.05)
+                color: Theme.rule
             }
         }
 
@@ -110,15 +110,14 @@ Item {
                 width: parent.width
                 height: errText.implicitHeight + 20
                 y: Theme.space3
-                color: Qt.rgba(1, 0.09, 0.27, 0.08)
-                border.width: 1
-                border.color: Theme.alert
+                radius: Theme.radiusSm
+                color: Theme.accent
                 Text {
                     id: errText
                     anchors { fill: parent; margins: 10 }
                     text: Network.lastError
-                    color: Theme.alert
-                    font.family: Theme.mono
+                    color: Theme.paper
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                     wrapMode: Text.WordWrap
                 }
@@ -132,7 +131,7 @@ Item {
             text: "This machine has no wireless device, or its driver did not load. "
                 + "A wired connection still works."
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeXs
             wrapMode: Text.WordWrap
         }
@@ -141,9 +140,9 @@ Item {
             visible: Network.available && Network.enabled && Network.networks.length === 0
             width: parent.width
             topPadding: 18
-            text: "No networks found yet. Press SCAN — the first sweep after boot takes a moment."
+            text: "No networks found yet. Press Scan — the first sweep after boot takes a moment."
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeXs
             wrapMode: Text.WordWrap
         }
@@ -196,20 +195,21 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
+                        radius: Theme.radiusSm
                         color: netRow.isSel ? Theme.tint(0.09)
                              : rowHover.hovered ? Theme.tint(0.05) : "transparent"
                         Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
                     }
                     Rectangle {
                         visible: netRow.modelData.connected
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: 2
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                        width: 4; height: 4
                         color: Theme.accent
                     }
 
                     Row {
                         anchors { verticalCenter: parent.verticalCenter; left: parent.left
-                                  leftMargin: Theme.space3 }
+                                  leftMargin: Theme.space4 }
                         spacing: Theme.space3
 
                         // Four bars beat a number for signal at a glance.
@@ -220,39 +220,39 @@ Item {
                                 model: 4
                                 Rectangle {
                                     required property int index
-                                    width: 3
-                                    height: 4 + index * 3
+                                    width: 2
+                                    height: 3 + index * 3
                                     anchors.bottom: parent.bottom
                                     color: index < Math.max(1, Math.ceil(netRow.modelData.strength / 25))
-                                           ? Theme.accent : Theme.line
+                                           ? Theme.accent : Theme.tint(0.18)
                                 }
                             }
                         }
                         Text {
                             text: netRow.modelData.ssid
                             color: netRow.modelData.connected ? Theme.accent : Theme.textBody
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                             anchors.verticalCenter: parent.verticalCenter
                         }
-                        /* The whole fix, made visible. A row that says SAVED is
+                        /* The whole fix, made visible. A row that says Saved is
                            a row that will not ask for a password. */
                         Rectangle {
                             visible: netRow.modelData.saved && !netRow.modelData.connected
                             anchors.verticalCenter: parent.verticalCenter
                             width: savedTag.implicitWidth + 10
-                            height: 14
+                            height: 15
+                            radius: 7
                             color: "transparent"
                             border.width: 1
                             border.color: Theme.line
                             Text {
                                 id: savedTag
                                 anchors.centerIn: parent
-                                text: "SAVED"
+                                text: "Saved"
                                 color: Theme.textMuted
-                                font.family: Theme.mono
-                                font.pixelSize: 7
-                                font.letterSpacing: 0.8
+                                font.family: Theme.face
+                                font.pixelSize: Theme.size2xs
                             }
                         }
                     }
@@ -263,22 +263,22 @@ Item {
                         spacing: Theme.space4
                         Text {
                             text: netRow.modelData.band; color: Theme.textMuted
-                            font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                            font.family: Theme.face; font.pixelSize: Theme.size2xs
                         }
                         Text {
-                            text: netRow.modelData.secure ? "WPA" : "OPEN"; color: Theme.textMuted
-                            font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                            text: netRow.modelData.secure ? "WPA" : "Open"; color: Theme.textMuted
+                            font.family: Theme.face; font.pixelSize: Theme.size2xs
                         }
                         Text {
                             text: netRow.modelData.strength + "%"; color: Theme.textMuted
-                            font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                            font.family: Theme.face; font.pixelSize: Theme.size2xs
                         }
                     }
 
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width; height: 1
-                        color: Qt.rgba(1, 1, 1, 0.04)
+                        color: Theme.rule
                     }
                 }
 
@@ -300,7 +300,7 @@ Item {
                         HudField {
                             visible: netRow.needsKey
                             width: parent.width
-                            label: "key"
+                            label: "Key"
                             placeholder: "network password"
                             password: true
                             onEdited: function (t) { root.passphrase = t }
@@ -320,7 +320,7 @@ Item {
                             HudButton {
                                 visible: netRow.modelData.saved && !netRow.modelData.connected
                                          && root.retyping !== netRow.modelData.ssid
-                                text: "NEW PASSWORD"
+                                text: "New password"
                                 variant: "ghost"
                                 onClicked: {
                                     root.passphrase = ""
@@ -329,7 +329,7 @@ Item {
                             }
                             HudButton {
                                 visible: netRow.modelData.saved
-                                text: "FORGET"
+                                text: "Forget"
                                 danger: true
                                 onClicked: {
                                     root.selected = ""
@@ -339,9 +339,9 @@ Item {
                             }
                             HudButton {
                                 visible: !netRow.modelData.connected
-                                text: netRow.modelData.saved && !netRow.needsKey ? "JOIN" : "CONNECT"
+                                text: netRow.modelData.saved && !netRow.needsKey ? "Join" : "Connect"
                                 busy: netRow.working
-                                busyText: "CONNECTING…"
+                                busyText: "Connecting…"
                                 enabled: !netRow.needsKey || root.passphrase.length > 0
                                          || !netRow.modelData.secure
                                 onClicked: Network.connectTo(netRow.modelData.ssid,
@@ -359,15 +359,16 @@ Item {
                 visible: height > 0
                 Rectangle {
                     anchors { fill: parent; topMargin: Theme.space4 }
-                    color: Theme.tint(0.05)
+                    radius: Theme.radiusSm
+                    color: Theme.tint(0.03)
                     border.width: 1
-                    border.color: Theme.hairline
+                    border.color: Theme.line
                     Text {
                         anchors { fill: parent; margins: 9 }
                         text: "Networks joined here are remembered until you reboot. This is a "
                             + "live image with no persistent storage — add one and they keep."
                         color: Theme.textMuted
-                        font.family: Theme.mono
+                        font.family: Theme.face
                         font.pixelSize: Theme.size2xs
                         wrapMode: Text.WordWrap
                     }

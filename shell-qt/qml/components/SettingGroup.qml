@@ -29,12 +29,11 @@ Item {
             id: headText
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             text: group.title
-            color: Theme.accent
-            font.family: Theme.mono
-            font.pixelSize: Theme.size2xs
-            font.letterSpacing: Theme.trackWidest
+            color: Theme.textMuted
+            font.family: Theme.face
+            font.pixelSize: Theme.sizeXs
         }
-        // A rule running out from the heading: the HUD's own way of saying
+        // A rule running out from the heading, the way a form says
         // "this band belongs together".
         Rectangle {
             anchors { left: headText.right; leftMargin: Theme.space4
@@ -42,7 +41,7 @@ Item {
                       rightMargin: noteText.visible ? Theme.space4 : 0
                       verticalCenter: headText.verticalCenter }
             height: 1
-            color: Theme.hairline
+            color: Theme.line
         }
         Text {
             id: noteText
@@ -50,7 +49,7 @@ Item {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: group.note
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
         }
     }

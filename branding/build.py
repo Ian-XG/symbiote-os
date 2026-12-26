@@ -89,13 +89,11 @@ def icon(size):
     return img
 
 
-def white_mark(size):
-    """For the shell's taskbar, which is still dark: the same mark, in white."""
+def shell_mark(size):
+    """For the shell's launcher button: the bare mark, on glass."""
     mark = spider(size, 0.5)
-    a = np.asarray(mark).copy()
-    a[..., :3] = 255 - a[..., :3]
     img = Image.new("RGBA", (size, size))
-    img.alpha_composite(Image.fromarray(a), ((size - mark.width) // 2, 0))
+    img.alpha_composite(mark, ((size - mark.width) // 2, 0))
     return img
 
 
@@ -195,7 +193,7 @@ def main():
         p.write_text(vector)
         print(p.relative_to(ROOT))
     for s in (64, 128):
-        save(white_mark(s), ROOT / f"shell-qt/assets/symbiote-{s}.png")
+        save(shell_mark(s), ROOT / f"shell-qt/assets/symbiote-{s}.png")
     # isolinux is always 640x480 and starts its menu 12 rows of 16px down.
     save(splash(640, 480, 158, 98, 185),
          BRANDING / "splash-640.png", BINARY / "isolinux/splash.png")

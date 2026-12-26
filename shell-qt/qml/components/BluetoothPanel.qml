@@ -43,13 +43,13 @@ Item {
                 Text {
                     text: "Bluetooth"
                     color: Theme.textBody
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.sizeSm
                 }
                 Text {
                     text: {
                         if (!Bluetooth.present)
-                            return "no adapter"
+                            return "No adapter"
                         var conn = 0
                         for (var i = 0; i < Bluetooth.devices.length; i++)
                             if (Bluetooth.devices[i].connected) conn++
@@ -59,7 +59,7 @@ Item {
                                 : Bluetooth.discovering ? " · scanning" : " · idle")
                     }
                     color: Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                 }
             }
@@ -71,12 +71,12 @@ Item {
 
                 HudButton {
                     visible: Bluetooth.present
-                    text: Bluetooth.powered ? "TURN OFF" : "TURN ON"
+                    text: Bluetooth.powered ? "Turn off" : "Turn on"
                     onClicked: Bluetooth.setPowered(!Bluetooth.powered)
                 }
                 HudButton {
                     visible: Bluetooth.present && Bluetooth.powered
-                    text: Bluetooth.discovering ? "STOP SCAN" : "SCAN"
+                    text: Bluetooth.discovering ? "Stop scan" : "Scan"
                     onClicked: Bluetooth.discovering ? Bluetooth.stopDiscovery()
                                                      : Bluetooth.startDiscovery()
                 }
@@ -85,7 +85,7 @@ Item {
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width; height: 1
-                color: Qt.rgba(1, 1, 1, 0.05)
+                color: Theme.rule
             }
         }
 
@@ -105,7 +105,8 @@ Item {
                 width: parent.width
                 y: Theme.space3
                 height: Bluetooth.pendingNeedsInput ? 96 : 66
-                color: Theme.tint(0.08)
+                radius: Theme.radiusSm
+                color: Theme.tint(0.03)
                 border.width: 1
                 border.color: Theme.accent
 
@@ -126,7 +127,7 @@ Item {
                                                        : "Allow this device to pair?")
                               : "Type this code on the other device"
                         color: Theme.textBody
-                        font.family: Theme.mono
+                        font.family: Theme.face
                         font.pixelSize: Theme.sizeXs
                         wrapMode: Text.WordWrap
                     }
@@ -134,15 +135,14 @@ Item {
                         visible: Bluetooth.pendingCode !== ""
                         text: Bluetooth.pendingCode
                         color: Theme.accent
-                        font.family: Theme.mono
+                        font.family: Theme.face
                         font.pixelSize: Theme.sizeLg
-                        font.letterSpacing: Theme.trackWidest
                     }
                     HudField {
                         id: pinField
                         visible: Bluetooth.pendingNeedsInput
                         width: 180
-                        label: "pin"
+                        label: "PIN"
                         placeholder: Bluetooth.pendingInputNumeric ? "digits" : "code"
                         numeric: Bluetooth.pendingInputNumeric
                         maximumLength: 16
@@ -157,17 +157,17 @@ Item {
 
                     HudButton {
                         visible: Bluetooth.pendingNeedsInput
-                        text: "SEND"
+                        text: "Send"
                         onClicked: Bluetooth.submitPairingCode(pinField.text)
                     }
                     HudButton {
                         visible: Bluetooth.pendingNeedsAnswer
-                        text: "CONFIRM"
+                        text: "Confirm"
                         onClicked: Bluetooth.confirmPairing(true)
                     }
                     HudButton {
                         visible: Bluetooth.pendingNeedsAnswer || Bluetooth.pendingNeedsInput
-                        text: "REJECT"
+                        text: "Reject"
                         danger: true
                         onClicked: {
                             if (Bluetooth.pendingNeedsInput) Bluetooth.submitPairingCode("")
@@ -190,15 +190,14 @@ Item {
                 width: parent.width
                 y: Theme.space3
                 height: btErr.implicitHeight + 20
-                color: Qt.rgba(1, 0.09, 0.27, 0.08)
-                border.width: 1
-                border.color: Theme.alert
+                radius: Theme.radiusSm
+                color: Theme.accent
                 Text {
                     id: btErr
                     anchors { fill: parent; margins: 10 }
                     text: Bluetooth.lastError
-                    color: Theme.alert
-                    font.family: Theme.mono
+                    color: Theme.paper
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35
@@ -217,7 +216,7 @@ Item {
                 + "Macs need a Broadcom blob that Debian cannot redistribute; "
                 + "a USB dongle works without it."
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeXs
             wrapMode: Text.WordWrap
         }
@@ -227,9 +226,9 @@ Item {
                      && Bluetooth.devices.length === 0
             width: parent.width
             topPadding: 18
-            text: "Nothing found yet. Press SCAN, and put the device into pairing mode."
+            text: "Nothing found yet. Press Scan, and put the device into pairing mode."
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeXs
             wrapMode: Text.WordWrap
         }
@@ -269,19 +268,20 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
+                        radius: Theme.radiusSm
                         color: devRow.isSel ? Theme.tint(0.09)
                              : devHover.hovered ? Theme.tint(0.05) : "transparent"
                         Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
                     }
                     Rectangle {
                         visible: devRow.modelData.connected
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: 2
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                        width: 4; height: 4
                         color: Theme.accent
                     }
 
                     Row {
-                        anchors { left: parent.left; leftMargin: Theme.space3
+                        anchors { left: parent.left; leftMargin: Theme.space4
                                   verticalCenter: parent.verticalCenter }
                         spacing: Theme.space3
 
@@ -294,17 +294,17 @@ Item {
                                 model: 4
                                 Rectangle {
                                     required property int index
-                                    width: 3
-                                    height: 4 + index * 3
+                                    width: 2
+                                    height: 3 + index * 3
                                     anchors.bottom: parent.bottom
                                     color: {
                                         if (devRow.modelData.rssi === undefined
                                             || devRow.modelData.rssi === null)
-                                            return Theme.line
+                                            return Theme.tint(0.18)
                                         var q = Math.max(0, Math.min(100,
                                                     2 * (devRow.modelData.rssi + 100)))
                                         return index < Math.max(1, Math.ceil(q / 25))
-                                               ? Theme.accent : Theme.line
+                                               ? Theme.accent : Theme.tint(0.18)
                                     }
                                 }
                             }
@@ -312,7 +312,7 @@ Item {
                         Text {
                             text: devRow.modelData.name
                             color: devRow.modelData.connected ? Theme.accent : Theme.textBody
-                            font.family: Theme.mono
+                            font.family: Theme.face
                             font.pixelSize: Theme.sizeXs
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -320,18 +320,18 @@ Item {
                             visible: devRow.modelData.paired && !devRow.modelData.connected
                             anchors.verticalCenter: parent.verticalCenter
                             width: pairedTag.implicitWidth + 10
-                            height: 14
+                            height: 15
+                            radius: 7
                             color: "transparent"
                             border.width: 1
                             border.color: Theme.line
                             Text {
                                 id: pairedTag
                                 anchors.centerIn: parent
-                                text: "PAIRED"
+                                text: "Paired"
                                 color: Theme.textMuted
-                                font.family: Theme.mono
-                                font.pixelSize: 7
-                                font.letterSpacing: 0.8
+                                font.family: Theme.face
+                                font.pixelSize: Theme.size2xs
                             }
                         }
                     }
@@ -343,21 +343,21 @@ Item {
                         Text {
                             text: devRow.modelData.icon || "device"
                             color: Theme.textMuted
-                            font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                            font.family: Theme.face; font.pixelSize: Theme.size2xs
                         }
                         Text {
                             text: (devRow.modelData.rssi === undefined
                                    || devRow.modelData.rssi === null)
                                   ? "—" : devRow.modelData.rssi + " dBm"
                             color: Theme.textMuted
-                            font.family: Theme.mono; font.pixelSize: Theme.size2xs
+                            font.family: Theme.face; font.pixelSize: Theme.size2xs
                         }
                     }
 
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width; height: 1
-                        color: Qt.rgba(1, 1, 1, 0.04)
+                        color: Theme.rule
                     }
                 }
 
@@ -375,7 +375,7 @@ Item {
                                   verticalCenter: parent.verticalCenter }
                         text: devRow.modelData.address
                         color: Theme.textMuted
-                        font.family: Theme.mono
+                        font.family: Theme.face
                         font.pixelSize: Theme.size2xs
                     }
 
@@ -389,21 +389,21 @@ Item {
                            and a device you can use. */
                         HudButton {
                             visible: !devRow.modelData.connected
-                            text: "CONNECT"
+                            text: "Connect"
                             busy: devRow.working
-                            busyText: devRow.modelData.paired ? "CONNECTING…" : "PAIRING…"
+                            busyText: devRow.modelData.paired ? "Connecting…" : "Pairing…"
                             onClicked: Bluetooth.connectDevice(devRow.modelData.path)
                         }
                         HudButton {
                             visible: devRow.modelData.connected
-                            text: "DISCONNECT"
+                            text: "Disconnect"
                             busy: devRow.working
                             busyText: "…"
                             onClicked: Bluetooth.disconnectDevice(devRow.modelData.path)
                         }
                         HudButton {
                             visible: devRow.modelData.paired
-                            text: "FORGET"
+                            text: "Forget"
                             danger: true
                             onClicked: {
                                 root.selected = ""

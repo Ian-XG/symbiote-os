@@ -3,7 +3,7 @@ import Symbiote
 
 /* A text field: the search box, the Wi-Fi passphrase, the pairing PIN.
    Three hand-built copies of this existed, and only one of them showed a
-   placeholder, which is why the Wi-Fi password box was an unlabelled black
+   placeholder, which is why the Wi-Fi password box was an unlabelled empty
    rectangle unless you already knew what it was for. */
 Item {
     id: field
@@ -32,11 +32,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.surfaceSunk
+        radius: height / 2
+        color: Theme.sunk
         border.width: 1
         border.color: !field.enabled ? Theme.line
                     : input.activeFocus ? Theme.accent
-                    : hover.hovered ? Theme.textMuted : Theme.line
+                    : hover.hovered ? Theme.hairline : Theme.line
         Behavior on border.color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }
     }
 
@@ -45,21 +46,20 @@ Item {
 
     /* The prompt, and it must not look like content.
      *
-     * It was drawn in the accent green at the input's own size and family, so
+     * It was drawn in the input's own colour, size and family, so
      * the launcher's box read as though someone had already typed "search"
      * into it, with the placeholder trailing after the caret. A field that
      * appears to hold text you did not enter is a field you have to clear
-     * before you trust it. Muted, smaller, tracked out, and fenced off with a
+     * before you trust it. Muted, smaller, and fenced off with a
      * rule: unmistakably part of the frame rather than part of the value. */
     Text {
         id: tag
         visible: field.label !== ""
-        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-        text: field.label.toUpperCase()
+        anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter }
+        text: field.label
         color: Theme.textMuted
-        font.family: Theme.mono
+        font.family: Theme.face
         font.pixelSize: Theme.size2xs
-        font.letterSpacing: Theme.trackWide
     }
 
     Rectangle {
@@ -75,14 +75,14 @@ Item {
         id: input
         enabled: field.enabled
         anchors { left: tag.visible ? tagRule.right : parent.left
-                  leftMargin: tag.visible ? 9 : 10
-                  right: parent.right; rightMargin: 10
+                  leftMargin: tag.visible ? 9 : 13
+                  right: parent.right; rightMargin: 13
                   verticalCenter: parent.verticalCenter }
         echoMode: field.password ? TextInput.Password : TextInput.Normal
         color: Theme.accent
-        selectionColor: Theme.tint(0.35)
-        selectedTextColor: Theme.bgVoid
-        font.family: Theme.mono
+        selectionColor: Theme.accent
+        selectedTextColor: Theme.paper
+        font.family: Theme.face
         font.pixelSize: Theme.sizeSm
         maximumLength: field.maximumLength
         validator: field.numeric ? digits : null
@@ -99,7 +99,7 @@ Item {
         anchors { left: input.left; verticalCenter: parent.verticalCenter }
         text: field.placeholder
         color: Theme.textMuted
-        font.family: Theme.mono
+        font.family: Theme.face
         font.pixelSize: Theme.sizeSm
     }
 }

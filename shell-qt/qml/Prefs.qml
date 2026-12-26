@@ -19,11 +19,11 @@ QtObject {
 
     Component.onCompleted: {
         scanline   = Store.value("appearance/scanline",  scanline)
-        grid       = Store.value("appearance/grid",      grid)
-        vignette   = Store.value("appearance/vignette",  vignette)
         spin       = Store.value("appearance/spin",      spin)
         scaleMode  = Store.value("appearance/scaleMode", scaleMode)
-        holoDetail = Store.value("appearance/holoDetail", holoDetail)
+        spider     = Store.value("appearance/spider",    spider)
+        effects    = Store.value("appearance/effects",   effects)
+        look       = Store.value("appearance/look",      look)
         clock24    = Store.value("system/clock24",       clock24)
         seconds    = Store.value("system/seconds",       seconds)
         motion     = Store.value("appearance/motion",    motion)
@@ -41,11 +41,11 @@ QtObject {
     }
 
     onScanlineChanged:   if (loaded) Store.setValue("appearance/scanline", scanline)
-    onGridChanged:       if (loaded) Store.setValue("appearance/grid", grid)
-    onVignetteChanged:   if (loaded) Store.setValue("appearance/vignette", vignette)
     onSpinChanged:       if (loaded) Store.setValue("appearance/spin", spin)
     onScaleModeChanged:  if (loaded) Store.setValue("appearance/scaleMode", scaleMode)
-    onHoloDetailChanged: if (loaded) Store.setValue("appearance/holoDetail", holoDetail)
+    onSpiderChanged:     if (loaded) Store.setValue("appearance/spider", spider)
+    onEffectsChanged:    if (loaded) Store.setValue("appearance/effects", effects)
+    onLookChanged:       if (loaded) Store.setValue("appearance/look", look)
     onClock24Changed:    if (loaded) Store.setValue("system/clock24", clock24)
     onSecondsChanged:    if (loaded) Store.setValue("system/seconds", seconds)
     onMotionChanged:     if (loaded) Store.setValue("appearance/motion", motion)
@@ -56,22 +56,35 @@ QtObject {
     onTaskbarLabelsChanged: if (loaded) Store.setValue("layout/taskbarLabels", taskbarLabels)
 
     // Appearance
+    /** The television signal: scan lines, static, grain. Off is plain white. */
     property bool scanline: true
-    property bool grid: true
-    property bool vignette: true
 
-    /* Permission to animate the hologram, not a command to. It still stops
-       when a window covers it or the machine is on battery — the process panel
-       measured that animation costing a full core under Electron. */
+    property bool spider: true
+    /* Permission to move, not a command to. It still stops when something
+       covers it. */
     property bool spin: true
 
-    /* How much of the mass to draw: "auto" | "full" | "reduced" | "off".
-       Auto means full with a GPU and reduced without, which is right for the
-       machines measured — but the hologram is two thirds of the shell's CPU
-       under software rasterisation, and unseen hardware may need it lower
-       still. Exposed for the same reason as scaleMode: a wrong guess should
-       cost a click, not a rebuild. */
-    property string holoDetail: "auto"
+    /* "auto" | "full" | "light". Light is what a machine with no GPU gets:
+       translucent panels instead of refracting ones, and a still signal. Auto
+       is right for the machines measured; exposed for the same reason as
+       scaleMode, that a wrong guess should cost a click and not a rebuild.
+       Full cannot conjure up shaders, so without a GPU it is still light. */
+    property string effects: "auto"
+
+    /* One choice instead of four sliders: how clear the glass is, how hard its
+       edge bends, how strong the scan lines are and how much static there is. */
+    property string look: "signal"
+    readonly property var looks: ({
+        clean:     { clarity: 0.95, refraction: 0.45, texture: 0.20, grain: 0.12 },
+        signal:    { clarity: 0.82, refraction: 0.60, texture: 0.45, grain: 0.26 },
+        broadcast: { clarity: 0.72, refraction: 0.80, texture: 0.85, grain: 0.60 },
+        frosted:   { clarity: 0.15, refraction: 0.70, texture: 0.30, grain: 0.20 }
+    })
+    readonly property var lookNow: looks[look] || looks.signal
+    readonly property real clarity: lookNow.clarity
+    readonly property real refraction: lookNow.refraction
+    readonly property real texture: lookNow.texture
+    readonly property real grain: lookNow.grain
 
     /* "auto" defers to the density heuristic in main.cpp; a number overrides
        it. Exposed because a wrong guess on unseen hardware would otherwise
@@ -84,7 +97,7 @@ QtObject {
      * vestibular sensitivity needs and also what a machine rasterising every
      * frame in software wants. Off is instant. This is a real switch, not a
      * politeness: the transitions are the most expensive thing the shell draws
-     * after the hologram. */
+     * after the ground. */
     property string motion: "full"
 
     readonly property bool motionOn: motion !== "off"
@@ -118,8 +131,8 @@ QtObject {
        horizontal bar carries the clock and the tray inline and needs the
        height; a vertical one stacks them and does not. */
     readonly property int taskbarBase: taskbarVertical
-        ? (taskbarSize === "compact" ? 44 : taskbarSize === "large" ? 60 : 52)
-        : (taskbarSize === "compact" ? 54 : taskbarSize === "large" ? 88 : 72)
+        ? (taskbarSize === "compact" ? 48 : taskbarSize === "large" ? 64 : 56)
+        : (taskbarSize === "compact" ? 50 : taskbarSize === "large" ? 72 : 60)
 
     /* Extra width a vertical bar takes to write app and window names in.
        Narrower than before, and only when asked for: the labels are an option
@@ -141,7 +154,7 @@ QtObject {
      * `kind` and `category` are what the launcher sorts on, and they mean the
      * same here as they do for a discovered entry: an app is something you
      * use, a tool is something you point at a target. The categories are
-     * Kali's, so that a tool found here and a tool found on PATH land in the
+     * the attack phases in AppLauncher.cpp, so that a tool found here and a tool found on PATH land in the
      * same drawer. */
     readonly property var apps: [
         /* No iconName. The file manager happens to be Nautilus, but what the
@@ -152,17 +165,17 @@ QtObject {
            to the glyph. Installing the SVG plugin fixed the decoding and the
            blue GNOME icon appeared in the dock, looking like a regression
            because it was one. */
-        { id: "files",    glyph: "files",    title: "FILE MANAGER", short: "FILES",    code: "FS_00",  kind: "app",  category: "" },
-        { id: "terminal", glyph: "terminal", title: "TERMINAL",     short: "TERMINAL", code: "TTY_04", kind: "app",  category: "" },
-        { id: "browser",  glyph: "browser",  title: "FIREFOX",      short: "FIREFOX",  code: "NET_01", kind: "app",  category: "", iconName: "firefox-esr" },
-        { id: "settings", glyph: "settings", title: "SETTINGS",     short: "SETTINGS", code: "SYS_02", kind: "app",  category: "" },
-        { id: "trash",    glyph: "trash",    title: "TRASH",        short: "TRASH",    code: "BIN_03", kind: "app",  category: "" },
-        { id: "monitor",  glyph: "pulse",    title: "MONITOR",      short: "MONITOR",  code: "DEF_21", kind: "app",  category: "" },
-        { id: "install",  glyph: "install",  title: "INSTALL SYSTEM", short: "INSTALL", code: "SYS_09", kind: "app", category: "" },
-        { id: "nmap",     glyph: "radar",    title: "NETWORK SCAN", short: "SCAN",     code: "REC_10", kind: "tool", category: "RECON" },
-        { id: "vuln",     glyph: "bug",      title: "VULN SCANNER", short: "VULN",     code: "REC_11", kind: "tool", category: "VULNERABILITY" },
-        { id: "firewall", glyph: "shield",   title: "FIREWALL",     short: "FIREWALL", code: "DEF_20", kind: "tool", category: "DEFENSE" },
-        { id: "pentai",   glyph: "agent",    title: "PENTAI",       short: "PENTAI",   code: "AI_30",  kind: "tool", category: "ASSISTANT" }
+        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "" },
+        { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "" },
+        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", iconName: "firefox-esr" },
+        { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
+        { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
+        { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
+        { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "" },
+        { id: "nmap",     glyph: "radar",    title: "Network scan", short: "Scan",     code: "REC_10", kind: "tool", category: "Reconnaissance" },
+        { id: "vuln",     glyph: "bug",      title: "Vuln scanner", short: "Vuln",     code: "REC_11", kind: "tool", category: "Reconnaissance" },
+        { id: "firewall", glyph: "shield",   title: "Firewall",     short: "Firewall", code: "DEF_20", kind: "tool", category: "Defense" },
+        { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" }
     ]
 
     /* Resolved once. Entries without an iconName, or whose icon the theme does

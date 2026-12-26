@@ -7,9 +7,9 @@ project(symbiote-shell-qt VERSION 0.1 LANGUAGES C CXX)
 # Qt6 + QML instead of Electron.
 #
 # The Electron shell needed ~550 MB across two processes and pinned a core to
-# animate the hologram, because the browser re-rasterises vector paths as they
-# move. Qt Quick uploads the same geometry to the GPU once and animates it with
-# a matrix, which is what this UI actually needs.
+# animate the desktop, because the browser re-rasterises what moves. Qt Quick
+# uploads it to the GPU once and animates it with a matrix, which is what this UI
+# actually needs.
 #
 # QtDBus also replaces dbus-next, removing the native usocket module that never
 # built against current Node.
@@ -18,7 +18,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus ShaderTools)
 
 # ── Wayland: what windows are open ─────────────────────────────────────────
 # The taskbar could only ever show what had been pinned to it, because nothing
@@ -67,6 +67,7 @@ qt_add_executable(symbiote-shell-qt
     src/BluetoothAgent.cpp
     src/PacedAnimationDriver.h
     src/PowerActions.h
+    src/PixelIcons.h
     src/PrefsStore.h
     src/ToplevelManager.cpp
     src/MediaService.cpp
@@ -83,9 +84,8 @@ qt_add_executable(symbiote-shell-qt
 # the root, and the engine reported: Module "Symbiote" contains no type named
 # "Main". QT_RESOURCE_ALIAS flattens them so every component is a type of the
 # module regardless of where its source lives on disk.
-# The mass as a bitmap, for the launcher button. Everything else in the shell
-# is drawn; this one is the product's own mark and is not something to redraw
-# in line art.
+# The mark for the launcher button, the spider in the pieces it walks with, and
+# one strip of static for machines that cannot generate their own.
 qt_add_resources(symbiote-shell-qt "assets"
     PREFIX "/assets"
     # Without BASE the paths keep their directory and land at
@@ -95,14 +95,35 @@ qt_add_resources(symbiote-shell-qt "assets"
     FILES
         assets/symbiote-64.png
         assets/symbiote-128.png
+        assets/static.png
+        assets/spider/body.png
+        assets/spider/leg-0.png
+        assets/spider/leg-1.png
+        assets/spider/leg-2.png
+)
+
+# The signal behind the desktop and the glass in front of it. Compiled here, for
+# every graphics API Qt might pick, rather than on the machine at start.
+qt_add_shaders(symbiote-shell-qt "shaders"
+    PREFIX "/shaders"
+    BASE "shaders"
+    FILES
+        shaders/ground.frag
+        shaders/glass.frag
 )
 
 set(SYMBIOTE_QML
     qml/Main.qml
     qml/Theme.qml
     qml/Prefs.qml
+    qml/Fx.qml
+    qml/components/Ground.qml
+    qml/components/Spider.qml
+    qml/components/Glass.qml
+    qml/components/ScanFill.qml
+    qml/components/Sparks.qml
+    qml/components/StateTag.qml
     qml/components/Panel.qml
-    qml/components/Brackets.qml
     qml/components/GlyphIcon.qml
     qml/components/AppLauncher.qml
     qml/components/BluetoothPanel.qml
@@ -118,7 +139,6 @@ set(SYMBIOTE_QML
     qml/components/StatusList.qml
     qml/components/ProcessList.qml
     qml/components/Waveform.qml
-    qml/components/Hologram.qml
     qml/components/DesktopIcons.qml
     qml/components/Taskbar.qml
     qml/components/SettingsWindow.qml
@@ -141,6 +161,7 @@ endforeach()
 # Theme is `pragma Singleton`; without this the engine refuses to resolve it.
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Prefs.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Fx.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(symbiote-shell-qt
     URI Symbiote

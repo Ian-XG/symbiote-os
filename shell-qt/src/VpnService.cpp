@@ -96,8 +96,8 @@ void VpnService::refresh()
         QVariantMap row;
         row["name"] = f[0];
         row["uuid"] = f[1];
-        row["type"] = (type == QLatin1String("wireguard")) ? QStringLiteral("WIREGUARD")
-                                                           : QStringLiteral("OPENVPN");
+        row["type"] = (type == QLatin1String("wireguard")) ? QStringLiteral("WireGuard")
+                                                           : QStringLiteral("OpenVPN");
         const bool up = (f[3] == QLatin1String("yes"));
         row["active"] = up;
         if (up)

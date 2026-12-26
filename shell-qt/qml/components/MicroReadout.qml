@@ -21,12 +21,13 @@ Item {
     property string code: ""
     property string label: ""
     property string value: ""
-    property int filled: 0
-    property int segments: 8
+    /** 0..100. Drawn as a row of ticks, the filled part twice as thick. */
+    property real level: 0
+    property int segments: 24
     property bool critical: false
     property bool compact: true
     /* False when there is no reading at all -- no sensor, no such device.
-     * "NO SENSOR" was drawn in the same accent green as "41°C" and sat over a
+     * "No sensor" was drawn in the same ink as "41°C" and sat over a
      * full eight-segment meter reading zero, so an absent sensor looked like a
      * cold one: a healthy number and a bar at the bottom of its range. An
      * absence is not a measurement and should not be dressed as one. */
@@ -49,20 +50,17 @@ Item {
 
             Text {
                 id: nameText
-                anchors { left: parent.left; baseline: valueText.baseline }
+                anchors { left: parent.left; verticalCenter: valueText.verticalCenter }
                 text: root.label
                 color: root.critical ? Theme.alert : Theme.textBody
-                font.family: Theme.mono
-                font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
+                font.family: Theme.face
+                font.pixelSize: Theme.sizeXs
             }
-            Text {
+            StateTag {
                 id: valueText
                 anchors { right: parent.right; top: parent.top }
                 text: root.value
-                color: root.known ? root.tint : Theme.textMuted
-                font.family: Theme.mono
-                font.pixelSize: Theme.sizeSm
+                state_: !root.known ? "idle" : root.critical ? "critical" : "ok"
             }
         }
 
@@ -72,7 +70,7 @@ Item {
             visible: root.code !== ""
             text: root.code
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
             elide: Text.ElideRight
         }
@@ -80,19 +78,23 @@ Item {
         Row {
             width: parent.width
             visible: root.known
-            spacing: 2
+            spacing: (root.width - root.segments) / (root.segments - 1)
             topPadding: 2
             Repeater {
                 model: root.segments
                 Rectangle {
-                    width: (root.width - (root.segments - 1) * 2) / root.segments
-                    height: root.compact ? 3 : 4
-                    /* The empty track was Theme.line, which is very nearly the
-                       background: a meter reading 1 of 8 looked like a single
-                       floating dash rather than a bar with one segment lit.
-                       A faint accent wash keeps the full length visible, so
-                       the filled part is read as a proportion. */
-                    color: index < root.filled ? root.tint : Theme.tint(0.10)
+                    required property int index
+                    readonly property bool on: index < Math.round(root.level / 100 * root.segments)
+                    width: 1
+                    height: 6
+                    color: on ? Theme.accent : Theme.tint(0.18)
+                    // The empty ticks stay on the board, so what is filled is
+                    // read as a share of something.
+                    Rectangle {
+                        visible: parent.on
+                        x: 0; y: 0; width: 2; height: parent.height
+                        color: Theme.accent
+                    }
                 }
             }
         }

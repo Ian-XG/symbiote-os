@@ -79,7 +79,7 @@ QVariantMap SecurityMonitor::medium()
     }
 
     if (!sawCounter)
-        return row(QStringLiteral("Boot medium"), QStringLiteral("NOT REPORTED"),
+        return row(QStringLiteral("Boot medium"), QStringLiteral("Not reported"),
                    QStringLiteral("idle"));
 
     /* Baselined at first sample. What matters is not how many errors a device
@@ -88,17 +88,17 @@ QVariantMap SecurityMonitor::medium()
        stopped is fine. */
     if (m_mediumBaseline < 0) {
         m_mediumBaseline = total;
-        return row(QStringLiteral("Boot medium"), QStringLiteral("HEALTHY"),
+        return row(QStringLiteral("Boot medium"), QStringLiteral("Healthy"),
                    QStringLiteral("ok"));
     }
 
     const qint64 since = total - m_mediumBaseline;
     if (since <= 0)
-        return row(QStringLiteral("Boot medium"), QStringLiteral("HEALTHY"),
+        return row(QStringLiteral("Boot medium"), QStringLiteral("Healthy"),
                    QStringLiteral("ok"));
 
     return row(QStringLiteral("Boot medium"),
-               QStringLiteral("%1 READ ERRORS").arg(since),
+               QStringLiteral("%1 read errors").arg(since),
                QStringLiteral("critical"));
 }
 
@@ -111,7 +111,7 @@ SecurityMonitor::SecurityMonitor(QObject *parent) : QObject(parent)
 
 /* Ask systemd, not the kernel.
  *
- * This row reported "NOT RUNNING" on every boot the shell has ever had, and it
+ * This row reported "Not running" on every boot the shell has ever had, and it
  * was never looking at the firewall: reading the nftables ruleset needs
  * CAP_NET_ADMIN, and the shell runs as an ordinary user. `nft list ruleset`
  * returned "Operation not permitted", the code saw empty output, and printed
@@ -155,18 +155,18 @@ QVariantMap SecurityMonitor::firewall()
             continue;
 
         const QString value = active.value().toString();
-        const QString name = unit.section(QLatin1Char('.'), 0, 0).toUpper();
+        const QString name = unit.section(QLatin1Char('.'), 0, 0);
         if (value == QLatin1String("active"))
-            return row("Firewall", QStringLiteral("ACTIVE · %1").arg(name), "ok");
+            return row("Firewall", QStringLiteral("Active · %1").arg(name), "ok");
         if (value == QLatin1String("activating"))
-            return row("Firewall", QStringLiteral("STARTING · %1").arg(name), "attention");
-        return row("Firewall", QStringLiteral("%1 · %2").arg(value.toUpper(), name), "critical");
+            return row("Firewall", QStringLiteral("Starting · %1").arg(name), "attention");
+        return row("Firewall", QStringLiteral("%1 · %2").arg(value, name), "critical");
     }
 
     /* Distinguish "no firewall" from "could not ask". Claiming the machine is
        exposed because the bus was unreachable is the mistake this replaced. */
-    return reachedSystemd ? row("Firewall", "NOT RUNNING", "critical")
-                          : row("Firewall", "UNKNOWN", "idle");
+    return reachedSystemd ? row("Firewall", "Not running", "critical")
+                          : row("Firewall", "Unknown", "idle");
 }
 
 QVariantMap SecurityMonitor::vpn()
@@ -180,10 +180,10 @@ QVariantMap SecurityMonitor::vpn()
         if (f.open(QIODevice::ReadOnly)) {
             const QString st = QString::fromUtf8(f.readAll()).trimmed();
             if (st == "up" || st == "unknown")
-                return row("VPN", QString("UP (%1)").arg(n), "ok");
+                return row("VPN", QString("Up (%1)").arg(n), "ok");
         }
     }
-    return row("VPN", "NOT CONNECTED", "idle");
+    return row("VPN", "Not connected", "idle");
 }
 
 QVariantMap SecurityMonitor::encryption()
@@ -193,10 +193,10 @@ QVariantMap SecurityMonitor::encryption()
         QFile f(blocks.filePath(b) + "/dm/uuid");
         if (f.open(QIODevice::ReadOnly)
             && QString::fromUtf8(f.readAll()).startsWith("CRYPT-"))
-            return row("Disk encryption", "ON (LUKS)", "ok");
+            return row("Disk encryption", "On (LUKS)", "ok");
     }
     // A live image runs from squashfs; there is nothing to encrypt yet.
-    return row("Disk encryption", "OFF", "idle");
+    return row("Disk encryption", "Off", "idle");
 }
 
 /* How stale apt's package lists are, in days, or -1 when there are none.
@@ -266,11 +266,11 @@ QVariantMap SecurityMonitor::apparmor()
             }
             if (avail && enf >= 0) {
                 if (enf > 0)
-                    return row("AppArmor", QStringLiteral("%1 ENFORCING").arg(enf), "ok");
+                    return row("AppArmor", QStringLiteral("%1 enforcing").arg(enf), "ok");
                 if (comp > 0)
                     return row("AppArmor",
-                               QStringLiteral("%1 COMPLAIN ONLY").arg(comp), "attention");
-                return row("AppArmor", "NO PROFILES", "attention");
+                               QStringLiteral("%1 complain only").arg(comp), "attention");
+                return row("AppArmor", "No profiles", "attention");
             }
         }
 
@@ -281,11 +281,11 @@ QVariantMap SecurityMonitor::apparmor()
         if (en.open(QIODevice::ReadOnly | QIODevice::Text)) {
             const QString v = QString::fromLatin1(en.readAll()).trimmed();
             if (v.startsWith(QLatin1Char('Y')) || v.startsWith(QLatin1Char('1')))
-                return row("AppArmor", "ON · COUNT NEEDS ROOT", "ok");
+                return row("AppArmor", "On · count needs root", "ok");
         }
         /* No AppArmor in this kernel, or securityfs is not mounted. Nothing is
            confined, and nobody turned it off, so this is not an alarm. */
-        return row("AppArmor", "NOT AVAILABLE", "idle");
+        return row("AppArmor", "Not available", "idle");
     }
 
     int enforce = 0, complain = 0;
@@ -299,10 +299,10 @@ QVariantMap SecurityMonitor::apparmor()
     }
 
     if (enforce == 0 && complain == 0)
-        return row("AppArmor", "NO PROFILES", "attention");
+        return row("AppArmor", "No profiles", "attention");
     if (enforce == 0)
-        return row("AppArmor", QStringLiteral("%1 COMPLAIN ONLY").arg(complain), "attention");
-    return row("AppArmor", QStringLiteral("%1 ENFORCING").arg(enforce), "ok");
+        return row("AppArmor", QStringLiteral("%1 complain only").arg(complain), "attention");
+    return row("AppArmor", QStringLiteral("%1 enforcing").arg(enforce), "ok");
 }
 
 QVariantMap SecurityMonitor::updates()
@@ -314,18 +314,18 @@ QVariantMap SecurityMonitor::updates()
 
     const QString out = run("apt-get", {"-s", "-o", "Debug::NoLocking=1", "upgrade"}, 15000);
     if (out.isEmpty()) {
-        m_updateCache = row("Updates", "UNKNOWN", "idle");
+        m_updateCache = row("Updates", "Unknown", "idle");
     } else {
         const int n = out.count(QRegularExpression("^Inst ", QRegularExpression::MultilineOption));
         if (n > 0) {
-            m_updateCache = row("Updates", QString("%1 PENDING").arg(n), "attention");
+            m_updateCache = row("Updates", QString("%1 pending").arg(n), "attention");
         } else {
             /* Zero pending is only as good as the catalogue it was measured
                against, and on a live image that catalogue is frozen at build
                time. apt compares what is installed against /var/lib/apt/lists,
                which is written once when the image is made and never again
                unless somebody runs apt update. So an image three months old
-               says "UP TO DATE" with total confidence while three months of
+               says "Up to date" with total confidence while three months of
                security updates exist -- true on the day it was built and
                quietly false afterwards, which is the worst way for a security
                panel to be wrong.
@@ -344,11 +344,11 @@ QVariantMap SecurityMonitor::updates()
                  * meaningless. UNKNOWN was honest and read like a
                  * malfunction; this says what is missing, which is also what
                  * to do about it -- apt update, and the row starts answering. */
-                m_updateCache = row("Updates", "NO PACKAGE LISTS", "attention");
+                m_updateCache = row("Updates", "No package lists", "attention");
             } else if (days <= 7) {
-                m_updateCache = row("Updates", "UP TO DATE", "ok");
+                m_updateCache = row("Updates", "Up to date", "ok");
             } else {
-                m_updateCache = row("Updates", QString("LISTS %1d OLD").arg(days),
+                m_updateCache = row("Updates", QString("Lists %1d old").arg(days),
                                     "attention");
             }
         }
@@ -361,7 +361,7 @@ QVariantMap SecurityMonitor::ports()
 {
     QFile f(QStringLiteral("/proc/net/tcp"));
     if (!f.open(QIODevice::ReadOnly))
-        return row("Open ports", "UNKNOWN", "idle");
+        return row("Open ports", "Unknown", "idle");
 
     int open = 0;
     const QStringList lines = QString::fromUtf8(f.readAll()).split('\n');
@@ -375,8 +375,8 @@ QVariantMap SecurityMonitor::ports()
         if (fields[1].section(':', 0, 0) == QLatin1String("00000000"))
             ++open;                                  // bound to all interfaces
     }
-    return open == 0 ? row("Open ports", "NONE EXPOSED", "ok")
-                     : row("Open ports", QString("%1 LISTENING").arg(open), "attention");
+    return open == 0 ? row("Open ports", "None exposed", "ok")
+                     : row("Open ports", QString("%1 listening").arg(open), "attention");
 }
 
 void SecurityMonitor::sample()

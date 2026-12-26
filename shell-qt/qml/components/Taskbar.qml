@@ -17,10 +17,13 @@ import Symbiote
  * pixels to spare in neither direction, and 72 of them at the bottom is a real
  * cost; on the side it is width, of which there is plenty.
  *
- * So the bar is three zones — launcher and pinned, then windows, then the tray
+ * So the bar is three pieces of glass — launcher and pinned, then windows, then the tray
  * — laid out along whichever axis it is on. The window zone takes what is left
  * after the two fixed ends and scrolls inside itself. It cannot be covered,
  * because nothing is on top of it.
+ *
+ * There is no strip behind them. The desktop runs to the edge of the screen and
+ * each piece floats on it, as wide as what it holds.
  */
 Item {
     id: root
@@ -137,42 +140,58 @@ Item {
         Windows.activate(group.wins[(focused + 1) % group.count].key)
     }
 
-    readonly property int cell: Math.round(root.band * 0.64)
-    readonly property int iconSize: Math.max(16, Math.round(cell * 0.46))
+    readonly property int cell: Math.round(root.band * 0.60)
+    readonly property int iconSize: Math.max(18, Math.round(cell * 0.6))
 
-    // ── the bar itself ─────────────────────────────────────────
-    Rectangle {
-        anchors.fill: parent
-        /* A near-black base carrying a faint accent tint, rather than one
-           hand-mixed dark green — which stayed green in blue mode. The base
-           does the separating from the desktop; the tint only colours it. */
-        color: Qt.rgba(0, 0, 0, 0.72)
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.tint(0.05)
+    /** From the screen edge to the glass, on every side. */
+    readonly property int gap: 6
+    /** Across the bar: the thickness of the glass itself. */
+    readonly property int depth: thickness - gap * 2
+
+    // ── the name of what is under the pointer ──────────────────
+    property Item tipFor: null
+    property string tipText: ""
+    function tip(item, text) { tipFor = item; tipText = text }
+    function untip(item) { if (tipFor === item) tipFor = null }
+
+    Item {
+        id: tipBox
+        readonly property point at: root.tipFor
+            ? root.tipFor.mapToItem(root, root.tipFor.width / 2, root.tipFor.height / 2)
+            : Qt.point(0, 0)
+        visible: opacity > 0
+        opacity: root.tipFor && root.tipText !== "" ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
+        width: tipLabel.implicitWidth + 22
+        height: 24
+        x: Math.round(root.edge === "left" ? root.width + 4
+                    : root.edge === "right" ? -width - 4
+                    : Math.max(root.gap, Math.min(root.width - width - root.gap, at.x - width / 2)))
+        y: Math.round(root.edge === "top" ? root.height + 2
+                    : root.edge === "bottom" ? -height - 2
+                    : at.y - height / 2)
+        Glass { radius: 12; clarity: Math.min(0.5, Prefs.clarity) }
+        Text {
+            id: tipLabel
+            anchors.centerIn: parent
+            text: root.tipText
+            color: Theme.textBody
+            font.family: Theme.face
+            font.pixelSize: Theme.sizeXs
         }
-    }
-    // The hairline goes on whichever side faces the desktop.
-    Rectangle {
-        color: Theme.hairline
-        width: root.vertical ? 1 : root.width
-        height: root.vertical ? root.height : 1
-        /* Plain coordinates. Four anchors that switch on the edge is the
-           pattern that made the bar itself cover the screen when it moved;
-           the same pattern here would have painted a hairline the size of
-           the desktop across everything. */
-        x: root.edge === "left" ? root.width - 1 : 0
-        y: root.edge === "top" ? root.height - 1 : 0
     }
 
     // ── zone one: the mark, then what is pinned ────────────────
     Item {
         id: leadZone
         // Always the near corner, so this needs no anchors at all.
-        x: 0
-        y: 0
-        width: root.vertical ? root.thickness : lead.width + 22
-        height: root.vertical ? lead.height + 20 : root.thickness
+        x: root.gap
+        y: root.gap
+        width: root.vertical ? root.depth : lead.width + 16
+        height: root.vertical ? lead.height + 16 : root.depth
+
+        Glass { radius: Theme.radius }
+        HoverHandler { id: leadHover }
 
         Grid {
             id: lead
@@ -187,7 +206,7 @@ Item {
                itself, which QML resolves by leaving x wherever it happened to
                be — so after a move the zone's contents kept the offset from
                the layout they had just left. */
-            x: root.vertical ? Math.round((root.band - width) / 2)
+            x: root.vertical ? Math.round((root.band - root.gap * 2 - width) / 2)
                              : Math.round((parent.width - width) / 2)
             /* Grid rather than a Row and a Column with the same children
                written out twice.
@@ -209,30 +228,26 @@ Item {
                 width: root.cell
                 height: root.cell
 
-                HoverHandler { id: menuHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.menuToggled() }
+                HoverHandler {
+                    id: menuHover
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: hovered ? root.tip(parent, "Applications") : root.untip(parent)
+                }
+                TapHandler { onTapped: { Fx.burst(parent, 20); root.menuToggled() } }
 
                 /* No frame. The mark is a shape with its own silhouette, and
                    boxing it made the corner look like a button with a sticker
-                   on it. The hover state is the mark itself brightening and
-                   growing slightly, which is what a physical thing does when
-                   you reach for it.
-
-                   Everything else in the interface stays drawn in line art;
-                   this is the one bitmap, because it is the product's own
-                   object and not an idea to redraw. */
+                   on it. Reached for, it lifts, like everything beside it. */
                 Image {
                     anchors.centerIn: parent
-                    width: Math.round(root.cell * 0.65)
+                    width: Math.round(root.cell * 0.68)
                     height: width
                     source: "qrc:/assets/symbiote-128.png"
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     sourceSize.width: 128
                     sourceSize.height: 128
-                    opacity: (menuHover.hovered || root.launcherOpen) ? 1.0 : 0.78
-                    scale: (menuHover.hovered || root.launcherOpen) ? 1.12 : 1.0
-                    Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
+                    scale: (menuHover.hovered || root.launcherOpen) && Prefs.motionMoves ? 1.12 : 1.0
                     Behavior on scale { NumberAnimation { duration: Prefs.dur(Theme.durFast)
                                                           easing.type: Theme.easeOut } }
                 }
@@ -270,8 +285,26 @@ Item {
                     readonly property bool isStarting: root.startingIds.indexOf(pin.modelData.id) !== -1
                     readonly property bool lit: pinHover.hovered || isOpen || isStarting
 
-                    HoverHandler { id: pinHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.launched(pin.modelData.id) }
+                    /* How near the pointer is, 0..1. The neighbours of the one
+                       being pointed at rise with it, less the further off they
+                       are, so the row swells towards the hand. */
+                    readonly property real near: {
+                        if (!leadHover.hovered || !Prefs.motionMoves) return 0
+                        var p = leadHover.point.position
+                        var c = pin.mapToItem(leadZone, pin.width / 2, pin.height / 2)
+                        var d = root.vertical ? Math.abs(p.y - c.y) : Math.abs(p.x - c.x)
+                        return Math.max(0, 1 - d / (root.cell * 2.2))
+                    }
+                    property real lift: near
+                    Behavior on lift { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
+
+                    HoverHandler {
+                        id: pinHover
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: hovered && !(root.vertical && Prefs.taskbarLabels)
+                            ? root.tip(pin, pin.modelData.title) : root.untip(pin)
+                    }
+                    TapHandler { onTapped: { Fx.burst(pin, 18); root.launched(pin.modelData.id) } }
                     TapHandler {
                         acceptedButtons: Qt.MiddleButton
                         onTapped: root.newWindowRequested(pin.modelData.id)
@@ -284,30 +317,20 @@ Item {
                         }
                     }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        color: pinHover.hovered ? Theme.tint(0.08) : "transparent"
-                        border.width: 1
-                        border.color: pinHover.hovered ? Theme.tint(0.10) : "transparent"
-                        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-                    }
-
                     // Drawn glyphs, not the app's initial letter — a row of
                     // bare capitals told you nothing about what each does.
                     AppIcon {
                         anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -2
+                        // Whole pixels, or the drawing smears on the way up.
+                        anchors.verticalCenterOffset: root.vertical ? 0
+                            : Math.round((root.edge === "top" ? 5 : -5) * pin.lift)
+                        anchors.horizontalCenterOffset: !root.vertical ? 0
+                            : Math.round((root.edge === "left" ? 5 : -5) * pin.lift)
                         width: root.iconSize; height: root.iconSize
                         glyph: pin.modelData.glyph
                         source: Prefs.iconPaths[pin.modelData.id] || ""
                         lit: pin.lit
-                        /* textBody, not textMuted. The same folder glyph was
-                           #c8c8c8 on the desktop and #6b6f6b in the dock --
-                           one object drawn at two weights for no reason, and
-                           at 1x the dock row read as disabled next to the lit
-                           logo beside it. These are the primary launchers;
-                           the label under them stays quiet, they do not. */
-                        stroke: pin.lit ? Theme.accent : Theme.textBody
+                        stroke: Theme.accent
                     }
 
                     /* Open indicator: a bar that grows out of nothing.
@@ -321,8 +344,8 @@ Item {
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 5
-                        width: (pin.isOpen || pin.isStarting) ? 14 : 0
+                        anchors.bottomMargin: 1
+                        width: (pin.isOpen || pin.isStarting) ? 9 : 0
                         height: 2
                         color: Theme.accent
                         Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
@@ -339,12 +362,11 @@ Item {
                         visible: root.vertical && Prefs.taskbarLabels
                         anchors { left: parent.right; leftMargin: 8
                                   verticalCenter: parent.verticalCenter }
-                        width: root.thickness - root.band - 12
+                        width: root.thickness - root.band - 8
                         text: pin.modelData.short || pin.modelData.title
-                        color: pin.lit ? Theme.accent : Theme.textMuted
-                        font.family: Theme.mono
+                        color: Theme.textBody
+                        font.family: Theme.face
                         font.pixelSize: Theme.size2xs
-                        font.letterSpacing: Theme.trackWide
                         elide: Text.ElideRight
                     }
                 }
@@ -356,10 +378,12 @@ Item {
     Item {
         id: trayZone
         // Always the far corner. Same reasoning as leadZone.
-        width: root.vertical ? root.thickness : tray.width + 30
-        height: root.vertical ? tray.height + 22 : root.thickness
-        x: root.width - width
-        y: root.height - height
+        width: root.vertical ? root.depth : tray.width + 30
+        height: root.vertical ? tray.height + 26 : root.depth
+        x: root.width - width - root.gap
+        y: root.height - height - root.gap
+
+        Glass { radius: Theme.radius }
 
         Grid {
             id: tray
@@ -370,7 +394,7 @@ Item {
                itself, which QML resolves by leaving x wherever it happened to
                be — so after a move the zone's contents kept the offset from
                the layout they had just left. */
-            x: root.vertical ? Math.round((root.band - width) / 2)
+            x: root.vertical ? Math.round((root.band - root.gap * 2 - width) / 2)
                              : Math.round((parent.width - width) / 2)
             /* Grid rather than a Row and a Column with the same children
                written out twice.
@@ -428,9 +452,8 @@ Item {
                 visible: !root.vertical
                 text: "CPU " + root.cpu + "%"
                 color: Theme.textMuted
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.size2xs
-                font.letterSpacing: Theme.trackWide
             }
             BatteryGauge {
                 visible: root.batteryPresent
@@ -441,13 +464,12 @@ Item {
 
             /* Volume and brightness. Neither existed anywhere in the
                interface before, and the icon is now the mute state as well:
-               colour alone is not a state anyone can read reliably. */
+               the icon changes, not its shade. */
             TrayButton {
                 visible: Media.audioAvailable || Media.backlightAvailable
                 active: root.mediaOpen
                 glyph: Media.muted ? "mute" : "volume"
                 lit: !Media.muted
-                danger: Media.muted
                 onClicked: root.mediaRequested()
                 /* Right-click mutes without opening anything. The taskbar is
                    where people reach when a video starts playing loudly. */
@@ -460,12 +482,12 @@ Item {
             TrayButton {
                 active: root.powerOpen
                 glyph: "power"
-                danger: true
+                lit: true
                 onClicked: root.powerRequested()
             }
 
             /* Date over time.
-               Horizontal: "SUN 09 AUG" above the clock, right-aligned in the
+               Horizontal: "Sun 9 Aug" above the clock, right-aligned in the
                corner. Vertical: that date is wider than a 52px dock, so it is
                broken into its three words stacked, each small and centred, over
                the time — the only way the clock fits the strip without being
@@ -479,9 +501,8 @@ Item {
                     anchors.right: parent.right
                     text: root.date
                     color: Theme.textMuted
-                    font.family: Theme.mono
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
-                    font.letterSpacing: Theme.trackWide
                 }
 
                 // The same date, stacked, for the dock.
@@ -492,9 +513,8 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: modelData
                         color: Theme.textMuted
-                        font.family: Theme.mono
-                        font.pixelSize: 7
-                        font.letterSpacing: 0.5
+                        font.family: Theme.face
+                        font.pixelSize: Theme.size2xs
                     }
                 }
 
@@ -505,11 +525,24 @@ Item {
                     // one — as a coordinate, for the reason above.
                     x: root.vertical ? Math.round((parent.width - width) / 2)
                                      : parent.width - width
-                    text: root.clock
+                    /* "05:46:48" is wider than a dock, so there the seconds and
+                       the am or pm go on a line of their own. */
+                    readonly property var parts: root.clock.match(/^(\d+:\d+)(?::(\d+))?\s*(.*)$/)
+                    text: root.vertical && parts ? parts[1] : root.clock
                     color: Theme.accent
-                    font.family: Theme.mono
-                    font.pixelSize: root.vertical ? Theme.sizeXs : Theme.sizeMd
-                    font.letterSpacing: root.vertical ? 0.5 : Theme.trackWide
+                    font.family: Theme.face
+                    font.pixelSize: root.vertical ? Theme.sizeSm : Theme.sizeMd
+                }
+                Text {
+                    visible: root.vertical && text !== ""
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: {
+                        var p = root.clock.match(/^(\d+:\d+)(?::(\d+))?\s*(.*)$/)
+                        return p ? ((p[2] || "") + " " + (p[3] || "")).trim() : ""
+                    }
+                    color: Theme.textMuted
+                    font.family: Theme.face
+                    font.pixelSize: Theme.size2xs
                 }
             }
         }
@@ -522,24 +555,29 @@ Item {
        than windows that quietly vanish. */
     Item {
         id: windowZone
-        anchors {
-            left: root.vertical ? parent.left : leadZone.right
-            right: root.vertical ? parent.right : trayZone.left
-            top: root.vertical ? leadZone.bottom : parent.top
-            bottom: root.vertical ? trayZone.top : parent.bottom
-            leftMargin: root.vertical ? 8 : 10
-            rightMargin: root.vertical ? 8 : 10
-            topMargin: root.vertical ? 6 : 0
-            bottomMargin: root.vertical ? 6 : 0
-        }
-        clip: true
+        // Plain coordinates here too; nothing to let go of when the edge changes.
+        readonly property int from: (root.vertical ? leadZone.y + leadZone.height
+                                                   : leadZone.x + leadZone.width) + root.gap
+        readonly property int to: (root.vertical ? trayZone.y : trayZone.x) - root.gap
+        x: root.vertical ? root.gap : from
+        y: root.vertical ? from : root.gap
+        width: root.vertical ? root.depth : Math.max(0, to - from)
+        height: root.vertical ? Math.max(0, to - from) : root.depth
         visible: Windows.available && root.windowGroups.length > 0
+
+        // As wide as the windows in it, and no wider than there is room for.
+        Item {
+            anchors.centerIn: parent
+            width: root.vertical ? parent.width : winList.width + 12
+            height: root.vertical ? winList.height + 12 : parent.height
+            Glass { radius: Theme.radius }
+        }
 
         ListView {
             id: winList
             anchors.centerIn: parent
-            width: root.vertical ? parent.width : Math.min(parent.width, contentWidth)
-            height: root.vertical ? Math.min(parent.height, contentHeight) : 32
+            width: root.vertical ? parent.width - 12 : Math.min(parent.width - 12, contentWidth)
+            height: root.vertical ? Math.min(parent.height - 12, contentHeight) : 30
             orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
             model: root.windowGroups
             spacing: 4
@@ -567,9 +605,9 @@ Item {
                 width: root.vertical
                        ? winList.width
                        : Math.max(46, Math.min(168, Math.min(ideal,
-                              (windowZone.width - (root.windowGroups.length - 1) * 4)
+                              (windowZone.width - 12 - (root.windowGroups.length - 1) * 4)
                               / Math.max(1, root.windowGroups.length))))
-                height: root.vertical ? 28 : 32
+                height: root.vertical ? 28 : 30
 
                 HoverHandler { id: winHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.cycleGroup(winButton.modelData) }
@@ -587,42 +625,31 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: winButton.modelData.activated ? Theme.tint(0.14)
-                         : winHover.hovered ? Theme.tint(0.07) : "transparent"
-                    border.width: 1
-                    border.color: winButton.modelData.activated ? Theme.accent : Theme.line
-                    Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-                    Behavior on border.color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-                }
-
-                // Focused, minimised or merely open — stated by a mark, not
-                // only by a shade of the accent.
-                Rectangle {
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                    width: 2
-                    color: winButton.modelData.activated ? Theme.accent
-                         : winButton.modelData.minimized ? Theme.line : Theme.tint(0.35)
+                // The one in front is printed solid. Hovering another fills it
+                // halfway, which says "this one next" and not "this one".
+                ScanFill {
+                    radius: 10
+                    level: winButton.modelData.activated ? 1 : winHover.hovered ? 0.34 : 0
+                    Behavior on level { NumberAnimation { duration: Prefs.dur(200) } }
                 }
 
                 Text {
                     id: winLabel
-                    anchors { left: parent.left; leftMargin: 9
-                              right: parent.right; rightMargin: 8
+                    anchors { left: parent.left; leftMargin: 11
+                              right: parent.right; rightMargin: 11
                               verticalCenter: parent.verticalCenter }
                     // "foot ·3" rather than three tiles all called foot.
                     text: winButton.modelData.count > 1
                           ? winButton.modelData.label + "  ·" + winButton.modelData.count
                           : winButton.modelData.label
-                    color: winButton.modelData.minimized ? Theme.textMuted
-                         : winButton.modelData.activated ? Theme.accent : Theme.textBody
-                    font.family: Theme.mono
+                    color: winButton.modelData.activated ? Theme.paper
+                         : winButton.modelData.minimized ? Theme.textMuted : Theme.textBody
+                    font.family: Theme.face
                     font.pixelSize: Theme.size2xs
                     elide: Text.ElideRight
                     // Minimised is stated by the label going quiet, not by an
-                    // extra badge competing with the open-app dots.
-                    opacity: winButton.modelData.minimized ? 0.55 : 1
+                    // extra badge competing with the open-app marks.
+                    font.italic: winButton.modelData.minimized
                 }
             }
         }
@@ -633,7 +660,7 @@ Item {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: "›"
             color: Theme.textMuted
-            font.family: Theme.mono
+            font.family: Theme.face
             font.pixelSize: Theme.sizeMd
         }
     }
@@ -655,27 +682,22 @@ Item {
         property string text: ""
         property bool lit: false
         property bool active: false
-        property bool danger: false
         signal clicked()
         signal secondaryClicked()
-
-        readonly property color hue: tb.danger ? Theme.alert : Theme.accent
 
         width: root.vertical ? Math.max(30, root.cell * 0.62)
                              : (tbRow.implicitWidth + 14)
         height: root.vertical ? Math.max(30, root.cell * 0.62) : 27
 
         HoverHandler { id: tbHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: tb.clicked() }
+        TapHandler { onTapped: { Fx.burst(tb, 14); tb.clicked() } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: tb.secondaryClicked() }
 
         Rectangle {
             anchors.fill: parent
-            color: (tbHover.hovered || tb.active) ? Theme.tint(0.10) : "transparent"
-            border.width: 1
-            border.color: (tbHover.hovered || tb.active) ? tb.hue : "transparent"
+            radius: 10
+            color: tb.active ? Theme.tint(0.12) : tbHover.hovered ? Theme.tint(0.06) : "transparent"
             Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
-            Behavior on border.color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
         }
 
         Row {
@@ -683,21 +705,17 @@ Item {
             anchors.centerIn: parent
             spacing: 6
             GlyphIcon {
-                width: 16; height: 16
+                width: 18; height: 18
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: tb.glyph
-                stroke: tb.danger && (tbHover.hovered || tb.active) ? Theme.alert
-                      : tb.danger && tb.lit ? Theme.textMuted
-                      : tb.lit ? Theme.accent
-                      : (tbHover.hovered || tb.active) ? Theme.accent
-                      : Theme.textMuted
+                stroke: tb.lit || tbHover.hovered || tb.active ? Theme.accent : Theme.textMuted
             }
             Text {
                 visible: tb.text !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: tb.text
                 color: tb.lit ? Theme.accent : Theme.textMuted
-                font.family: Theme.mono
+                font.family: Theme.face
                 font.pixelSize: Theme.size2xs
                 elide: Text.ElideRight
                 // Long SSIDs must not push the clock off the bar.
@@ -711,9 +729,10 @@ Item {
         property string label: ""
         property bool on: false
 
-        width: badgeText.implicitWidth + 16
-        height: 20
-        color: "transparent"
+        width: badgeText.implicitWidth + 14
+        height: 18
+        radius: 9
+        color: badge.on ? Theme.accent : "transparent"
         border.width: 1
         border.color: badge.on ? Theme.accent : Theme.line
 
@@ -721,10 +740,9 @@ Item {
             id: badgeText
             anchors.centerIn: parent
             text: badge.label
-            color: badge.on ? Theme.accent : Theme.textMuted
-            font.family: Theme.mono
+            color: badge.on ? Theme.paper : Theme.textMuted
+            font.family: Theme.face
             font.pixelSize: Theme.size2xs
-            font.letterSpacing: Theme.trackWide
         }
     }
 }

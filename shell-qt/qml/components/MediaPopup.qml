@@ -24,7 +24,7 @@ Item {
     }
 
     TraySheet {
-        width: 340
+        width: 300
         height: col.implicitHeight + 34
         edge: root.edge
         inset: root.inset
@@ -38,7 +38,7 @@ Item {
 
             HudSlider {
                 width: parent.width
-                label: "VOLUME"
+                label: "Volume"
                 value: Media.volume
                 muted: Media.muted
                 enabled: Media.audioAvailable
@@ -52,7 +52,7 @@ Item {
                    "currently muted" is the classic way to make a control
                    unreadable. */
                 HudButton {
-                    text: Media.muted ? "UNMUTE" : "MUTE"
+                    text: Media.muted ? "Unmute" : "Mute"
                     danger: Media.muted
                     enabled: Media.audioAvailable
                     onClicked: Media.setMuted(!Media.muted)
@@ -61,7 +61,7 @@ Item {
 
             HudSlider {
                 width: parent.width
-                label: "BRIGHTNESS"
+                label: "Brightness"
                 value: Media.brightness
                 enabled: Media.backlightAvailable
                 absent: !Media.backlightAvailable

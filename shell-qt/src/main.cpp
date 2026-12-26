@@ -1,7 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QFontDatabase>
+#include <QFont>
 #include <QScreen>
 #include <QSurfaceFormat>
 #include <QLoggingCategory>
@@ -24,6 +24,7 @@
 #include "AppLauncher.h"
 #include "PacedAnimationDriver.h"
 #include "PowerActions.h"
+#include "PixelIcons.h"
 #include "PrefsStore.h"
 #include "ToplevelManager.h"
 #include "MediaService.h"
@@ -34,9 +35,9 @@
  * Symbiote Shell — Qt/QML.
  *
  * Replaces the Electron shell, which needed ~550 MB across two processes and a
- * whole CPU core to animate the hologram. Everything the shell needs is here in
+ * whole CPU core to animate the desktop. Everything the shell needs is here in
  * one process: procfs readers, QtDBus clients for NetworkManager/BlueZ/UPower,
- * and a Qt Quick scene graph that keeps the vector geometry on the GPU.
+ * and a Qt Quick scene graph that leaves the drawing to the GPU.
  */
 
 /* On a high-density panel Qt would otherwise draw the 8-11px type at half its
@@ -74,10 +75,13 @@ int main(int argc, char *argv[])
     app.setApplicationName(QStringLiteral("Symbiote Shell"));
     app.setDesktopFileName(QStringLiteral("symbiote-shell"));
 
-    // The bundled font is the design's typeface; if the package is missing we
-    // still want a monospace, not a proportional fallback.
-    if (QFontDatabase::families().contains(QStringLiteral("JetBrains Mono")))
-        app.setFont(QFont(QStringLiteral("JetBrains Mono")));
+    /* Inter, light: the freely licensed face nearest to the thin Helvetica the
+       design is drawn with. Set here as well as in Theme.qml so that a Text
+       that names no weight still gets the right one. */
+    QFont face(QStringLiteral("Inter"));
+    face.setStyleHint(QFont::SansSerif);
+    face.setWeight(QFont::Light);
+    app.setFont(face);
 
     const qreal scale = chooseScale(app.primaryScreen());
 
@@ -115,6 +119,8 @@ int main(int argc, char *argv[])
     LiveMedium medium;
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
+    engine.addImageProvider(QStringLiteral("ink"), new InkProvider);
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("System"), &system);
     ctx->setContextProperty(QStringLiteral("Security"), &security);
@@ -134,27 +140,15 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
-    /* Lets the scene decide how much it can afford to draw. A GPU renders the
-       hologram for free; rasterising it in software costs two thirds of the
-       shell's CPU, so with no GPU it draws a coarser mass rather than dragging
-       the whole desktop down. */
+    /* Whether there are shaders at all. The software renderer has none, and the
+       glass and the signal are drawn a plainer way without them; see Fx.qml. */
     ctx->setContextProperty(QStringLiteral("softwareRender"), software);
 
-    /* Qt Quick's software renderer produces empty layers when the device pixel
-       ratio is above 1: at 2x on the laptop's panel every Shape in the shell
-       vanished — the whole hologram and every drawn icon — while ordinary
-       items still painted. Layers buy frames under software rasterisation, but
-       not at the price of drawing nothing, so they are switched off exactly
-       where they break. A GPU handles them at any ratio. */
-    const qreal dpr = app.primaryScreen() ? app.primaryScreen()->devicePixelRatio() : 1.0;
-    ctx->setContextProperty(QStringLiteral("layersSafe"), !(software && dpr > 1.0));
     /* Lets a headless capture open a panel that normally needs a click, so
        Settings and the launcher can be reviewed without booting an ISO.
        Empty in every normal run. */
     ctx->setContextProperty(QStringLiteral("openAtStart"),
                             QString::fromLocal8Bit(qgetenv("SYMBIOTE_OPEN")));
-    ctx->setContextProperty(QStringLiteral("accentAtStart"),
-                            QString::fromLocal8Bit(qgetenv("SYMBIOTE_ACCENT")));
 
     // A QML error must not leave a blank screen with no explanation — that is
     // exactly the failure the Electron shell shipped with.
@@ -212,7 +206,7 @@ int main(int argc, char *argv[])
 
         /* Self-portrait. Booting an ISO to look at the shell costs 25 minutes;
            this renders the same scene offscreen in seconds, which is the only
-           reason the hologram and the glyphs could be iterated on at all.
+           reason the spider and the glyphs could be iterated on at all.
            Off unless asked for, so it never runs on the real machine. */
         const QByteArray shot = qgetenv("SYMBIOTE_SHOT");
         if (!shot.isEmpty()) {

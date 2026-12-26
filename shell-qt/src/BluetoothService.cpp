@@ -376,7 +376,7 @@ void BluetoothService::stopDiscovery()
  *
  * Pairing waits on a person pressing a button on a headset — up to thirty
  * seconds. A blocking QDBusInterface::call() holds the GUI thread for all of
- * it, so the panel would show "PAIRING…" and then not repaint at all: the
+ * it, so the panel would show "Pairing…" and then not repaint at all: the
  * spinner frozen, the clock stopped, clicks ignored. Every call that can take
  * longer than a bus round trip goes through a pending-call watcher instead. */
 void BluetoothService::callDevice(const QString &path, const QString &method, int timeoutMs)
