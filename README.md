@@ -84,7 +84,8 @@ are the scarce ones, and a bar down the side gives back sixty of them.
 
 The bar is three zones — the mark and what is pinned, programs first and hacking
 tools after a line; then the open windows; then the tray, with connections,
-sound, battery, the time, and the way out at the very end. The window list takes whatever is left between the two fixed
+sound, battery, the time, and the way out at the very end. Maximised windows stop at
+the bar, whichever edge it is on. The window list takes whatever is left between the two fixed
 ends and scrolls inside itself, so it can no longer be squeezed out by pinning
 one more thing.
 
