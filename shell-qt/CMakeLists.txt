@@ -26,6 +26,8 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus ShaderTools)
 # answerable over a Wayland protocol.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+# The calculator counts with three hundred digits.
+pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 
 set(WLR_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml")
@@ -92,6 +94,7 @@ qt_add_executable(symbiote-shell-qt
     src/apps/Folder.cpp
     src/apps/Desk.cpp
     src/apps/Document.cpp
+    src/apps/Real.cpp
     src/apps/Sums.cpp
     src/apps/Scan.cpp
     src/apps/Tasks.cpp
@@ -247,6 +250,7 @@ target_link_libraries(symbiote-shell-qt PRIVATE
     Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::DBus
     Qt6::GuiPrivate
     PkgConfig::WAYLAND_CLIENT
+    PkgConfig::MPFR
 )
 
 # Only for checking the shell by script; see main.cpp.

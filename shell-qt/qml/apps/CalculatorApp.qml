@@ -22,6 +22,9 @@ AppWindow {
     property string kind: Desk.recall("calculator/kind", "data")
     property string from: "MB"
     property string to: "MiB"
+    /** How many digits of an answer are shown. All of them are kept. */
+    property int digits: Desk.recall("calculator/digits", 20)
+    onDigitsChanged: Desk.remember("calculator/digits", digits)
     onWideChanged: Desk.remember("calculator/width", wide)
     onDegreesChanged: Desk.remember("calculator/degrees", degrees)
 
@@ -32,7 +35,7 @@ AppWindow {
     property bool second: false
     property var past: []
     readonly property var now: sum(line.text)
-    readonly property var turned: converts && now.ok ? sums.convert(now.exact, kind, from, to) : ({})
+    readonly property var turned: converts && now.ok ? sums.convert(now.exact, kind, from, to, digits) : ({})
 
     Parts.Sums { id: sums }
 
@@ -73,7 +76,7 @@ AppWindow {
         var a = ans
         if (stands && !bits && t.indexOf(stands) === 0 && !/^[\d.,e]/.test(t.slice(stands.length)))
             t = "ans" + t.slice(stands.length)
-        return bits ? sums.bits(t, a, wide, base) : sums.decimal(t, a, degrees)
+        return bits ? sums.bits(t, a, wide, base) : sums.decimal(t, a, degrees, digits)
     }
     /** An answer the way it goes on the line. */
     function written(v) { return bits ? sums.inBase(v.text, base) : v.grouped }
@@ -222,10 +225,17 @@ AppWindow {
             { label: "Copy the line", action: "line", enabled: line.text !== "" },
             { label: "Paste", action: "paste", enabled: line.canPaste },
             { separator: true },
+            { label: "Show 10 digits", action: "digits:10", enabled: digits !== 10 },
+            { label: "Show 20 digits", action: "digits:20", enabled: digits !== 20 },
+            { label: "Show 50 digits", action: "digits:50", enabled: digits !== 50 },
+            { separator: true },
             { label: "Forget what was worked out", action: "forget", enabled: past.length > 0 }])
     }
     onPicked: function (a) {
-        if (a === "copy") copy(result)
+        if (a.indexOf("digits:") === 0) {
+            digits = Number(a.slice(7))
+            if (line.fresh && !bits) { stands = sums.decimal("ans", ans, degrees, digits).grouped; line.text = stands }
+        } else if (a === "copy") copy(result)
         else if (a === "line") copy(line.text, "The line")
         else if (a === "paste") { if (line.fresh) press("AC"); line.paste() }
         else if (a === "forget") past = []
@@ -273,6 +283,11 @@ AppWindow {
 
     // ── the line ────────────────────────────────────────────────────────────
     TextMetrics { id: long_; text: line.text; font.family: Theme.face; font.weight: Theme.weightLarge; font.pixelSize: 40 }
+    MouseArea {      // the menu, wherever there are no keys
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: pad.top }
+        acceptedButtons: Qt.RightButton
+        onClicked: function (e) { win.menuAt(e.x, e.y) }
+    }
     TextInput {
         id: line
         property bool fresh: false
@@ -290,7 +305,7 @@ AppWindow {
         selectedTextColor: Theme.paper
         font.family: Theme.face
         font.weight: Theme.weightLarge
-        font.pixelSize: Math.max(17, Math.min(win.converts ? 30 : 40, Math.floor(40 * (width - 6) / Math.max(1, long_.advanceWidth))))
+        font.pixelSize: Math.max(13, Math.min(win.converts ? 30 : 40, Math.floor(40 * (width - 6) / Math.max(1, long_.advanceWidth))))
         Keys.onPressed: function (e) {
             if (e.matches(StandardKey.Copy) && !selectedText) { win.copy(win.result); e.accepted = true; return }
             if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
@@ -319,7 +334,11 @@ AppWindow {
             color: Theme.textMuted
             font: line.font
         }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (e) { var p = line.mapToItem(win.contentItem, e.position.x, e.position.y); win.menuAt(p.x, p.y) } }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: function (e) { var p = mapToItem(win.contentItem, e.x, e.y); win.menuAt(p.x, p.y) }
+        }
     }
     Text {
         anchors { left: parent.left; leftMargin: 18; verticalCenter: answer.verticalCenter }

@@ -1,11 +1,9 @@
 #include "Sums.h"
+#include "Real.h"
 
 #include <QRegularExpression>
 #include <QtEndian>
 
-#include <charconv>
-#include <cmath>
-#include <limits>
 #include <utility>
 #include <vector>
 
@@ -96,21 +94,6 @@ protected:
     int depth = 0;
 };
 
-/* More digits than are shown, so that what is lost on the way is not seen. */
-using Real = long double;
-const Real PI = std::acos(Real(-1));
-
-Real number(const QString &t, bool *ok = nullptr)
-{
-    const QByteArray b = t.toLatin1();
-    Real v = 0;
-    const auto r = std::from_chars(b.data(), b.data() + b.size(), v);
-    const bool good = r.ec == std::errc() && r.ptr == b.data() + b.size() && !b.isEmpty();
-    if (ok)
-        *ok = good || r.ec == std::errc::result_out_of_range;
-    return r.ec == std::errc::result_out_of_range ? std::numeric_limits<Real>::infinity() : good ? v : 0;
-}
-
 class Decimal : public Reader<Real>
 {
 public:
@@ -141,18 +124,21 @@ protected:
         if (o == "+" || o == "-") {
             // 100 + 10% is 110, as on every calculator on a counter.
             if (part)
-                b *= a;
+                b = b * a;
             if (o == "-")
                 b = -b;
             const Real sum = a + b;
             // 1 - 0.9 - 0.1 is nothing, and not what the last bit made of it.
-            const Real most = std::max(std::fabs(a), std::fabs(b));
-            return std::fabs(sum) < most * 64 * std::numeric_limits<Real>::epsilon() ? 0 : sum;
+            return sum.under(a, 32) ? Real(0) : sum;
         }
         if (o == "*") return a * b;
         if (b == 0)
             throw Wrong{QStringLiteral("Nothing can be divided by zero")};
-        return o == "m" ? std::fmod(a, b) : a / b;
+        if (o != "m")
+            return a / b;
+        if (a.vast(100000) || b.vast(100000))
+            throw Wrong{QStringLiteral("Too large for that")};
+        return a.whole().with(mpfr_fmod, b.whole());
     }
     Real unary() override
     {
@@ -167,23 +153,45 @@ protected:
         bool part = false;
         for (;;) {
             if (take("!")) { a = factorial(a); part = false; }
-            else if (take("%")) { a /= 100; part = true; }
+            else if (take("%")) { a = a / 100; part = true; }
             else break;
         }
         if (take("^")) {                        // from the right: 2^3^2 is 2^9
             deeper();
-            a = std::pow(a, unary());
+            a = raised(a, unary());
             --depth;
             part = false;
         }
         percent = part;
         return a;
     }
-    static Real factorial(Real a)
+    static Real raised(const Real &a, const Real &b)
     {
-        if (a < 0 || a != std::floor(a))
+        bool whole = false;
+        const Real n = b.whole(&whole);
+        if (a.zero() && b < 0)
+            throw Wrong{QStringLiteral("Nothing can be divided by zero")};
+        if (a < 0 && !whole) {
+            // The third root of -8 is -2, and those of -4 are not here.
+            bool odd = false;
+            const Real r = (Real(1) / b).whole(&odd);
+            if (odd && !r.vast(1000) && !(r / 2 == (r / 2).with([](mpfr_ptr o, mpfr_srcptr x, mpfr_rnd_t) { return mpfr_floor(o, x); })))
+                return -((-a).with(mpfr_pow, b));
+            throw Wrong{QStringLiteral("That has no value")};
+        }
+        return a.with(mpfr_pow, n);
+    }
+    static Real factorial(const Real &a)
+    {
+        bool whole = false;
+        const Real n = a.whole(&whole);
+        if (n < 0 || !whole)
             throw Wrong{QStringLiteral("Only whole numbers have a factorial")};
-        return a > 1754 ? std::numeric_limits<Real>::infinity() : std::round(std::tgamma(a + 1));
+        if (n > 100000)
+            throw Wrong{QStringLiteral("Too large to write down")};
+        Real r;
+        mpfr_fac_ui(r.v, mpfr_get_ui(n.v, MPFR_RNDN), MPFR_RNDN);
+        return r;
     }
     Real atom()
     {
@@ -214,7 +222,7 @@ protected:
                     ++i;
             }
             bool ok = false;
-            const Real v = number(s.mid(from, i - from).remove(','), &ok);
+            const Real v = Real::read(s.mid(from, i - from).remove(','), &ok);
             if (!ok)
                 throw Wrong{QStringLiteral("\"%1\" is not a number").arg(s.mid(from, i - from))};
             return v;
@@ -228,8 +236,8 @@ protected:
         if (!s[i].isLetter())
             missing();
         const QString w = word();
-        if (w == "pi" || w == "π") return PI;
-        if (w == "e") return std::exp(Real(1));
+        if (w == "pi" || w == "π") return Real::pi();
+        if (w == "e") return Real(1).with(mpfr_exp);
         if (w == "ans") return ans;
         static const QStringList known{"sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "log2",
                                        "abs", "exp", "cbrt", "sinh", "cosh", "tanh", "floor", "ceil", "round"};
@@ -244,42 +252,48 @@ protected:
             v = unary();
             --depth;
         }
-        const Real in = degrees ? std::fmod(v, Real(360)) * PI / 180 : v, out = degrees ? 180 / PI : 1;
         if (w == "sqrt") return root(v);
-        // Half a turn is not exactly pi here, and its sine not exactly nothing.
-        if (w == "sin") return tidy(std::sin(in), v);
-        if (w == "cos") return tidy(std::cos(in), v);
-        if (w == "tan") {
-            if (tidy(std::cos(in), v) == 0)
+        if (w == "sin" || w == "cos" || w == "tan") {
+            if (v.vast(degrees ? 4000 : 900))
+                throw Wrong{QStringLiteral("Too large for an angle")};
+            // In degrees the round ones come out round: sin 30 is a half.
+            const Real sin = degrees ? v.turn(mpfr_sinu) : tidy(v.with(mpfr_sin), v);
+            if (w == "sin") return sin;
+            const Real cos = degrees ? v.turn(mpfr_cosu) : tidy(v.with(mpfr_cos), v);
+            if (w == "cos") return cos;
+            if (cos.zero())
                 throw Wrong{QStringLiteral("The tangent has no value there")};
-            return tidy(std::tan(in), v);
+            return degrees ? v.turn(mpfr_tanu) : sin / cos;
         }
         if (w == "asin" || w == "acos") {
-            if (std::fabs(v) > 1)
+            if (v.abs() > 1)
                 throw Wrong{QStringLiteral("Only from -1 to 1 has one")};
-            return (w == "asin" ? std::asin(v) : std::acos(v)) * out;
+            if (degrees) return w == "asin" ? v.turn(mpfr_asinu) : v.turn(mpfr_acosu);
+            return w == "asin" ? v.with(mpfr_asin) : v.with(mpfr_acos);
         }
-        if (w == "atan") return std::atan(v) * out;
-        if (w == "abs") return std::fabs(v);
-        if (w == "cbrt") return std::cbrt(v);
-        if (w == "sinh") return std::sinh(v);
-        if (w == "cosh") return std::cosh(v);
-        if (w == "tanh") return std::tanh(v);
-        if (w == "exp") return std::exp(v);
-        if (w == "floor") return std::floor(v);
-        if (w == "ceil") return std::ceil(v);
-        if (w == "round") return std::round(v);
+        if (w == "atan") return degrees ? v.turn(mpfr_atanu) : v.with(mpfr_atan);
+        if (w == "abs") return v.abs();
+        if (w == "cbrt") return v.with(mpfr_cbrt);
+        if (w == "sinh") return v.with(mpfr_sinh);
+        if (w == "cosh") return v.with(mpfr_cosh);
+        if (w == "tanh") return v.with(mpfr_tanh);
+        if (w == "exp") return v.with(mpfr_exp);
+        const auto to = [&](int (*f)(mpfr_ptr, mpfr_srcptr)) { Real r; f(r.v, v.whole().v); return r; };
+        if (w == "floor") return to(mpfr_floor);
+        if (w == "ceil") return to(mpfr_ceil);
+        if (w == "round") return to(mpfr_round);
         if (v <= 0)
             throw Wrong{QStringLiteral("Only what is above zero has a logarithm")};
-        return w == "ln" ? std::log(v) : w == "log2" ? std::log2(v) : std::log10(v);
+        return w == "ln" ? v.with(mpfr_log) : w == "log2" ? v.with(mpfr_log2) : v.with(mpfr_log10);
     }
-    static Real root(Real v)
+    static Real root(const Real &v)
     {
         if (v < 0)
             throw Wrong{QStringLiteral("Nothing times itself is below zero")};
-        return std::sqrt(v);
+        return v.with(mpfr_sqrt);
     }
-    static Real tidy(Real r, Real of) { return std::fabs(of) > 1 && std::fabs(r) < 1e-17L * std::max(Real(1), std::fabs(of)) ? 0 : r; }
+/** The sine of pi is nothing, and pi has more digits than there are here. */
+    static Real tidy(const Real &r, const Real &of) { return of.abs() > 1 && r.under(of, 32) ? Real(0) : r; }
 
     Real ans;
     bool degrees;
@@ -404,31 +418,6 @@ QString plain(QString s)
             .replace(QChar(0x00b2), QLatin1String("^2")).replace(QChar(0x00b3), QLatin1String("^3"));
 }
 
-QString written(Real v, std::chars_format f, int digits)
-{
-    char out[80];
-    const auto r = digits < 0 ? std::to_chars(out, out + sizeof out, v) : std::to_chars(out, out + sizeof out, v, f, digits);
-    return r.ec == std::errc() ? QString::fromLatin1(out, r.ptr - out) : QString();
-}
-
-QString shown(Real v)
-{
-    if (v == 0)
-        return QStringLiteral("0");
-    QString s = written(v, std::chars_format::general, 15);
-    const int e = s.indexOf('e');
-    if (e < 0)
-        return s;
-    const int power = s.mid(e + 1).toInt();
-    if (power < 0 && power >= -7) {
-        s = written(v, std::chars_format::fixed, 14 - power);
-        while (s.endsWith('0'))
-            s.chop(1);
-        return s;
-    }
-    return s.left(e) + 'e' + QString::number(power);
-}
-
 /** 1234567.891 as 1,234,567.891 */
 QString grouped(QString s)
 {
@@ -441,54 +430,63 @@ QString grouped(QString s)
     return s;
 }
 
-QVariantMap answer(Real v)
+QVariantMap answer(const Real &v, int digits)
 {
-    if (std::isnan(v))
+    if (v.nan())
         throw Wrong{QStringLiteral("That has no value")};
-    if (std::isinf(v))
+    if (v.inf())
         throw Wrong{QStringLiteral("Too large to write down")};
-    const QString t = shown(v);
-    return {{"ok", true}, {"text", t}, {"grouped", grouped(t)}, {"exact", written(v, {}, -1)}, {"error", ""}};
+    const QString t = v.text(qBound(6, digits, 50));
+    return {{"ok", true}, {"text", t}, {"grouped", grouped(t)}, {"exact", v.text(310)}, {"error", ""}};
 }
 
-struct Unit { const char *id, *name; Real of; };
+/** How many of the first unit it is, as a fraction: these are all defined, none measured. */
+struct Unit { const char *id, *name, *of; };
 struct Kind { const char *id, *name; std::vector<Unit> units; };
+Real sizeOf(const Unit &u)
+{
+    const QString t = QString::fromLatin1(u.of);
+    if (t == QLatin1String("turn/2pi"))
+        return Real(180) / Real::pi();
+    const Real a = Real::read(t.section('/', 0, 0));
+    return t.contains('/') ? a / Real::read(t.section('/', 1)) : a;
+}
 const std::vector<Kind> &kindsOf()
 {
     static const std::vector<Kind> all{
-        {"data", "Data", {{"bit", "Bits", 0.125L}, {"B", "Bytes", 1}, {"kB", "kB", 1e3L}, {"KiB", "KiB", 1024}, {"MB", "MB", 1e6L},
-            {"MiB", "MiB", 1048576}, {"GB", "GB", 1e9L}, {"GiB", "GiB", 1073741824}, {"TB", "TB", 1e12L}, {"TiB", "TiB", 1099511627776.0L}}},
-        {"rate", "Data rate", {{"bps", "bit/s", 1}, {"kbps", "kbit/s", 1e3L}, {"Mbps", "Mbit/s", 1e6L}, {"Gbps", "Gbit/s", 1e9L},
-            {"kBps", "kB/s", 8e3L}, {"MBps", "MB/s", 8e6L}, {"MiBps", "MiB/s", 8388608}, {"GBps", "GB/s", 8e9L}}},
-        {"length", "Length", {{"mm", "Millimetres", 0.001L}, {"cm", "Centimetres", 0.01L}, {"m", "Metres", 1}, {"km", "Kilometres", 1000},
-            {"in", "Inches", 0.0254L}, {"ft", "Feet", 0.3048L}, {"yd", "Yards", 0.9144L}, {"mi", "Miles", 1609.344L}, {"nmi", "Nautical miles", 1852}}},
-        {"mass", "Weight", {{"mg", "Milligrams", 1e-6L}, {"g", "Grams", 0.001L}, {"kg", "Kilograms", 1}, {"t", "Tonnes", 1000},
-            {"oz", "Ounces", 0.028349523125L}, {"lb", "Pounds", 0.45359237L}, {"st", "Stone", 6.35029318L}}},
-        {"heat", "Temperature", {{"C", "Celsius", 1}, {"F", "Fahrenheit", 1}, {"K", "Kelvin", 1}}},
-        {"time", "Time", {{"ms", "Milliseconds", 0.001L}, {"s", "Seconds", 1}, {"min", "Minutes", 60}, {"h", "Hours", 3600},
-            {"d", "Days", 86400}, {"w", "Weeks", 604800}, {"y", "Years", 31557600}}},
-        {"speed", "Speed", {{"mps", "m/s", 1}, {"kmh", "km/h", 1 / 3.6L}, {"mph", "mph", 0.44704L}, {"kn", "Knots", 1852 / 3600.0L}}},
-        {"area", "Area", {{"cm2", "cm²", 1e-4L}, {"m2", "m²", 1}, {"ha", "Hectares", 1e4L}, {"km2", "km²", 1e6L},
-            {"in2", "Square inches", 0.00064516L}, {"ft2", "Square feet", 0.09290304L}, {"ac", "Acres", 4046.8564224L}, {"mi2", "Square miles", 2589988.110336L}}},
-        {"volume", "Volume", {{"ml", "Millilitres", 0.001L}, {"l", "Litres", 1}, {"m3", "m³", 1000}, {"tsp", "Teaspoons, US", 0.00492892159375L},
-            {"tbsp", "Tablespoons, US", 0.01478676478125L}, {"cup", "Cups, US", 0.2365882365L}, {"floz", "Fluid ounces, US", 0.0295735295625L}, {"gal", "Gallons, US", 3.785411784L}}},
-        {"pressure", "Pressure", {{"Pa", "Pascal", 1}, {"kPa", "kPa", 1000}, {"bar", "Bar", 1e5L}, {"atm", "Atmospheres", 101325},
-            {"psi", "psi", 6894.757293168361L}, {"mmHg", "mmHg", 133.322387415L}}},
-        {"energy", "Energy", {{"J", "Joules", 1}, {"kJ", "kJ", 1000}, {"cal", "Calories", 4.184L}, {"kcal", "kcal", 4184},
-            {"Wh", "Watt hours", 3600}, {"kWh", "kWh", 3.6e6L}, {"BTU", "BTU", 1055.05585262L}}},
-        {"angle", "Angle", {{"deg", "Degrees", 1}, {"rad", "Radians", 180 / PI}, {"grad", "Gradians", 0.9L}, {"turn", "Turns", 360}}},
+        {"data", "Data", {{"bit", "Bits", "0.125"}, {"B", "Bytes", "1"}, {"kB", "kB", "1e3"}, {"KiB", "KiB", "1024"}, {"MB", "MB", "1e6"},
+            {"MiB", "MiB", "1048576"}, {"GB", "GB", "1e9"}, {"GiB", "GiB", "1073741824"}, {"TB", "TB", "1e12"}, {"TiB", "TiB", "1099511627776.0"}}},
+        {"rate", "Data rate", {{"bps", "bit/s", "1"}, {"kbps", "kbit/s", "1e3"}, {"Mbps", "Mbit/s", "1e6"}, {"Gbps", "Gbit/s", "1e9"},
+            {"kBps", "kB/s", "8e3"}, {"MBps", "MB/s", "8e6"}, {"MiBps", "MiB/s", "8388608"}, {"GBps", "GB/s", "8e9"}}},
+        {"length", "Length", {{"mm", "Millimetres", "0.001"}, {"cm", "Centimetres", "0.01"}, {"m", "Metres", "1"}, {"km", "Kilometres", "1000"},
+            {"in", "Inches", "0.0254"}, {"ft", "Feet", "0.3048"}, {"yd", "Yards", "0.9144"}, {"mi", "Miles", "1609.344"}, {"nmi", "Nautical miles", "1852"}}},
+        {"mass", "Weight", {{"mg", "Milligrams", "1e-6"}, {"g", "Grams", "0.001"}, {"kg", "Kilograms", "1"}, {"t", "Tonnes", "1000"},
+            {"oz", "Ounces", "0.028349523125"}, {"lb", "Pounds", "0.45359237"}, {"st", "Stone", "6.35029318"}}},
+        {"heat", "Temperature", {{"C", "Celsius", "1"}, {"F", "Fahrenheit", "1"}, {"K", "Kelvin", "1"}}},
+        {"time", "Time", {{"ms", "Milliseconds", "0.001"}, {"s", "Seconds", "1"}, {"min", "Minutes", "60"}, {"h", "Hours", "3600"},
+            {"d", "Days", "86400"}, {"w", "Weeks", "604800"}, {"y", "Years", "31557600"}}},
+        {"speed", "Speed", {{"mps", "m/s", "1"}, {"kmh", "km/h", "1/3.6"}, {"mph", "mph", "0.44704"}, {"kn", "Knots", "1852/3600"}}},
+        {"area", "Area", {{"cm2", "cm²", "1e-4"}, {"m2", "m²", "1"}, {"ha", "Hectares", "1e4"}, {"km2", "km²", "1e6"},
+            {"in2", "Square inches", "0.00064516"}, {"ft2", "Square feet", "0.09290304"}, {"ac", "Acres", "4046.8564224"}, {"mi2", "Square miles", "2589988.110336"}}},
+        {"volume", "Volume", {{"ml", "Millilitres", "0.001"}, {"l", "Litres", "1"}, {"m3", "m³", "1000"}, {"tsp", "Teaspoons, US", "0.00492892159375"},
+            {"tbsp", "Tablespoons, US", "0.01478676478125"}, {"cup", "Cups, US", "0.2365882365"}, {"floz", "Fluid ounces, US", "0.0295735295625"}, {"gal", "Gallons, US", "3.785411784"}}},
+        {"pressure", "Pressure", {{"Pa", "Pascal", "1"}, {"kPa", "kPa", "1000"}, {"bar", "Bar", "1e5"}, {"atm", "Atmospheres", "101325"},
+            {"psi", "psi", "4.4482216152605/0.00064516"}, {"mmHg", "mmHg", "133.322387415"}}},
+        {"energy", "Energy", {{"J", "Joules", "1"}, {"kJ", "kJ", "1000"}, {"cal", "Calories", "4.184"}, {"kcal", "kcal", "4184"},
+            {"Wh", "Watt hours", "3600"}, {"kWh", "kWh", "3.6e6"}, {"BTU", "BTU", "1055.05585262"}}},
+        {"angle", "Angle", {{"deg", "Degrees", "1"}, {"rad", "Radians", "turn/2pi"}, {"grad", "Gradians", "0.9"}, {"turn", "Turns", "360"}}},
     };
     return all;
 }
 
 } // namespace
 
-QVariantMap Sums::decimal(const QString &e, const QString &ans, bool degrees) const
+QVariantMap Sums::decimal(const QString &e, const QString &ans, bool degrees, int digits) const
 {
     if (e.trimmed().isEmpty())
         return {{"ok", false}, {"unfinished", true}, {"error", ""}, {"text", ""}};
     try {
-        return answer(Decimal(plain(e), number(ans), degrees).all());
+        return answer(Decimal(plain(e), Real::read(ans), degrees).all(), digits);
     } catch (const Wrong &w) {
         return {{"ok", false}, {"error", w.why}, {"unfinished", w.unfinished}, {"text", ""}};
     }
@@ -561,7 +559,7 @@ QVariantList Sums::units(const QString &kind) const
     return out;
 }
 
-QVariantMap Sums::convert(const QString &value, const QString &kind, const QString &from, const QString &to) const
+QVariantMap Sums::convert(const QString &value, const QString &kind, const QString &from, const QString &to, int digits) const
 {
     const Unit *a = nullptr, *b = nullptr;
     for (const Kind &k : kindsOf())
@@ -571,18 +569,18 @@ QVariantMap Sums::convert(const QString &value, const QString &kind, const QStri
                 if (to == QLatin1String(u.id)) b = &u;
             }
     bool ok = false;
-    const Real v = number(value, &ok);
+    const Real v = Real::read(value, &ok);
     if (!a || !b || !ok)
         return {{"ok", false}, {"text", ""}, {"grouped", ""}, {"error", ""}};
     try {
         if (kind == QLatin1String("heat")) {
-            const Real c = from == "F" ? (v - 32) * 5 / 9 : from == "K" ? v - 273.15L : v;
-            if (c < -273.15L - 1e-12L)
+            const Real zero = Real::read("273.15");
+            const Real c = from == "F" ? (v - 32) * 5 / 9 : from == "K" ? v - zero : v;
+            if (c < -zero && !(c + zero).under(zero, 32))
                 throw Wrong{QStringLiteral("Nothing is that cold")};
-            const Real out = to == "F" ? c * 9 / 5 + 32 : to == "K" ? c + 273.15L : c;
-            return answer(std::fabs(out) < 1e-15L ? 0 : out);
+            return answer(to == "F" ? c * 9 / 5 + 32 : to == "K" ? c + zero : c, digits);
         }
-        return answer(a == b ? v : v * a->of / b->of);
+        return answer(a == b ? v : v * sizeOf(*a) / sizeOf(*b), digits);
     } catch (const Wrong &w) {
         return {{"ok", false}, {"text", ""}, {"grouped", ""}, {"error", w.why}};
     }

@@ -44,6 +44,8 @@ dbus-user-session
 libqt6quick6
 libqt6qml6
 libqt6gui6
+# The arithmetic of the calculator.
+libmpfr6
 libqt6dbus6
 qml6-module-qtquick
 qml6-module-qtquick-window

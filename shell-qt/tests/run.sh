@@ -16,10 +16,10 @@ build() {   # name, headers with signals, sources
     done
     g++ -std=c++17 -fPIC -g -O1 -fsanitize=address,undefined -Wall -Wextra -I. \
         $(pkg-config --cflags Qt6Core) "tests/$name.cpp" $3 "${all[@]}" \
-        -o "$work/$name" $(pkg-config --libs Qt6Core) -lpthread
+        -o "$work/$name" $(pkg-config --libs Qt6Core) -lmpfr -lgmp -lpthread
 }
 build files "FileWork" "src/apps/FileJob.cpp src/apps/FileWork.cpp" & one=$!
-build logic "Scan Sums" "src/apps/Scan.cpp src/apps/Sums.cpp" & two=$!
+build logic "Scan Sums" "src/apps/Scan.cpp src/apps/Sums.cpp src/apps/Real.cpp" & two=$!
 wait $one; wait $two
 mkdir "$work/home"
 as=()

@@ -14,7 +14,7 @@ public:
     explicit Sums(QObject *parent = nullptr) : QObject(parent) {}
 
     /** { ok, text, grouped, exact, error, unfinished }; for bits also signed, hex, oct, bin, ip, chars. */
-    Q_INVOKABLE QVariantMap decimal(const QString &expression, const QString &ans, bool degrees) const;
+    Q_INVOKABLE QVariantMap decimal(const QString &expression, const QString &ans, bool degrees, int digits = 20) const;
     Q_INVOKABLE QVariantMap bits(const QString &expression, const QString &ans, int width, int base = 10) const;
     /** A whole number, given in decimal, as it is written in `base`; and with one bit turned over. */
     Q_INVOKABLE QString inBase(const QString &value, int base) const;
@@ -23,5 +23,5 @@ public:
     /** [{ v, t }] for a list to choose from. */
     Q_INVOKABLE QVariantList kinds() const;
     Q_INVOKABLE QVariantList units(const QString &kind) const;
-    Q_INVOKABLE QVariantMap convert(const QString &value, const QString &kind, const QString &from, const QString &to) const;
+    Q_INVOKABLE QVariantMap convert(const QString &value, const QString &kind, const QString &from, const QString &to, int digits = 20) const;
 };
