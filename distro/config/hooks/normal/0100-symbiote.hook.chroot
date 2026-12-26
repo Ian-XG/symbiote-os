@@ -60,6 +60,7 @@ systemctl enable greetd
 systemctl enable NetworkManager
 systemctl enable bluetooth
 systemctl enable seatd
+systemctl enable earlyoom
 
 # Nothing should draw on the console before greetd takes vt1, but tty2-6 keep
 # their gettys on purpose: Ctrl+Alt+F2 is the way back in when the graphical

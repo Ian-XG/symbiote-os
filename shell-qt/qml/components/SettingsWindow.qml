@@ -99,7 +99,7 @@ Item {
     }
 
     // A window with this much to read on it is mostly frosted, whatever the look.
-    Glass { moves: true; clarity: Math.min(0.10, Prefs.clarity * 0.4); radius: 22 }
+    Glass { moves: true; fleeting: false; clarity: Math.min(0.10, Prefs.clarity * 0.4); radius: 22 }
 
     // Arrives rather than appears.
     opacity: root.visible ? 1 : 0

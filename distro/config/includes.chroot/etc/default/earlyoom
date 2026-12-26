@@ -1,0 +1,4 @@
+# With less than 4% of memory and 10% of swap left, end the program that weighs
+# most. The shell starts programs so that they weigh more than the desktop does
+# (see AppLauncher), and these are never chosen.
+EARLYOOM_ARGS="-r 0 -m 4,2 -s 10,5 --avoid ^(labwc|symbiote-shell|Xwayland|systemd|dbus-daemon|dbus-broker|greetd|NetworkManager|bluetoothd|pipewire|wireplumber|calamares|foot)"

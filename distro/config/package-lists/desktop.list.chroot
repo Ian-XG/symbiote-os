@@ -197,3 +197,10 @@ xdg-desktop-portal
 
 # Drop: the code a phone scans to reach the page that sends and receives.
 qrencode
+
+# When memory runs out. Compressed swap makes room before that, which on a live
+# system is most of the difference: there is no other swap and the disk is in
+# memory too. And if it does run out, one program ends instead of the whole
+# machine standing still for minutes.
+systemd-zram-generator
+earlyoom

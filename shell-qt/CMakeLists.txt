@@ -85,6 +85,7 @@ qt_add_executable(symbiote-shell-qt
     src/SecurityMonitor.cpp
     src/ProcessMonitor.cpp
     src/BusMirror.cpp
+    src/Lens.cpp
     src/NetworkService.cpp
     src/BluetoothService.cpp
     src/DisplayService.cpp

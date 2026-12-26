@@ -1,5 +1,11 @@
 #!/bin/sh
-# Runs the shell and makes any failure visible.
+# Keeps the shell running, and makes it visible when it cannot be.
+#
+# The windows that are open do not belong to the shell. If it falls over they
+# stay where they are, and all that is needed is another one: it is back in a
+# second or two and finds them again. That is what happens the first times. If
+# it goes on falling, it is drawn without the GPU; and if that does not help
+# either, there is a terminal with the reason in it.
 #
 # labwc starts this as its session client. When the client exits, labwc simply
 # carries on with an empty desktop — a grey screen with a cursor and no clue
@@ -19,7 +25,7 @@ WATCHDOG_SECONDS=45
 # been proven on real hardware; it has been, and it is no longer built. If this
 # binary is missing the watchdog below reports it on screen, which is a better
 # outcome than silently starting a second desktop nobody has been looking at.
-SHELL_BIN=/opt/symbiote/shell-qt/symbiote-shell-qt
+SHELL_BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
 echo "symbiote: using shell $SHELL_BIN"
 
 # Everything a person needs to tell one failure mode from another, printed into
@@ -56,9 +62,11 @@ open_report() {
 	if [ "$follow" = "follow" ]; then
 		foot -T "Symbiote Shell" sh -c \
 			"cat /tmp/symbiote-report.txt; tail -f $LOG 2>/dev/null" &
+		report_pid=$!
 	else
 		foot -T "Symbiote Shell" sh -c \
 			"cat /tmp/symbiote-report.txt; tail -40 $LOG 2>/dev/null; echo; exec \${SHELL:-sh}" &
+		report_pid=$!
 	fi
 }
 
@@ -92,22 +100,52 @@ run_shell() {
 	return "$rc"
 }
 
-run_shell
-rc=$?
+# The end of the session looks like a crash from in here: the compositor goes
+# and the shell with it.
+session_over() {
+	sleep 0.5
+	[ -n "$LABWC_PID" ] && ! kill -0 "$LABWC_PID" 2>/dev/null
+}
 
-# A graphics driver that falls over takes the shell with it. The shell can also
-# draw without one, plainer but whole, and that beats a terminal with a log in
-# it. Once only: if it fails there too, the driver was not the reason.
-if [ "$rc" -ne 0 ] && [ "$QT_QUICK_BACKEND" != "software" ]; then
-	echo "symbiote: shell exited $rc, trying again without the GPU"
-	cp "$LOG" "$LOG.gpu" 2>/dev/null
-	export QT_QUICK_BACKEND=software QT_OPENGL=software
+now() { cut -d. -f1 /proc/uptime; }
+
+# Falls soon after a start, in a row. One that comes after a minute of work is
+# bad luck and starts the count again.
+quick=0
+while :; do
+	started=$(now)
 	run_shell
 	rc=$?
-fi
 
-# Exit 0 means the user quit it deliberately; anything else is a crash.
-[ "$rc" -eq 0 ] && exit 0
+	# Exit 0 means it was ended on purpose; anything else is a crash.
+	[ "$rc" -eq 0 ] && exit 0
+	session_over && exit 0
 
-open_report "SYMBIOTE SHELL FAILED TO START  (exit $rc)"
-wait
+	cp "$LOG" "$LOG.crash" 2>/dev/null
+	logger -t symbiote-shell "the shell ended with $rc after $(($(now) - started))s" 2>/dev/null
+	echo "symbiote: the shell ended with $rc after $(($(now) - started))s"
+	if [ $(($(now) - started)) -ge 60 ]; then
+		quick=1
+	else
+		quick=$((quick + 1))
+	fi
+
+	# A graphics driver that falls over takes the shell with it. The shell can
+	# also draw without one, plainer but whole. At once if it never got as far
+	# as a picture; otherwise at the second time.
+	if [ "$QT_QUICK_BACKEND" != "software" ] && { [ ! -f "$READY" ] || [ "$quick" -ge 2 ]; }; then
+		echo "symbiote: from here on without the GPU"
+		export QT_QUICK_BACKEND=software QT_OPENGL=software
+		quick=1
+	fi
+
+	# Nothing left to try by itself. Closing the report tries once more, so
+	# that there is a way back which is not the power button.
+	if [ "$quick" -ge 4 ]; then
+		open_report "THE SYMBIOTE DESKTOP KEEPS STOPPING  (exit $rc)
+ Close this window to start it again."
+		wait "$report_pid"
+		session_over && exit 0
+		quick=0
+	fi
+done

@@ -76,6 +76,8 @@ Window {
         // Shown afresh each time: a new window arrives on top, an old one may
         // be under something by now.
         front.visible = false
+        // What is behind, for the glass to bend: once this one is out of the way.
+        Photos.dropScreen()
         if (lifted) settle.restart()
         else settle.stop()
     }
@@ -86,7 +88,17 @@ Window {
     Timer {
         id: settle
         interval: 40
-        onTriggered: if (win.frontNeeded) front.showFullScreen()
+        onTriggered: if (win.frontNeeded) {
+            if (win.menuUp) { Photos.take(win.screen.name); late.restart() }
+            else front.showFullScreen()
+        }
+    }
+    // A menu does not wait for its picture longer than anybody would notice.
+    Timer { id: late; interval: 250; onTriggered: { Photos.dropScreen(); win.showFront() } }
+    Connections { target: Photos; function onTaken() { if (late.running) win.showFront() } }
+    function showFront() {
+        late.stop()
+        if (frontNeeded && lifted) front.showFullScreen()
     }
     function openSettings() {
         // Asked for again means it could not be seen.

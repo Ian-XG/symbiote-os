@@ -1,13 +1,15 @@
 import QtQuick
 import QtQuick.Window
 import Symbiote
+import Symbiote.Parts as Parts
 
 /* What every surface is made of. Fills its parent, sits under its content.
  *
- * With a GPU it is glass: see shaders/glass.frag. Without one it is a white
- * sheet you can see a little through, with the same outline. Either way what is
- * underneath is never readable through it, so a window over the status rail
- * does not print its text on top of the rail's. */
+ * With a GPU it is glass, alive: see shaders/glass.frag. Without one, and in a
+ * menu over somebody's window, it is the same glass over a picture of what is
+ * behind: see src/Lens.h. If there is no picture either it is a sheet with the
+ * same outline. Whichever it is, what is underneath is never readable through
+ * it, so a window over the status rail does not print its text on top. */
 Item {
     id: glass
 
@@ -24,7 +26,12 @@ Item {
     /** Part of something that changes windows. The ground belongs to one of them
         and may not be held from the other, not even while crossing over. */
     property bool moves: false
+    /* Whether it may show a picture of the windows behind. That is of the moment
+       it opened: right for a menu, and soon wrong for what stays open. */
+    property bool fleeting: true
     readonly property bool rich: Fx.rich && !overWindows && !(moves && Fx.crossing)
+
+    readonly property int photo: rich ? 0 : overWindows ? (fleeting ? Photos.screen : 0) : Photos.desk
 
     property rect box: Qt.rect(0, 0, 1, 1)
     readonly property int bleed: 26
@@ -41,7 +48,7 @@ Item {
     }
     Connections {
         target: Fx
-        enabled: glass.rich
+        enabled: glass.rich || glass.photo > 0
         function onTick() { glass.locate() }
     }
     onVisibleChanged: locate()
@@ -67,7 +74,22 @@ Item {
     }
 
     Loader {
-        active: !glass.rich
+        active: glass.photo > 0
+        anchors { fill: parent; margins: -glass.bleed }
+        sourceComponent: Parts.Lens {
+            screen: glass.overWindows
+            serial: glass.photo
+            box: glass.box
+            bleed: glass.bleed
+            radius: glass.corner
+            clarity: glass.clarity
+            bend: Prefs.refraction
+            dark: Prefs.dark
+        }
+    }
+
+    Loader {
+        active: !glass.rich && !glass.photo
         anchors.fill: parent
         sourceComponent: Rectangle {
             radius: glass.corner

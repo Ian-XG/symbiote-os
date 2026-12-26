@@ -19,6 +19,7 @@
 #include "ProcessMonitor.h"
 #include "NetworkService.h"
 #include "BluetoothService.h"
+#include "Lens.h"
 #include "DisplayService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
@@ -112,6 +113,8 @@ int main(int argc, char *argv[])
     ProcessMonitor processes;
     NetworkService network;
     BluetoothService bluetooth;
+    Photos photos;
+    qmlRegisterType<Lens>("Symbiote.Parts", 1, 0, "Lens");
     DisplayService displays;
     TimeService timeService;
     NotificationService notifications;
@@ -148,6 +151,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Store"), &prefsStore);
     ctx->setContextProperty(QStringLiteral("Windows"), &toplevels);
     ctx->setContextProperty(QStringLiteral("Media"), &media);
+    ctx->setContextProperty(QStringLiteral("Photos"), &photos);
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
