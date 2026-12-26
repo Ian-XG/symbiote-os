@@ -143,8 +143,11 @@ Item {
         }
 
         // Anchored to the corner the launcher button is actually in.
-        x: root.edge === "right" ? root.width - width - root.inset - 12 : 18
-        y: root.edge === "top" ? root.inset + 12 : root.height - height - root.inset - 12
+        // Down either side that is the top, beside the bar and not over it.
+        x: root.edge === "right" ? root.width - width - root.inset - 12
+         : root.edge === "left" ? root.inset + 12 : 18
+        y: root.edge === "top" ? root.inset + 12
+         : root.edge === "bottom" ? root.height - height - root.inset - 12 : 12
 
         MouseArea {
             anchors.fill: parent
@@ -156,7 +159,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }
         transform: Translate {
             y: root.visible || !Prefs.motionMoves
-               ? 0 : (root.edge === "top" ? -Theme.slide : Theme.slide)
+               ? 0 : (root.edge === "bottom" ? Theme.slide : -Theme.slide)
             Behavior on y { NumberAnimation { duration: Prefs.dur(Theme.durMed)
                                               easing.type: Theme.easeOut } }
         }
