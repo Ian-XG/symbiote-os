@@ -26,12 +26,33 @@ int main(int argc, char **argv)
     };
     d("1+2*3", "7"); d("(1+2)*3", "9"); d("2^3^2", "512"); d("-2^2", "-4"); d("2^-1", "0.5"); d("10-4-3", "3");
     d("0.1+0.2", "0.3"); d("50%", "0.5"); d("200*10%", "20"); d("5!", "120"); d("3!!", "720"); d("7 mod 4", "3");
-    d("2pi", "6.28318530718"); d("3(4+1)", "15"); d("sqrt(16)", "4"); d("√9+1", "4"); d("sin(30)", "0.5");
+    d("2pi", "6.28318530717959"); d("3(4+1)", "15"); d("sqrt(16)", "4"); d("√9+1", "4"); d("sin(30)", "0.5");
     d("cos 90", "0"); d("sin(180)", "0"); d("tan 90", "!"); d("asin(1)", "90"); d("ln(e)", "1"); d("log 1000", "3");
     d("log2(8)", "3"); d("ans*2", "84"); d("1/0", "!"); d("5 mod 0", "!"); d("sqrt(-1)", "!"); d("1e3+1", "1001");
-    d("1e400", "!"); d("2×3÷4−1", "0.5"); d("(1+2", "3"); d("1+", "!"); d(")", "!"); d("1.2.3", "!"); d("foo(1)", "!");
-    d("--5", "5"); d("123456789*1000", "123456789000"); d("2**10", "1024"); d("1/3", "0.333333333333"); d("0*5", "0");
-    d("171!", "!"); d("(-8)^(1/3)", "!");
+    d("1e5000", "!"); d("2×3÷4−1", "0.5"); d("(1+2", "3"); d("1+", "!"); d(")", "!"); d("1.2.3", "!"); d("foo(1)", "!");
+    d("--5", "5"); d("123456789*1000", "123456789000"); d("2**10", "1024"); d("1/3", "0.333333333333333"); d("0*5", "0");
+    d("1755!", "!"); d("25!", "1.5511210043331e25"); d("(-8)^(1/3)", "!");
+    d("100+10%", "110"); d("100-10%", "90"); d("200+5%*2", "200.1"); d("50+(10%)", "50.1"); d("80+50%+50%", "180"); d("10%+5", "5.1");
+    d("1-0.9-0.1", "0"); d("0.1*3", "0.3"); d("1,234.5+1", "1235.5"); d("1,5", "!"); d("1,234,56", "!"); d("3²+2³", "17");
+    d("0.00001", "0.00001"); d("0.0000000001", "1e-10"); d("12345678901.25*1", "12345678901.25"); d("9007199254740993", "9.00719925474099e15");
+    d("sin(1e-9)", "1.74532925199433e-11"); d("sin 3600000030", "0.5"); d("cos 60", "0.5"); d("cbrt 27", "3"); d("tanh 0", "0"); d("27^(1/3)", "3");
+    is(s.decimal("ans*3", s.decimal("1/3", "0", true)["exact"].toString(), true)["text"].toString(), "1", "a third three times");
+    is(s.decimal("1234567.891", "0", true)["grouped"].toString() + s.decimal("-123", "0", true)["grouped"].toString()
+       + s.decimal("-1234", "0", true)["grouped"].toString(), "1,234,567.891-123-1,234", "thousands");
+    const auto c = [&](const char *v, const char *kind, const char *from, const char *to, const char *want) {
+        const QVariantMap r = s.convert(v, kind, from, to);
+        is(r["ok"].toBool() ? r["text"].toString() : "!", want, QString("%1 %2 in %3").arg(v, from, to));
+    };
+    c("1", "length", "mi", "km", "1.609344"); c("1", "length", "m", "mi", "0.000621371192237334"); c("100", "heat", "C", "F", "212");
+    c("-40", "heat", "F", "C", "-40"); c("0", "heat", "K", "C", "-273.15"); c("-1", "heat", "K", "C", "!"); c("32", "heat", "F", "C", "0");
+    c("1", "data", "GiB", "MB", "1073.741824"); c("100", "rate", "Mbps", "MBps", "12.5"); c("180", "angle", "deg", "rad", "3.14159265358979");
+    c("1", "length", "m", "kg", "!"); c("x", "length", "m", "km", "!"); c("1", "energy", "kWh", "kJ", "3600");
+    is(s.flipped("5", 63, 16) + " " + s.flipped("5", 0, 2) + " " + s.inBase("255", 8), "8000000000000005 100 377", "bits turned over");
+    for (const QVariant &k : s.kinds())
+        for (const QVariant &u : s.units(k.toMap()["v"].toString())) {
+            const QString kind = k.toMap()["v"].toString(), id = u.toMap()["v"].toString(), first = s.units(kind)[0].toMap()["v"].toString();
+            is(s.convert(s.convert("300", kind, id, first)["exact"].toString(), kind, first, id)["text"].toString(), "300", "there and back " + id);
+        }
     QString deep(5000, '(');
     is(s.decimal(deep + "1", "0", true)["ok"].toString(), "false", "5000 brackets");
     is(s.decimal(QString(5000, '-') + "1", "0", true)["ok"].toString(), "false", "5000 signs");
@@ -48,6 +69,14 @@ int main(int argc, char **argv)
     b("ans or 0x100", 32, "text", "511"); b("'A'", 8, "text", "65"); b("0o17", 8, "text", "15"); b("ff", 8, "text", "!");
     b("1 | 2 ^ 3 & 1", 8, "text", "3"); b("99999999999999999999", 64, "text", "!"); b("0x", 8, "text", "!");
     b("300.1.1.1", 32, "text", "!"); b("0xffff_0000", 32, "text", "4294901760");
+
+    const auto h = [&](const char *e, int base, int w, const char *want) {
+        const QVariantMap r = s.bits(e, "0", w, base);
+        is(r["ok"].toBool() ? r["text"].toString() : "!", want, QString("%1 in base %2").arg(e).arg(base));
+    };
+    h("ff", 16, 32, "255"); h("0b1", 16, 32, "177"); h("ff and 0f", 16, 32, "15"); h("101", 2, 8, "5"); h("12", 2, 8, "!"); h("17", 8, 8, "15");
+    h("10.0.0.1", 16, 32, "167772161"); h("0x81 rol 1", 10, 8, "3"); h("3 ror 1", 10, 8, "129"); h("1 rol 64", 10, 64, "1");
+    h("swap 1234", 16, 16, "13330"); h("swap 1", 10, 32, "16777216"); h("swap 5", 10, 8, "5"); h("0xff", 2, 8, "255");
 
     Scan n;
     const auto ok = [&](const char *t, const char *p, bool good) {
@@ -74,10 +103,10 @@ int main(int argc, char **argv)
         n.feed(xml.mid(i, 7));
     const QVariantList hosts = n.property("hosts").toList();
     is(QString::number(hosts.size()), "1", "machines that answered");
-    const QVariantMap h = hosts.value(0).toMap();
-    const QVariantList ports = h["ports"].toList();
-    is(h["address"].toString() + h["name"].toString() + h["vendor"].toString(), "10.0.0.5box.lanAcme", "who");
-    is(QString::number(ports.size()) + h["open"].toString(), "21", "ports");
+    const QVariantMap host = hosts.value(0).toMap();
+    const QVariantList ports = host["ports"].toList();
+    is(host["address"].toString() + host["name"].toString() + host["vendor"].toString(), "10.0.0.5box.lanAcme", "who");
+    is(QString::number(ports.size()) + host["open"].toString(), "21", "ports");
     is(ports.value(0).toMap()["version"].toString(), "OpenSSH 9.2", "version");
     is(ports.value(0).toMap()["notes"].toString(), "x: <b>hi", "note");
     is(ports.value(1).toMap()["service"].toString(), "ssl/http", "tls");

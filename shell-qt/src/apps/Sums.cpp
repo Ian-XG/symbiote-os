@@ -1,7 +1,13 @@
 #include "Sums.h"
 
+#include <QRegularExpression>
+#include <QtEndian>
+
+#include <charconv>
 #include <cmath>
 #include <limits>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -90,10 +96,25 @@ protected:
     int depth = 0;
 };
 
-class Decimal : public Reader<double>
+/* More digits than are shown, so that what is lost on the way is not seen. */
+using Real = long double;
+const Real PI = std::acos(Real(-1));
+
+Real number(const QString &t, bool *ok = nullptr)
+{
+    const QByteArray b = t.toLatin1();
+    Real v = 0;
+    const auto r = std::from_chars(b.data(), b.data() + b.size(), v);
+    const bool good = r.ec == std::errc() && r.ptr == b.data() + b.size() && !b.isEmpty();
+    if (ok)
+        *ok = good || r.ec == std::errc::result_out_of_range;
+    return r.ec == std::errc::result_out_of_range ? std::numeric_limits<Real>::infinity() : good ? v : 0;
+}
+
+class Decimal : public Reader<Real>
 {
 public:
-    Decimal(const QString &s, double ans, bool degrees) : Reader(s), ans(ans), degrees(degrees) {}
+    Decimal(const QString &s, Real ans, bool degrees) : Reader(s), ans(ans), degrees(degrees) {}
 
 protected:
     int levels() const override { return 2; }
@@ -114,58 +135,78 @@ protected:
         }
         return {};
     }
-    double apply(const QString &o, double a, double b) override
+    Real apply(const QString &o, Real a, Real b) override
     {
-        if (o == "+") return a + b;
-        if (o == "-") return a - b;
+        const bool part = std::exchange(percent, false);
+        if (o == "+" || o == "-") {
+            // 100 + 10% is 110, as on every calculator on a counter.
+            if (part)
+                b *= a;
+            if (o == "-")
+                b = -b;
+            const Real sum = a + b;
+            // 1 - 0.9 - 0.1 is nothing, and not what the last bit made of it.
+            const Real most = std::max(std::fabs(a), std::fabs(b));
+            return std::fabs(sum) < most * 64 * std::numeric_limits<Real>::epsilon() ? 0 : sum;
+        }
         if (o == "*") return a * b;
         if (b == 0)
             throw Wrong{QStringLiteral("Nothing can be divided by zero")};
         return o == "m" ? std::fmod(a, b) : a / b;
     }
-    double unary() override
+    Real unary() override
     {
         gap();
-        if (take("-")) { deeper(); const double v = -unary(); --depth; return v; }
-        if (take("+")) { deeper(); const double v = unary(); --depth; return v; }
+        if (take("-")) { deeper(); const Real v = -unary(); --depth; return v; }
+        if (take("+")) { deeper(); const Real v = unary(); --depth; return v; }
         return power();
     }
-    double power()
+    Real power()
     {
-        double a = atom();
+        Real a = atom();
+        bool part = false;
         for (;;) {
-            if (take("!")) a = factorial(a);
-            else if (take("%")) a /= 100;
+            if (take("!")) { a = factorial(a); part = false; }
+            else if (take("%")) { a /= 100; part = true; }
             else break;
         }
         if (take("^")) {                        // from the right: 2^3^2 is 2^9
             deeper();
             a = std::pow(a, unary());
             --depth;
+            part = false;
         }
+        percent = part;
         return a;
     }
-    static double factorial(double a)
+    static Real factorial(Real a)
     {
         if (a < 0 || a != std::floor(a))
             throw Wrong{QStringLiteral("Only whole numbers have a factorial")};
-        return a > 170 ? std::numeric_limits<double>::infinity() : std::round(std::tgamma(a + 1));
+        return a > 1754 ? std::numeric_limits<Real>::infinity() : std::round(std::tgamma(a + 1));
     }
-    double atom()
+    Real atom()
     {
         gap();
         if (i >= s.size())
             missing();
         if (take("(")) {
             deeper();
-            const double v = level(0);
+            const Real v = level(0);
             close();
             return v;
         }
         if (s[i].isDigit() || s[i] == '.') {
             const qsizetype from = i;
-            while (i < s.size() && (s[i].isDigit() || s[i] == '.'))
+            while (i < s.size() && (s[i].isDigit() || s[i] == '.' || s[i] == ','))
                 ++i;
+            const QString body = s.mid(from, i - from);
+            if (body.contains(',')) {
+                // 1,234.5 is how it is shown. 1,5 would become fifteen.
+                static const QRegularExpression thousands(QStringLiteral("^\\d{1,3}(,\\d{3})+(\\.\\d*)?$"));
+                if (!thousands.match(body).hasMatch())
+                    throw Wrong{QStringLiteral("Decimals go after a point: 1.5"), i >= s.size()};
+            }
             if (i + 1 < s.size() && s[i] == 'e'
                 && (s[i + 1].isDigit() || (i + 2 < s.size() && (s[i + 1] == '-' || s[i + 1] == '+') && s[i + 2].isDigit()))) {
                 i += 2;
@@ -173,29 +214,29 @@ protected:
                     ++i;
             }
             bool ok = false;
-            const double v = s.mid(from, i - from).toDouble(&ok);
+            const Real v = number(s.mid(from, i - from).remove(','), &ok);
             if (!ok)
                 throw Wrong{QStringLiteral("\"%1\" is not a number").arg(s.mid(from, i - from))};
             return v;
         }
         if (take("√")) {
             deeper();
-            const double v = root(unary());
+            const Real v = root(unary());
             --depth;
             return v;
         }
         if (!s[i].isLetter())
             missing();
         const QString w = word();
-        if (w == "pi" || w == "π") return M_PI;
-        if (w == "e") return M_E;
+        if (w == "pi" || w == "π") return PI;
+        if (w == "e") return std::exp(Real(1));
         if (w == "ans") return ans;
         static const QStringList known{"sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "log2",
-                                       "abs", "exp", "floor", "ceil", "round"};
+                                       "abs", "exp", "cbrt", "sinh", "cosh", "tanh", "floor", "ceil", "round"};
         if (!known.contains(w))
             throw Wrong{QStringLiteral("What is \"%1\"?").arg(w), i >= s.size()};
         deeper();
-        double v;
+        Real v;
         if (take("(")) {
             v = level(0);
             close();
@@ -203,15 +244,15 @@ protected:
             v = unary();
             --depth;
         }
-        const double in = degrees ? v * M_PI / 180 : v, out = degrees ? 180 / M_PI : 1;
+        const Real in = degrees ? std::fmod(v, Real(360)) * PI / 180 : v, out = degrees ? 180 / PI : 1;
         if (w == "sqrt") return root(v);
         // Half a turn is not exactly pi here, and its sine not exactly nothing.
-        if (w == "sin") return tidy(std::sin(in));
-        if (w == "cos") return tidy(std::cos(in));
+        if (w == "sin") return tidy(std::sin(in), v);
+        if (w == "cos") return tidy(std::cos(in), v);
         if (w == "tan") {
-            if (tidy(std::cos(in)) == 0)
+            if (tidy(std::cos(in), v) == 0)
                 throw Wrong{QStringLiteral("The tangent has no value there")};
-            return tidy(std::tan(in));
+            return tidy(std::tan(in), v);
         }
         if (w == "asin" || w == "acos") {
             if (std::fabs(v) > 1)
@@ -220,6 +261,10 @@ protected:
         }
         if (w == "atan") return std::atan(v) * out;
         if (w == "abs") return std::fabs(v);
+        if (w == "cbrt") return std::cbrt(v);
+        if (w == "sinh") return std::sinh(v);
+        if (w == "cosh") return std::cosh(v);
+        if (w == "tanh") return std::tanh(v);
         if (w == "exp") return std::exp(v);
         if (w == "floor") return std::floor(v);
         if (w == "ceil") return std::ceil(v);
@@ -228,23 +273,24 @@ protected:
             throw Wrong{QStringLiteral("Only what is above zero has a logarithm")};
         return w == "ln" ? std::log(v) : w == "log2" ? std::log2(v) : std::log10(v);
     }
-    static double root(double v)
+    static Real root(Real v)
     {
         if (v < 0)
             throw Wrong{QStringLiteral("Nothing times itself is below zero")};
         return std::sqrt(v);
     }
-    static double tidy(double v) { return std::fabs(v) < 1e-15 ? 0 : v; }
+    static Real tidy(Real r, Real of) { return std::fabs(of) > 1 && std::fabs(r) < 1e-17L * std::max(Real(1), std::fabs(of)) ? 0 : r; }
 
-    double ans;
+    Real ans;
     bool degrees;
+    bool percent = false;       // the last thing read was "10%", and nothing more
 };
 
 class Bits : public Reader<quint64>
 {
 public:
-    Bits(const QString &s, quint64 ans, int width)
-        : Reader(s), ans(ans), width(width), mask(width >= 64 ? ~quint64(0) : (quint64(1) << width) - 1) {}
+    Bits(const QString &s, quint64 ans, int width, int base)
+        : Reader(s), ans(ans), width(width), base(base), mask(width >= 64 ? ~quint64(0) : (quint64(1) << width) - 1) {}
 
 protected:
     int levels() const override { return 6; }
@@ -254,7 +300,7 @@ protected:
         case 0: return take("|") || takeWord("or") ? "|" : QString();
         case 1: return take("^") || takeWord("xor") ? "^" : QString();
         case 2: return take("&") || takeWord("and") ? "&" : QString();
-        case 3: return take("<<") ? "<<" : take(">>") ? ">>" : QString();
+        case 3: return take("<<") ? "<<" : take(">>") ? ">>" : takeWord("rol") ? "rol" : takeWord("ror") ? "ror" : QString();
         case 4: return take("+") ? "+" : take("-") ? "-" : QString();
         default: return take("*") ? "*" : take("/") ? "/" : take("%") || takeWord("mod") ? "%" : QString();
         }
@@ -273,6 +319,10 @@ protected:
     {
         if ((o == "/" || o == "%") && b == 0)
             throw Wrong{QStringLiteral("Nothing can be divided by zero")};
+        if (o == "rol" || o == "ror") {
+            const int by = int(o == "rol" ? b % width : (width - b % width) % width);
+            return (by ? a << by | a >> (width - by) : a) & mask;
+        }
         const quint64 v = o == "|" ? a | b : o == "^" ? a ^ b : o == "&" ? a & b
             : o == "<<" ? (b >= 64 ? 0 : a << b) : o == ">>" ? (b >= 64 ? 0 : a >> b)
             : o == "+" ? a + b : o == "-" ? a - b : o == "*" ? a * b : o == "/" ? a / b : a % b;
@@ -281,6 +331,12 @@ protected:
     quint64 unary() override
     {
         if (take("~") || takeWord("not")) { deeper(); const quint64 v = ~unary() & mask; --depth; return v; }
+        if (takeWord("swap")) {
+            deeper();
+            const quint64 v = qbswap(unary()) >> (64 - width);
+            --depth;
+            return v;
+        }
         if (take("-")) { deeper(); const quint64 v = (0 - unary()) & mask; --depth; return v; }
         if (take("(")) {
             deeper();
@@ -316,18 +372,17 @@ protected:
             }
             return fits(v, t);
         }
-        int base = 10;
         const QString low = t.toLower();
-        if (low.startsWith("0x")) base = 16;
-        else if (low.startsWith("0b")) base = 2;
-        else if (low.startsWith("0o")) base = 8;
-        const QString digits = base == 10 ? low : low.mid(2);
+        // In hexadecimal 0b1 is a number like any other.
+        const int said = low.startsWith("0x") ? 16 : low.startsWith("0b") && base != 16 ? 2 : low.startsWith("0o") ? 8 : 0;
+        const QString digits = said ? low.mid(2) : low;
         if (digits.isEmpty())
             throw Wrong{QStringLiteral("Something is missing at the end"), i >= s.size()};
         bool ok = false;
-        const quint64 v = digits.toULongLong(&ok, base);
+        const quint64 v = digits.toULongLong(&ok, said ? said : base);
         if (!ok)
-            throw Wrong{QStringLiteral("\"%1\" is not a whole number of 64 bits. Hexadecimal starts with 0x").arg(t)};
+            throw Wrong{QStringLiteral("\"%1\" is not a whole number in %2").arg(t, base == 16 ? QStringLiteral("hexadecimal")
+                : base == 8 ? QStringLiteral("octal") : base == 2 ? QStringLiteral("binary") : QStringLiteral("decimal"))};
         return fits(v, t);
     }
     quint64 fits(quint64 v, const QString &t) const
@@ -338,24 +393,92 @@ protected:
     }
 
     quint64 ans;
-    int width;
+    int width, base;
     quint64 mask;
 };
 
 QString plain(QString s)
 {
     return s.replace(QChar(0x00d7), '*').replace(QChar(0x00f7), '/').replace(QChar(0x2212), '-')
-            .replace(QLatin1String("**"), QLatin1String("^"));
+            .replace(QLatin1String("**"), QLatin1String("^"))
+            .replace(QChar(0x00b2), QLatin1String("^2")).replace(QChar(0x00b3), QLatin1String("^3"));
 }
 
-QString shown(double v)
+QString written(Real v, std::chars_format f, int digits)
+{
+    char out[80];
+    const auto r = digits < 0 ? std::to_chars(out, out + sizeof out, v) : std::to_chars(out, out + sizeof out, v, f, digits);
+    return r.ec == std::errc() ? QString::fromLatin1(out, r.ptr - out) : QString();
+}
+
+QString shown(Real v)
 {
     if (v == 0)
         return QStringLiteral("0");
-    QString s = QString::number(v, 'g', 12);
-    if (std::fabs(v) < 1e15 && std::fabs(v) >= 1e-6 && s.contains('e'))
-        s = QString::number(v, 'f', 0);
+    QString s = written(v, std::chars_format::general, 15);
+    const int e = s.indexOf('e');
+    if (e < 0)
+        return s;
+    const int power = s.mid(e + 1).toInt();
+    if (power < 0 && power >= -7) {
+        s = written(v, std::chars_format::fixed, 14 - power);
+        while (s.endsWith('0'))
+            s.chop(1);
+        return s;
+    }
+    return s.left(e) + 'e' + QString::number(power);
+}
+
+/** 1234567.891 as 1,234,567.891 */
+QString grouped(QString s)
+{
+    if (s.contains('e'))
+        return s;
+    const qsizetype first = s.startsWith('-') ? 1 : 0;
+    qsizetype dot = s.indexOf('.');
+    for (qsizetype i = (dot < 0 ? s.size() : dot) - 3; i > first; i -= 3)
+        s.insert(i, ',');
     return s;
+}
+
+QVariantMap answer(Real v)
+{
+    if (std::isnan(v))
+        throw Wrong{QStringLiteral("That has no value")};
+    if (std::isinf(v))
+        throw Wrong{QStringLiteral("Too large to write down")};
+    const QString t = shown(v);
+    return {{"ok", true}, {"text", t}, {"grouped", grouped(t)}, {"exact", written(v, {}, -1)}, {"error", ""}};
+}
+
+struct Unit { const char *id, *name; Real of; };
+struct Kind { const char *id, *name; std::vector<Unit> units; };
+const std::vector<Kind> &kindsOf()
+{
+    static const std::vector<Kind> all{
+        {"data", "Data", {{"bit", "Bits", 0.125L}, {"B", "Bytes", 1}, {"kB", "kB", 1e3L}, {"KiB", "KiB", 1024}, {"MB", "MB", 1e6L},
+            {"MiB", "MiB", 1048576}, {"GB", "GB", 1e9L}, {"GiB", "GiB", 1073741824}, {"TB", "TB", 1e12L}, {"TiB", "TiB", 1099511627776.0L}}},
+        {"rate", "Data rate", {{"bps", "bit/s", 1}, {"kbps", "kbit/s", 1e3L}, {"Mbps", "Mbit/s", 1e6L}, {"Gbps", "Gbit/s", 1e9L},
+            {"kBps", "kB/s", 8e3L}, {"MBps", "MB/s", 8e6L}, {"MiBps", "MiB/s", 8388608}, {"GBps", "GB/s", 8e9L}}},
+        {"length", "Length", {{"mm", "Millimetres", 0.001L}, {"cm", "Centimetres", 0.01L}, {"m", "Metres", 1}, {"km", "Kilometres", 1000},
+            {"in", "Inches", 0.0254L}, {"ft", "Feet", 0.3048L}, {"yd", "Yards", 0.9144L}, {"mi", "Miles", 1609.344L}, {"nmi", "Nautical miles", 1852}}},
+        {"mass", "Weight", {{"mg", "Milligrams", 1e-6L}, {"g", "Grams", 0.001L}, {"kg", "Kilograms", 1}, {"t", "Tonnes", 1000},
+            {"oz", "Ounces", 0.028349523125L}, {"lb", "Pounds", 0.45359237L}, {"st", "Stone", 6.35029318L}}},
+        {"heat", "Temperature", {{"C", "Celsius", 1}, {"F", "Fahrenheit", 1}, {"K", "Kelvin", 1}}},
+        {"time", "Time", {{"ms", "Milliseconds", 0.001L}, {"s", "Seconds", 1}, {"min", "Minutes", 60}, {"h", "Hours", 3600},
+            {"d", "Days", 86400}, {"w", "Weeks", 604800}, {"y", "Years", 31557600}}},
+        {"speed", "Speed", {{"mps", "m/s", 1}, {"kmh", "km/h", 1 / 3.6L}, {"mph", "mph", 0.44704L}, {"kn", "Knots", 1852 / 3600.0L}}},
+        {"area", "Area", {{"cm2", "cm²", 1e-4L}, {"m2", "m²", 1}, {"ha", "Hectares", 1e4L}, {"km2", "km²", 1e6L},
+            {"in2", "Square inches", 0.00064516L}, {"ft2", "Square feet", 0.09290304L}, {"ac", "Acres", 4046.8564224L}, {"mi2", "Square miles", 2589988.110336L}}},
+        {"volume", "Volume", {{"ml", "Millilitres", 0.001L}, {"l", "Litres", 1}, {"m3", "m³", 1000}, {"tsp", "Teaspoons, US", 0.00492892159375L},
+            {"tbsp", "Tablespoons, US", 0.01478676478125L}, {"cup", "Cups, US", 0.2365882365L}, {"floz", "Fluid ounces, US", 0.0295735295625L}, {"gal", "Gallons, US", 3.785411784L}}},
+        {"pressure", "Pressure", {{"Pa", "Pascal", 1}, {"kPa", "kPa", 1000}, {"bar", "Bar", 1e5L}, {"atm", "Atmospheres", 101325},
+            {"psi", "psi", 6894.757293168361L}, {"mmHg", "mmHg", 133.322387415L}}},
+        {"energy", "Energy", {{"J", "Joules", 1}, {"kJ", "kJ", 1000}, {"cal", "Calories", 4.184L}, {"kcal", "kcal", 4184},
+            {"Wh", "Watt hours", 3600}, {"kWh", "kWh", 3.6e6L}, {"BTU", "BTU", 1055.05585262L}}},
+        {"angle", "Angle", {{"deg", "Degrees", 1}, {"rad", "Radians", 180 / PI}, {"grad", "Gradians", 0.9L}, {"turn", "Turns", 360}}},
+    };
+    return all;
 }
 
 } // namespace
@@ -365,25 +488,20 @@ QVariantMap Sums::decimal(const QString &e, const QString &ans, bool degrees) co
     if (e.trimmed().isEmpty())
         return {{"ok", false}, {"unfinished", true}, {"error", ""}, {"text", ""}};
     try {
-        const double v = Decimal(plain(e), ans.toDouble(), degrees).all();
-        if (std::isnan(v))
-            throw Wrong{QStringLiteral("That has no value")};
-        if (std::isinf(v))
-            throw Wrong{QStringLiteral("Too large to write down")};
-        return {{"ok", true}, {"text", shown(v)}, {"exact", QString::number(v, 'g', 17)}, {"error", ""}};
+        return answer(Decimal(plain(e), number(ans), degrees).all());
     } catch (const Wrong &w) {
         return {{"ok", false}, {"error", w.why}, {"unfinished", w.unfinished}, {"text", ""}};
     }
 }
 
-QVariantMap Sums::bits(const QString &e, const QString &ans, int width) const
+QVariantMap Sums::bits(const QString &e, const QString &ans, int width, int base) const
 {
     if (e.trimmed().isEmpty())
         return {{"ok", false}, {"unfinished", true}, {"error", ""}, {"text", ""}};
     try {
         QString in = e;
         in.replace(QChar(0x00d7), '*').replace(QChar(0x00f7), '/').replace(QChar(0x2212), '-');
-        const quint64 v = Bits(in, ans.toULongLong(), width).all();
+        const quint64 v = Bits(in, ans.toULongLong(), width, base).all();
         qint64 s = qint64(v);
         if (width < 64 && v >> (width - 1) & 1)
             s = qint64(v) - (qint64(1) << width);
@@ -412,5 +530,60 @@ QVariantMap Sums::bits(const QString &e, const QString &ans, int width) const
                 {"ip", ip}, {"chars", chars}};
     } catch (const Wrong &w) {
         return {{"ok", false}, {"error", w.why}, {"unfinished", w.unfinished}, {"text", ""}};
+    }
+}
+
+QString Sums::inBase(const QString &value, int base) const
+{
+    return QString::number(value.toULongLong(), base).toUpper();
+}
+
+QString Sums::flipped(const QString &value, int bit, int base) const
+{
+    return QString::number(value.toULongLong() ^ quint64(1) << (bit & 63), base).toUpper();
+}
+
+QVariantList Sums::kinds() const
+{
+    QVariantList out;
+    for (const Kind &k : kindsOf())
+        out << QVariantMap{{"v", k.id}, {"t", k.name}};
+    return out;
+}
+
+QVariantList Sums::units(const QString &kind) const
+{
+    QVariantList out;
+    for (const Kind &k : kindsOf())
+        if (kind == QLatin1String(k.id))
+            for (const Unit &u : k.units)
+                out << QVariantMap{{"v", u.id}, {"t", QString::fromUtf8(u.name)}};
+    return out;
+}
+
+QVariantMap Sums::convert(const QString &value, const QString &kind, const QString &from, const QString &to) const
+{
+    const Unit *a = nullptr, *b = nullptr;
+    for (const Kind &k : kindsOf())
+        if (kind == QLatin1String(k.id))
+            for (const Unit &u : k.units) {
+                if (from == QLatin1String(u.id)) a = &u;
+                if (to == QLatin1String(u.id)) b = &u;
+            }
+    bool ok = false;
+    const Real v = number(value, &ok);
+    if (!a || !b || !ok)
+        return {{"ok", false}, {"text", ""}, {"grouped", ""}, {"error", ""}};
+    try {
+        if (kind == QLatin1String("heat")) {
+            const Real c = from == "F" ? (v - 32) * 5 / 9 : from == "K" ? v - 273.15L : v;
+            if (c < -273.15L - 1e-12L)
+                throw Wrong{QStringLiteral("Nothing is that cold")};
+            const Real out = to == "F" ? c * 9 / 5 + 32 : to == "K" ? c + 273.15L : c;
+            return answer(std::fabs(out) < 1e-15L ? 0 : out);
+        }
+        return answer(a == b ? v : v * a->of / b->of);
+    } catch (const Wrong &w) {
+        return {{"ok", false}, {"text", ""}, {"grouped", ""}, {"error", w.why}};
     }
 }
