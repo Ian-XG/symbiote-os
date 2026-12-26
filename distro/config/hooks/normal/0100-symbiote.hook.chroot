@@ -49,6 +49,10 @@ elif [ -x /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas ]; then
 	/usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas /usr/share/glib-2.0/schemas
 fi
 
+# Folders and documents in black and white, from Adwaita's own drawings.
+python3 -I /usr/share/symbiote/gray-icons.py
+[ -s /usr/share/icons/Symbiote/scalable/places/folder.svg ]
+
 chmod 755 /usr/local/bin/symbiote-session
 chmod 755 /usr/local/bin/symbiote-shell-run
 

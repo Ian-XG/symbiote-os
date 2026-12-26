@@ -14,6 +14,10 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Symbiote
 export MOZ_ENABLE_WAYLAND=1
+# libadwaita asks the desktop portal whether it is dark, and the portal here has
+# nobody to answer that. Without this it stops there and stays light; with it, it
+# reads the setting that symbiote-theme writes, and follows it while open.
+export ADW_DISABLE_PORTAL=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 
 # Debian leaves these out for ordinary users, and john, arp-scan and tcpdump

@@ -9,8 +9,8 @@
 # before the system's, GTK and the terminal include one file or the other, and
 # terminals already open are repainted through the terminal itself.
 #
-# Programs that read their colours once, Files among them, show the change the
-# next time they are opened.
+# GTK 4 programs that are open change at once. GTK 3 ones read their colours when
+# they start, and show the change the next time.
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/symbiote/theme"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"

@@ -3,33 +3,45 @@
    updates. The same rules are in gtk-3.0-light.css and gtk-4.0-light.css:
    change both, then run branding/window_buttons.py for the dark ones. */
 
-@define-color symbiote_bg      #ffffff;
-@define-color symbiote_raised  #f7f7f7;
-@define-color symbiote_fg      #000000;
-@define-color symbiote_muted   #666666;
-@define-color symbiote_line    #dedede;
-@define-color symbiote_edge    #a6a6a6;
+/* The colours follow the program's own, so a window that is open changes with
+   the theme. libadwaita turns --thumbnail-fg-color from black to white and few
+   things use it; everything here is worked out from how light that is. A
+   program without libadwaita has no such colour and keeps the one written. */
+:root {
+  --sy-ink: color(from var(--thumbnail-fg-color, #000000) srgb r r r / 1);
+  --sy-bg: color(from var(--sy-ink) srgb calc(1 - r * 0.961) calc(1 - r * 0.961) calc(1 - r * 0.961));
+  --sy-raised: color(from var(--sy-ink) srgb calc(0.969 - r * 0.883) calc(0.969 - r * 0.883) calc(0.969 - r * 0.883));
+  --sy-muted: color(from var(--sy-ink) srgb calc(0.4 + r * 0.212) calc(0.4 + r * 0.212) calc(0.4 + r * 0.212));
+  --sy-line: color(from var(--sy-ink) srgb calc(0.871 - r * 0.671) calc(0.871 - r * 0.671) calc(0.871 - r * 0.671));
+  --sy-edge: color(from var(--sy-ink) srgb calc(0.651 - r * 0.29) calc(0.651 - r * 0.29) calc(0.651 - r * 0.29));
 
-@define-color theme_bg_color          @symbiote_bg;
-@define-color theme_base_color        @symbiote_bg;
-@define-color theme_fg_color          @symbiote_fg;
-@define-color theme_text_color        @symbiote_fg;
-@define-color theme_selected_bg_color @symbiote_fg;
-@define-color theme_selected_fg_color @symbiote_bg;
-@define-color borders                 @symbiote_line;
-@define-color accent_color            @symbiote_fg;
-@define-color accent_bg_color         @symbiote_fg;
-@define-color accent_fg_color         @symbiote_bg;
-@define-color destructive_color       @symbiote_fg;
+  /* What libadwaita calls them. */
+  --window-bg-color: var(--sy-bg);      --window-fg-color: var(--sy-ink);
+  --view-bg-color: var(--sy-bg);        --view-fg-color: var(--sy-ink);
+  --headerbar-bg-color: var(--sy-bg);   --headerbar-fg-color: var(--sy-ink);
+  --headerbar-border-color: var(--sy-line);
+  --headerbar-backdrop-color: var(--sy-bg);
+  --sidebar-bg-color: var(--sy-bg);     --sidebar-fg-color: var(--sy-ink);
+  --sidebar-backdrop-color: var(--sy-bg);
+  --secondary-sidebar-bg-color: var(--sy-bg);
+  --secondary-sidebar-backdrop-color: var(--sy-bg);
+  --card-bg-color: var(--sy-bg);        --card-fg-color: var(--sy-ink);
+  --popover-bg-color: var(--sy-bg);     --popover-fg-color: var(--sy-ink);
+  --dialog-bg-color: var(--sy-bg);      --dialog-fg-color: var(--sy-ink);
+  --accent-bg-color: var(--sy-ink);     --accent-fg-color: var(--sy-bg);
+  --accent-color: var(--sy-ink);
+  --destructive-bg-color: var(--sy-ink); --destructive-fg-color: var(--sy-bg);
+  --destructive-color: var(--sy-ink);
+}
 
 * {
   font-family: "Inter", sans-serif;
-  outline-color: alpha(@symbiote_fg, 0.4);
+  outline-color: color(from var(--sy-ink) srgb r g b / 0.4);
 }
 
-window, .background, dialog {
-  background-color: @symbiote_bg;
-  color: @symbiote_fg;
+window, dialog {
+  background-color: var(--sy-bg);
+  color: var(--sy-ink);
 }
 
 /* ── the title bar ──────────────────────────────────────────
@@ -37,18 +49,18 @@ window, .background, dialog {
    makes theirs the same height, type and buttons as the ones labwc draws from
    /usr/share/themes/Symbiote/labwc. */
 headerbar, .titlebar:not(headerbar) {
-  background: @symbiote_bg;
-  color: @symbiote_fg;
+  background: var(--sy-bg);
+  color: var(--sy-ink);
   border: none;
-  border-bottom: 1px solid @symbiote_line;
+  border-bottom: 1px solid var(--sy-line);
   box-shadow: none;
   min-height: 37px;
   padding: 0 9px;
   text-shadow: none;
 }
 headerbar .title { font-size: 9pt; font-weight: 400; }
-headerbar .subtitle { font-size: 8pt; color: @symbiote_muted; }
-window:backdrop headerbar .title { color: @symbiote_muted; }
+headerbar .subtitle { font-size: 8pt; color: var(--sy-muted); }
+window:backdrop headerbar .title { color: var(--sy-muted); }
 
 windowcontrols > button {
   min-width: 27px;
@@ -63,131 +75,108 @@ windowcontrols > button {
   background-position: center;
 }
 windowcontrols > button > image { opacity: 0; background: none; }
-windowcontrols > button.minimize { background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify-active.svg"); }
-windowcontrols > button.minimize:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify-inactive.svg"); }
-windowcontrols > button.minimize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/iconify_hover-active.svg"); }
-windowcontrols > button.maximize { background-image: url("file:///usr/share/themes/Symbiote/labwc/max-active.svg"); }
-windowcontrols > button.maximize:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/max-inactive.svg"); }
-windowcontrols > button.maximize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/max_hover-active.svg"); }
-windowcontrols > button.close { background-image: url("file:///usr/share/themes/Symbiote/labwc/close-active.svg"); }
-windowcontrols > button.close:backdrop { background-image: url("file:///usr/share/themes/Symbiote/labwc/close-inactive.svg"); }
-windowcontrols > button.close:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote/labwc/close_hover-active.svg"); }
-window.maximized windowcontrols > button.maximize { background-image: url("file:///usr/share/themes/Symbiote/labwc/max_toggled-active.svg"); }
-window.maximized windowcontrols > button.maximize:hover { background-image: url("file:///usr/share/themes/Symbiote/labwc/max_toggled_hover-active.svg"); }
+windowcontrols > button { color: var(--sy-ink); }
+windowcontrols > button:backdrop { color: var(--sy-muted); }
+windowcontrols > button:hover { background-color: var(--sy-ink); color: var(--sy-bg); }
+windowcontrols > button.minimize { background-image: -gtk-recolor(url("file:///usr/share/themes/Symbiote/labwc/iconify-active.svg")); }
+windowcontrols > button.maximize { background-image: -gtk-recolor(url("file:///usr/share/themes/Symbiote/labwc/max-active.svg")); }
+windowcontrols > button.close { background-image: -gtk-recolor(url("file:///usr/share/themes/Symbiote/labwc/close-active.svg")); }
+window.maximized windowcontrols > button.maximize { background-image: -gtk-recolor(url("file:///usr/share/themes/Symbiote/labwc/max_toggled-active.svg")); }
 
 /* ── controls ───────────────────────────────────────────────── */
 button {
   background-image: none;
   background-color: transparent;
-  border: 1px solid @symbiote_edge;
+  border: 1px solid var(--sy-edge);
   border-radius: 14px;
-  color: @symbiote_fg;
+  color: var(--sy-ink);
   box-shadow: none;
   text-shadow: none;
 }
-button:hover { border-color: @symbiote_fg; background-color: alpha(@symbiote_fg, 0.05); }
+button:hover { border-color: var(--sy-ink); background-color: color(from var(--sy-ink) srgb r g b / 0.05); }
 button:active, button:checked, button.suggested-action, button.destructive-action {
-  background-color: @symbiote_fg;
-  border-color: @symbiote_fg;
-  color: @symbiote_bg;
+  background-color: var(--sy-ink);
+  border-color: var(--sy-ink);
+  color: var(--sy-bg);
 }
-button:disabled { border-color: @symbiote_line; color: @symbiote_muted; }
+button:disabled { border-color: var(--sy-line); color: var(--sy-muted); }
 button.flat, headerbar button, .linked > button { border-color: transparent; }
 headerbar button { border-radius: 9px; }
 
 entry, spinbutton, searchbar entry {
   background-image: none;
-  background-color: @symbiote_raised;
-  border: 1px solid @symbiote_edge;
+  background-color: var(--sy-raised);
+  border: 1px solid var(--sy-edge);
   border-radius: 14px;
-  color: @symbiote_fg;
-  caret-color: @symbiote_fg;
+  color: var(--sy-ink);
+  caret-color: var(--sy-ink);
   box-shadow: none;
 }
-entry:focus, entry:focus-within { border-color: @symbiote_fg; }
+entry:focus, entry:focus-within { border-color: var(--sy-ink); }
 spinbutton button { border: none; border-radius: 0; }
 
 switch, checkbutton check, radiobutton radio, check, radio {
   background-image: none;
-  background-color: @symbiote_bg;
-  border: 1px solid @symbiote_edge;
-  color: @symbiote_bg;
+  background-color: var(--sy-bg);
+  border: 1px solid var(--sy-edge);
+  color: var(--sy-bg);
   box-shadow: none;
 }
 switch:checked, check:checked, radio:checked, check:indeterminate {
-  background-color: @symbiote_fg;
-  border-color: @symbiote_fg;
+  background-color: var(--sy-ink);
+  border-color: var(--sy-ink);
 }
-switch slider, switch > slider { background: @symbiote_edge; border: none; box-shadow: none; }
-switch:checked slider, switch:checked > slider { background: @symbiote_bg; }
+switch slider, switch > slider { background: var(--sy-edge); border: none; box-shadow: none; }
+switch:checked slider, switch:checked > slider { background: var(--sy-bg); }
 
 /* ── lists ──────────────────────────────────────────────────── */
 placessidebar, .sidebar, stacksidebar, .navigation-sidebar {
-  background-color: @symbiote_bg;
-  border-color: @symbiote_line;
+  background-color: var(--sy-bg);
+  border-color: var(--sy-line);
 }
-row:hover { background-color: alpha(@symbiote_fg, 0.05); }
+row:hover { background-color: color(from var(--sy-ink) srgb r g b / 0.05); }
 row:selected, .view:selected, iconview:selected, treeview.view:selected {
-  background-color: @symbiote_fg;
-  color: @symbiote_bg;
+  background-color: var(--sy-ink);
+  color: var(--sy-bg);
 }
-row:selected image, row:selected label { color: @symbiote_bg; }
-.view, iconview, treeview.view { background-color: @symbiote_bg; color: @symbiote_fg; }
-selection { background-color: @symbiote_fg; color: @symbiote_bg; }
+row:selected image, row:selected label { color: var(--sy-bg); }
+.view, iconview, treeview.view { background-color: var(--sy-bg); color: var(--sy-ink); }
+selection { background-color: var(--sy-ink); color: var(--sy-bg); }
 
 scrollbar { background: transparent; border: none; }
 scrollbar slider {
-  background: @symbiote_edge;
+  background: var(--sy-edge);
   border-radius: 3px;
   min-width: 5px;
   min-height: 5px;
 }
-scrollbar slider:hover { background: @symbiote_fg; }
+scrollbar slider:hover { background: var(--sy-ink); }
 
 /* ── what floats ────────────────────────────────────────────── */
 popover > contents {
-  background-color: @symbiote_bg;
-  border: 1px solid @symbiote_edge;
+  background-color: var(--sy-bg);
+  border: 1px solid var(--sy-edge);
   border-radius: 14px;
-  color: @symbiote_fg;
+  color: var(--sy-ink);
 }
-popover modelbutton:hover, popover modelbutton:selected { background-color: @symbiote_fg; color: @symbiote_bg; border-radius: 9px; }
+popover modelbutton:hover, popover modelbutton:selected { background-color: var(--sy-ink); color: var(--sy-bg); border-radius: 9px; }
 
 tooltip, tooltip.background {
-  background-color: @symbiote_bg;
-  border: 1px solid @symbiote_edge;
+  background-color: var(--sy-bg);
+  border: 1px solid var(--sy-edge);
   border-radius: 9px;
-  color: @symbiote_fg;
+  color: var(--sy-ink);
 }
-tooltip * { color: @symbiote_fg; }
+tooltip * { color: var(--sy-ink); }
 
 /* ── the rest ───────────────────────────────────────────────── */
-notebook > header { background-color: @symbiote_bg; border-color: @symbiote_line; }
-notebook > header tab:checked { box-shadow: inset 0 -1px @symbiote_fg; color: @symbiote_fg; }
+notebook > header { background-color: var(--sy-bg); border-color: var(--sy-line); }
+notebook > header tab:checked { box-shadow: inset 0 -1px var(--sy-ink); color: var(--sy-ink); }
 progressbar progress, progressbar > trough > progress, scale highlight, levelbar block.filled {
   background-image: none;
-  background-color: @symbiote_fg;
-  border-color: @symbiote_fg;
+  background-color: var(--sy-ink);
+  border-color: var(--sy-ink);
 }
-progressbar trough, scale trough { background-color: @symbiote_line; border: none; }
-separator { background-color: @symbiote_line; }
-link, button.link { color: @symbiote_fg; }
-
-/* libadwaita reads these names instead of the ones at the top. */
-@define-color window_bg_color    #ffffff;
-@define-color window_fg_color    #000000;
-@define-color view_bg_color      #ffffff;
-@define-color view_fg_color      #000000;
-@define-color headerbar_bg_color #ffffff;
-@define-color headerbar_fg_color #000000;
-@define-color headerbar_border_color #dedede;
-@define-color sidebar_bg_color   #ffffff;
-@define-color sidebar_fg_color   #000000;
-@define-color card_bg_color      #ffffff;
-@define-color card_fg_color      #000000;
-@define-color popover_bg_color   #ffffff;
-@define-color popover_fg_color   #000000;
-@define-color dialog_bg_color    #ffffff;
-@define-color dialog_fg_color    #000000;
-@define-color destructive_bg_color #000000;
-@define-color destructive_fg_color #ffffff;
+progressbar trough, scale trough { background-color: var(--sy-line); border: none; }
+separator { background-color: var(--sy-line); }
+link, button.link { color: var(--sy-ink); }
