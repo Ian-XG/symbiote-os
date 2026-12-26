@@ -26,6 +26,7 @@ Item {
 
     function clear() { input.text = "" }
     function focusInput() { input.forceActiveFocus() }
+    function selectRange(a, b) { input.select(a, b) }
 
     implicitHeight: Theme.ctrlHeight
     height: implicitHeight

@@ -19,6 +19,7 @@
 #include "ProcessMonitor.h"
 #include "NetworkService.h"
 #include "BluetoothService.h"
+#include "apps/AppMain.h"
 #include "Lens.h"
 #include "DisplayService.h"
 #include "TimeService.h"
@@ -37,6 +38,7 @@
 #include "LiveMedium.h"
 #include "NightLight.h"
 #include "DropService.h"
+#include "FileManagerService.h"
 #include "ThemeService.h"
 
 /*
@@ -91,6 +93,10 @@ int main(int argc, char *argv[])
     face.setWeight(QFont::Light);
     app.setFont(face);
 
+    const QString asked = appWanted(argc, argv);
+    if (!asked.isEmpty())
+        return runApp(app, asked, app.arguments().mid(app.arguments().indexOf(asked) + 1));
+
     const qreal scale = chooseScale(app.primaryScreen());
 
     /* Software rendering has no vsync, so animations and repaints run flat out
@@ -131,6 +137,7 @@ int main(int argc, char *argv[])
     NightLight nightLight;
     ThemeService themeService;
     DropService drop;
+    FileManagerService fileManager;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);

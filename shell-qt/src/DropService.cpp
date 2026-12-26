@@ -121,5 +121,5 @@ void DropService::openDownloads()
     QString path = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (path.isEmpty() || path == QDir::homePath())
         path = QDir::homePath() + QStringLiteral("/Downloads");
-    QProcess::startDetached(QStringLiteral("nautilus"), {path});
+    QProcess::startDetached(QStringLiteral("symbiote-app"), {QStringLiteral("files"), path});
 }

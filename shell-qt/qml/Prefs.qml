@@ -17,7 +17,9 @@ QtObject {
      * default. */
     property bool loaded: false
 
-    Component.onCompleted: {
+    Component.onCompleted: { load(); loaded = true }
+    /* An app reads this again whenever the desktop has written it. */
+    function load() {
         scanline   = Store.value("appearance/scanline",  scanline)
         spin       = Store.value("appearance/spin",      spin)
         scaleMode  = Store.value("appearance/scaleMode", scaleMode)
@@ -44,8 +46,6 @@ QtObject {
         if (d) desktopIds = String(d).split(",")
         var t = Store.value("layout/taskbarIds", "")
         if (t) taskbarIds = String(t).split(",")
-
-        loaded = true
     }
 
     onScanlineChanged:   if (loaded) Store.setValue("appearance/scanline", scanline)
@@ -216,17 +216,22 @@ QtObject {
     readonly property var apps: [
         /* Without an iconName it is the system's own and is drawn. With one it
            is somebody else's program, and wears the icon it is known by. */
-        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "nautilus folder" },
+        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "folder explorer finder" },
         { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "", search: "foot console shell" },
         { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet", iconName: "firefox-esr" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
         { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
-        { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
+        { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "", search: "task manager processes cpu memory" },
+        { id: "editor",   glyph: "edit",     title: "Text editor",  short: "Editor",   code: "TXT_05", kind: "app",  category: "", search: "notepad code write" },
+        { id: "pictures", glyph: "picture",  title: "Pictures",     short: "Pictures", code: "IMG_06", kind: "app",  category: "", search: "photo image viewer" },
+        { id: "calculator", glyph: "calc",   title: "Calculator",   short: "Calculator", code: "SUM_07", kind: "app", category: "", search: "hex binary bits math" },
         { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "", search: "calamares disk" },
         { id: "nmap",     glyph: "radar",    title: "nmap",         short: "nmap",     code: "REC_10", kind: "tool", category: "Reconnaissance", iconName: "nmap", search: "network scan ports" },
+        { id: "scan",     glyph: "scan",     title: "Scan",         short: "Scan",     code: "REC_12", kind: "tool", category: "Reconnaissance", search: "nmap network ports zenmap" },
         { id: "vuln",     glyph: "bug",      title: "Lynis",        short: "Lynis",    code: "REC_11", kind: "tool", category: "Defense", iconName: "lynis", search: "vulnerability audit harden" },
         { id: "firewall", glyph: "shield",   title: "Firewall",     short: "Firewall", code: "DEF_20", kind: "tool", category: "Defense" },
-        { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" }
+        { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" },
+        { id: "hermes",   glyph: "agent",    title: "Hermes Agent", short: "Hermes",   code: "AI_31",  kind: "tool", category: "Local AI", search: "nous agent ai terminal" }
     ]
 
     /* Resolved once. Entries without an iconName, or whose icon the theme does

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Comment=Write and change text
+Exec=symbiote-app editor %F
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+StartupWMClass=symbiote.editor
+MimeType=text/plain;text/markdown;text/csv;text/x-log;text/x-python;text/x-shellscript;text/x-csrc;text/x-chdr;application/json;application/xml;application/x-yaml;application/toml;

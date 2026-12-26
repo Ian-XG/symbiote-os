@@ -25,19 +25,23 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
     m_catalog = {
         // Built into the shell: no binary, so nothing to look for on PATH.
         {"settings", {"", {}}},
-        {"files",    {"nautilus", {"--new-window"}}},
+        {"files",    {"symbiote-app", {"files"}}},
         /* Our own launcher, not Debian's. Theirs calls xhost, which is not
            installed, then pkexec, which strips the Wayland environment
            Calamares needs -- it opened no window at all. */
         {"install",  {"symbiote-install", {}}},
         {"terminal", {"foot", {}}},
         {"browser",  {"firefox", {}}},
-        {"trash",    {"nautilus", {"trash:///"}}},
+        {"trash",    {"symbiote-app", {"files", "trash:"}}},
         // CLI tools open inside a terminal that stays after the command exits,
         // rather than flashing a window and vanishing.
         {"nmap",     {"foot", {"-T", "nmap", "sh", "-c", "nmap --help; exec ${SHELL:-sh}"}}},
         {"vuln",     {"foot", {"-T", "Lynis", "sh", "-c", "lynis show help 2>&1 | head -20; exec ${SHELL:-sh}"}}},
-        {"monitor",  {"foot", {"-T", "Monitor", "sh", "-c", "exec top"}}},
+        {"monitor",  {"symbiote-app", {"monitor"}}},
+        {"editor",     {"symbiote-app", {"editor"}}},
+        {"pictures",   {"symbiote-app", {"pictures"}}},
+        {"calculator", {"symbiote-app", {"calculator"}}},
+        {"scan",       {"symbiote-app", {"scan"}}},
         /* Ollama has no interface of its own; the terminal client is the
            interface. Listing the models first turns an empty prompt into
            something you can act on. */
@@ -52,6 +56,8 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
            flash past and the window would vanish. */
         {"pentai",   {"foot", {"-T", "PentAI", "sh", "-c",
                                "pentai; echo; echo '[PentAI exited]'; exec ${SHELL:-sh}"}}},
+        {"hermes",   {"foot", {"-T", "Hermes", "sh", "-c",
+                               "hermes; echo; echo '[Hermes exited]'; exec ${SHELL:-sh}"}}},
         {"firewall", {"foot", {"-T", "Firewall", "sh", "-c", "nft list ruleset 2>&1 | head -40; exec ${SHELL:-sh}"}}},
     };
 
@@ -60,7 +66,10 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"foot", "terminal"}, {"footclient", "terminal"},
              {"org.codeberg.dnkl.foot", "terminal"},
              {"firefox", "browser"}, {"firefox-esr", "browser"}, {"navigator", "browser"},
-             {"calamares", "install"}, {"io.calamares.calamares", "install"}})
+             {"calamares", "install"}, {"io.calamares.calamares", "install"},
+             {"symbiote.files", "files"}, {"symbiote.editor", "editor"},
+             {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
+             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     scanDesktopEntries();
@@ -367,6 +376,7 @@ void AppLauncher::scanDesktopEntries()
         QStringLiteral("nautilus --new-window"), QStringLiteral("nautilus"),
         QStringLiteral("foot"), QStringLiteral("firefox"), QStringLiteral("firefox-esr"),
         QStringLiteral("symbiote-install"), QStringLiteral("foot -T PentAI pentai"),
+        QStringLiteral("foot -T Hermes hermes"),
     };
 
     QSet<QString> seen;
@@ -462,7 +472,7 @@ void AppLauncher::scanDesktopEntries()
                 continue;
 
             seen.insert(id);
-            if (builtIn.contains(exec.section(QLatin1Char('/'), -1)))
+            if (builtIn.contains(exec.section(QLatin1Char('/'), -1)) || bin == QLatin1String("symbiote-app"))
                 continue;
 
             QVariantMap row;

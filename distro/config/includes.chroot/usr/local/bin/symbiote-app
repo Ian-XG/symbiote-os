@@ -1,0 +1,18 @@
+#!/bin/sh
+# One of the desktop's own apps, in a window of its own:
+#
+#   symbiote-app files [--select] [PATH...]
+#   symbiote-app editor|pictures [FILE...]
+#   symbiote-app monitor|calculator
+#   symbiote-app scan [TARGET]
+#
+# The same program as the desktop, in a process of its own: if one falls over,
+# neither the desktop nor the others notice.
+BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
+
+# Drawn by the processor. A page of text is nothing to it, the window is there
+# sooner, and a graphics driver that misbehaves cannot take somebody's unsaved
+# work with it.
+export QT_QUICK_BACKEND=software
+unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS
+exec "$BIN" --app "$@"

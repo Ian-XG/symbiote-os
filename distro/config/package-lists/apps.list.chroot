@@ -6,11 +6,14 @@ firefox-esr
 # foot: Wayland-native terminal emulator
 foot
 
-# nautilus: file manager
+# Files, pictures, text, sums, processes and scanning are the desktop's own:
+# shell-qt/src/apps. Nautilus stays, out of the launcher, for what those do not
+# do, which is folders on other machines.
 nautilus
-
-gnome-text-editor
-eog
+# What the picture viewer reads besides what Qt does by itself: webp, tiff, ico.
+qt6-image-formats-plugins
+# gio, which opens a file with the program chosen for its kind.
+libglib2.0-bin
 
 # Opening the things people actually have. Without these a double-click on a
 # video, a PDF or an archive did nothing at all — the file manager had no
@@ -22,7 +25,6 @@ eog
 mpv
 papers
 file-roller
-gnome-calculator
 
 # Removable storage. Nautilus lists a drive it cannot mount without these:
 # udisks2 does the mounting, gvfs is how Nautilus asks it, and the filesystem

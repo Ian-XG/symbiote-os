@@ -4,6 +4,10 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QTimer>
 
 /*
  * Where the operator's choices live between runs.
@@ -22,11 +26,36 @@ class PrefsStore : public QObject
     Q_OBJECT
 
 public:
-    explicit PrefsStore(QObject *parent = nullptr)
+    /* The desktop writes this file and nobody else does. An app opened with
+       `readOnly` follows it, and wears what was chosen as it is chosen. */
+    explicit PrefsStore(bool readOnly = false, QObject *parent = nullptr)
         : QObject(parent)
         , m_settings(configPath(), QSettings::IniFormat)
+        , m_readOnly(readOnly)
     {
+        if (!readOnly)
+            return;
+        m_soon.setSingleShot(true);
+        m_soon.setInterval(60);
+        const auto poke = [this] { m_soon.start(); };
+        connect(&m_watch, &QFileSystemWatcher::fileChanged, this, poke);
+        connect(&m_watch, &QFileSystemWatcher::directoryChanged, this, poke);
+        connect(&m_soon, &QTimer::timeout, this, [this] {
+            // Written by putting a new file in its place: the old watch is on the old one.
+            if (QFile::exists(path()) && !m_watch.files().contains(path()))
+                m_watch.addPath(path());
+            m_settings.sync();
+            emit changed();
+        });
+        m_watch.addPath(QFileInfo(path()).path());
+        if (QFile::exists(path()))
+            m_watch.addPath(path());
     }
+
+signals:
+    void changed();
+
+public:
 
     Q_INVOKABLE QVariant value(const QString &key, const QVariant &fallback) const
     {
@@ -41,7 +70,7 @@ public:
 
     Q_INVOKABLE void setValue(const QString &key, const QVariant &v)
     {
-        if (m_settings.value(key) == v)
+        if (m_readOnly || m_settings.value(key) == v)
             return;
         m_settings.setValue(key, v);
         /* Written through on every change rather than at exit. A shell that is
@@ -76,4 +105,7 @@ private:
     }
 
     QSettings m_settings;
+    const bool m_readOnly;
+    QFileSystemWatcher m_watch;
+    QTimer m_soon;
 };

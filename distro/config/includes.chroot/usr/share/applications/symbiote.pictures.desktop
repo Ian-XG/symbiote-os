@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pictures
+Comment=Look at pictures
+Exec=symbiote-app pictures %F
+Icon=image-viewer
+Terminal=false
+Categories=Graphics;Viewer;
+StartupWMClass=symbiote.pictures
+MimeType=image/png;image/jpeg;image/gif;image/bmp;image/tiff;image/webp;image/svg+xml;image/x-icon;image/x-portable-pixmap;

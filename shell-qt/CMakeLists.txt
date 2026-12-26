@@ -86,6 +86,16 @@ qt_add_executable(symbiote-shell-qt
     src/ProcessMonitor.cpp
     src/BusMirror.cpp
     src/Lens.cpp
+    src/apps/AppMain.cpp
+    src/apps/FileJob.cpp
+    src/apps/FileWork.cpp
+    src/apps/Folder.cpp
+    src/apps/Desk.cpp
+    src/apps/Document.cpp
+    src/apps/Sums.cpp
+    src/apps/Scan.cpp
+    src/apps/Tasks.cpp
+    src/apps/Pictures.h
     src/NetworkService.cpp
     src/BluetoothService.cpp
     src/DisplayService.cpp
@@ -110,6 +120,7 @@ qt_add_executable(symbiote-shell-qt
     ${GAMMA_SOURCE}
     src/NightLight.cpp
     src/DropService.cpp
+    src/FileManagerService.h
     src/ThemeService.h
     src/PowerService.cpp
     src/AppLauncher.cpp
@@ -201,6 +212,18 @@ set(SYMBIOTE_QML
     qml/components/SettingGroup.qml
     qml/components/TraySheet.qml
     qml/components/NetworkPanel.qml
+    qml/apps/AppWindow.qml
+    qml/apps/AppDialog.qml
+    qml/apps/Scroller.qml
+    qml/apps/ToolButton.qml
+    qml/apps/Graph.qml
+    qml/apps/FilePicker.qml
+    qml/apps/FilesApp.qml
+    qml/apps/EditorApp.qml
+    qml/apps/PicturesApp.qml
+    qml/apps/MonitorApp.qml
+    qml/apps/CalculatorApp.qml
+    qml/apps/ScanApp.qml
 )
 foreach(f IN LISTS SYMBIOTE_QML)
     get_filename_component(base "${f}" NAME)

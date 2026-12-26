@@ -26,6 +26,14 @@ git
 python3
 python3-pip
 python3-venv
+# `python` as well as `python3`, a prompt worth working in, and the way to
+# install somebody else's program without touching the system's Python.
+python-is-python3
+ipython3
+pipx
+python3-requests
+# What Hermes searches files with.
+ripgrep
 build-essential
 
 # The shell reads the firewall with nft and falls back to iptables-save, and

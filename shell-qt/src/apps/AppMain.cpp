@@ -1,0 +1,170 @@
+#include "AppMain.h"
+
+#include "../Lens.h"
+#include "../PacedAnimationDriver.h"
+#include "../PixelIcons.h"
+#include "../PrefsStore.h"
+#include "../SystemMonitor.h"
+#include "Desk.h"
+#include "Document.h"
+#include "FileWork.h"
+#include "Folder.h"
+#include "Pictures.h"
+#include "Scan.h"
+#include "Sums.h"
+#include "Tasks.h"
+#include "Thumbs.h"
+
+#include <QImageReader>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlExpression>
+#include <QQuickWindow>
+#include <QTimer>
+
+#include <cstring>
+
+/* The programs the desktop brings with it: Files, Editor, Pictures, Monitor,
+ * Calculator and Scan. The same executable as the desktop, so that they are
+ * drawn by the same code and cost no space of their own, and a process each,
+ * so that one falling over is one window gone. */
+
+namespace {
+
+struct Known { const char *name, *type, *title; };
+const Known APPS[] = {
+    {"files", "FilesApp", "Files"},       {"editor", "EditorApp", "Editor"},
+    {"pictures", "PicturesApp", "Pictures"}, {"monitor", "MonitorApp", "Monitor"},
+    {"calculator", "CalculatorApp", "Calculator"}, {"scan", "ScanApp", "Scan"},
+};
+
+/** Prefs asks the shell's launcher for icons. In here nobody else has one. */
+class NoApps : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE QString findIcon(const QString &) const { return {}; }
+    Q_INVOKABLE QVariantMap entry(const QString &) const { return {}; }
+};
+
+/** What an app may ask of the process it is. */
+class Host : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QStringList args MEMBER args CONSTANT)
+    Q_PROPERTY(QString title MEMBER title CONSTANT)
+public:
+    using QObject::QObject;
+    QStringList args;
+    QString title;
+    /** What is on the window now, for the glass of a menu to bend. */
+    Q_INVOKABLE void photograph(QQuickWindow *w)
+    {
+        if (w && Photos::one())
+            Photos::one()->setDesk(w->grabWindow());
+    }
+};
+
+} // namespace
+
+QString appWanted(int argc, char **argv)
+{
+    for (int i = 1; i + 1 < argc; ++i)
+        if (!std::strcmp(argv[i], "--app"))
+            return QString::fromLocal8Bit(argv[i + 1]);
+    return {};
+}
+
+int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
+{
+    const Known *which = nullptr;
+    for (const Known &k : APPS)
+        if (name == QLatin1String(k.name))
+            which = &k;
+    if (!which) {
+        qCritical("There is no app called %s", qPrintable(name));
+        return 2;
+    }
+    std::unique_ptr<PacedAnimationDriver> pacer;
+    if (qgetenv("QT_QUICK_BACKEND") == "software") {
+        pacer = std::make_unique<PacedAnimationDriver>(24);     // as in main.cpp
+        pacer->install();
+    }
+    app.setDesktopFileName(QStringLiteral("symbiote.") + name);
+    app.setApplicationDisplayName(QString());
+    QImageReader::setAllocationLimit(700);
+
+    qmlRegisterType<Lens>("Symbiote.Parts", 1, 0, "Lens");
+    qmlRegisterType<Folder>("Symbiote.Parts", 1, 0, "Folder");
+    qmlRegisterType<Document>("Symbiote.Parts", 1, 0, "Document");
+    qmlRegisterType<Tasks>("Symbiote.Parts", 1, 0, "Tasks");
+    qmlRegisterType<Scan>("Symbiote.Parts", 1, 0, "Scan");
+    qmlRegisterType<Sums>("Symbiote.Parts", 1, 0, "Sums");
+    qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
+
+    Photos photos;
+    NoApps none;
+    PrefsStore store(true);
+    Desk desk;
+    FileWork work;
+    std::unique_ptr<SystemMonitor> system;
+    if (name == QLatin1String("monitor"))
+        system = std::make_unique<SystemMonitor>();
+    Host host;
+    host.title = QString::fromLatin1(which->title);
+    host.args = args;
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
+    engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
+    engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
+    auto *ctx = engine.rootContext();
+    ctx->setContextProperty(QStringLiteral("Store"), &store);
+    ctx->setContextProperty(QStringLiteral("Apps"), &none);
+    ctx->setContextProperty(QStringLiteral("Photos"), &photos);
+    ctx->setContextProperty(QStringLiteral("Desk"), &desk);
+    ctx->setContextProperty(QStringLiteral("Work"), &work);
+    ctx->setContextProperty(QStringLiteral("Host"), &host);
+    ctx->setContextProperty(QStringLiteral("System"), system.get());
+    ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);
+    /* There is no signal behind these windows to bend, only their own content,
+       and a picture of that is bent on the processor. See Glass.qml. */
+    ctx->setContextProperty(QStringLiteral("softwareRender"), true);
+
+    engine.addImportPath(QStringLiteral(":/qt/qml"));
+    engine.addImportPath(QStringLiteral(":/"));
+    engine.loadFromModule("Symbiote", which->type);
+    if (engine.rootObjects().isEmpty())
+        return 2;
+
+    auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    const QByteArray shot = qgetenv("SYMBIOTE_SHOT");
+    if (w && !shot.isEmpty()) {
+        const QList<QByteArray> wh = qgetenv("SYMBIOTE_SHOT_SIZE").split('x');
+        if (wh.size() == 2)
+            w->resize(wh[0].toInt(), wh[1].toInt());
+        QTimer::singleShot(qMax(800, qgetenv("SYMBIOTE_SHOT_DELAY").toInt()), &app, [w, shot, &app] {
+            w->grabWindow().save(QString::fromUtf8(shot));
+            app.quit();
+        });
+    }
+#ifdef SYMBIOTE_TESTING
+    // As in main.cpp: lines of "<ms> <js>".
+    for (const QString &line : QString::fromUtf8(qgetenv("SYMBIOTE_STEPS")).split('\n', Qt::SkipEmptyParts)) {
+        const QString js = line.section(' ', 1);
+        QTimer::singleShot(line.section(' ', 0, 0).toInt(), &app, [w, js] {
+            if (js.startsWith(QLatin1String("shot "))) {
+                w->grabWindow().save(js.mid(5));
+                return;
+            }
+            QQmlExpression e(qmlContext(w), w, js);
+            const QVariant v = e.evaluate();
+            qInfo().noquote() << "step:" << js << "->" << (e.hasError() ? e.error().toString() : v.toString());
+        });
+    }
+#endif
+    return app.exec();
+}
+
+#include "AppMain.moc"
