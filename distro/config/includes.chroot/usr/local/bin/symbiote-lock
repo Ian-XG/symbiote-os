@@ -8,30 +8,36 @@
 # With one ink there is no green for right and red for wrong, so the ring says
 # it another way: solid black when a password is refused or cleared, pale while
 # it is being typed or checked, and the word is always written inside it.
+if [ "$(symbiote-theme)" = dark ]; then
+	paper=0a0a0a ink=ffffff picture=/usr/share/symbiote/lock-dark.png
+else
+	paper=ffffff ink=000000 picture=/usr/share/symbiote/lock.png
+fi
+
 exec swaylock \
 	--daemonize \
 	--ignore-empty-password \
 	--show-failed-attempts \
 	--indicator-idle-visible \
-	--color ffffff \
-	--image /usr/share/symbiote/lock.png \
+	--color "${paper}" \
+	--image "$picture" \
 	--scaling fill \
-	--inside-color ffffffe6 \
-	--inside-clear-color ffffffe6 \
-	--inside-ver-color ffffffe6 \
-	--inside-wrong-color 000000ff \
-	--ring-color 00000026 \
-	--ring-clear-color 000000ff \
-	--ring-ver-color 00000080 \
-	--ring-wrong-color 000000ff \
-	--key-hl-color 000000ff \
-	--bs-hl-color 00000066 \
+	--inside-color "${paper}e6" \
+	--inside-clear-color "${paper}e6" \
+	--inside-ver-color "${paper}e6" \
+	--inside-wrong-color "${ink}ff" \
+	--ring-color "${ink}26" \
+	--ring-clear-color "${ink}ff" \
+	--ring-ver-color "${ink}80" \
+	--ring-wrong-color "${ink}ff" \
+	--key-hl-color "${ink}ff" \
+	--bs-hl-color "${ink}66" \
 	--separator-color 00000000 \
-	--text-color 000000 \
-	--text-clear-color 000000 \
-	--text-ver-color 000000 \
-	--text-wrong-color ffffff \
-	--text-caps-lock-color 000000 \
+	--text-color "${ink}" \
+	--text-clear-color "${ink}" \
+	--text-ver-color "${ink}" \
+	--text-wrong-color "${paper}" \
+	--text-caps-lock-color "${ink}" \
 	--line-color 00000000 \
 	--line-clear-color 00000000 \
 	--line-ver-color 00000000 \

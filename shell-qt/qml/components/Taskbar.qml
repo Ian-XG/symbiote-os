@@ -269,7 +269,7 @@ Item {
                     anchors.centerIn: parent
                     width: root.iconSize + 6
                     height: width
-                    source: "qrc:/assets/symbiote-128.png"
+                    source: "qrc:/assets/symbiote-128" + Theme.night + ".png"
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     sourceSize.width: 128
@@ -487,10 +487,9 @@ Item {
                interface before, and the icon is now the mute state as well:
                the icon changes, not its shade. */
             TrayButton {
-                visible: Media.audioAvailable || Media.backlightAvailable
                 active: root.mediaOpen
-                glyph: Media.muted ? "mute" : "volume"
-                hint: Media.muted ? "Sound, muted" : "Sound and brightness"
+                glyph: !Media.audioAvailable ? "moon" : Media.muted ? "mute" : "volume"
+                hint: Media.muted ? "Sound, muted" : "Sound and screen"
                 lit: !Media.muted
                 onClicked: root.mediaRequested()
                 /* Right-click mutes without opening anything. The taskbar is

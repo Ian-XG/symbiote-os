@@ -17,6 +17,7 @@ layout(std140, binding = 0) uniform buf {
     float tex;        // how strong the lines are, 0..1
     float grain;      // how much static, 0..1
     float dissolve;   // 0 the spider is whole, 1 it is gone
+    float dark;       // 1 prints white on black instead
     vec2 area;        // the window, in logical pixels
     vec3 pointer;     // x, y, and how present it is
     vec3 ring;        // x, y of the last click, and its age in seconds
@@ -68,5 +69,8 @@ void main() {
     vec2 p = qt_TexCoord0 * area;
     float s = tex > 0.0 ? min(1.0, signal(p)) : 0.0;
     float edge = 1.0 - 0.035 * smoothstep(0.3, 0.9, length(qt_TexCoord0 - 0.5));
-    fragColor = vec4(vec3(edge * (1.0 - s) * (1.0 - ink(p) * (1.0 - 0.35 * s))), 1.0) * qt_Opacity;
+    // The same ink either way. White on black looks louder, so there is less of it.
+    s *= 1.0 - 0.3 * dark;
+    float paper = (1.0 - s) * (1.0 - ink(p) * (1.0 - 0.35 * s));
+    fragColor = vec4(vec3(mix(edge * paper, 1.0 - 0.96 * paper, dark)), 1.0) * qt_Opacity;
 }

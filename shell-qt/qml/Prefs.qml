@@ -27,6 +27,14 @@ QtObject {
         clock24    = Store.value("system/clock24",       clock24)
         seconds    = Store.value("system/seconds",       seconds)
         motion     = Store.value("appearance/motion",    motion)
+        theme      = Store.value("appearance/theme",     theme)
+        nightMode  = Store.value("night/mode",           nightMode)
+        filter     = Store.value("night/filter",         filter)
+        filterWhen = Store.value("night/when",           filterWhen)
+        warmth     = Store.value("night/warmth",         warmth)
+        dim        = Store.value("night/dim",            dim)
+        nightFrom  = Store.value("night/from",           nightFrom)
+        nightTo    = Store.value("night/to",             nightTo)
 
         taskbarEdge = Store.value("layout/taskbarEdge", taskbarEdge)
         taskbarSize = Store.value("layout/taskbarSize", taskbarSize)
@@ -49,6 +57,14 @@ QtObject {
     onClock24Changed:    if (loaded) Store.setValue("system/clock24", clock24)
     onSecondsChanged:    if (loaded) Store.setValue("system/seconds", seconds)
     onMotionChanged:     if (loaded) Store.setValue("appearance/motion", motion)
+    onThemeChanged:      if (loaded) Store.setValue("appearance/theme", theme)
+    onNightModeChanged:  if (loaded) Store.setValue("night/mode", nightMode)
+    onFilterChanged:     if (loaded) Store.setValue("night/filter", filter)
+    onFilterWhenChanged: if (loaded) Store.setValue("night/when", filterWhen)
+    onWarmthChanged:     if (loaded) Store.setValue("night/warmth", warmth)
+    onDimChanged:        if (loaded) Store.setValue("night/dim", dim)
+    onNightFromChanged:  if (loaded) Store.setValue("night/from", nightFrom)
+    onNightToChanged:    if (loaded) Store.setValue("night/to", nightTo)
     onDesktopIdsChanged: if (loaded) Store.setValue("layout/desktopIds", desktopIds.join(","))
     onTaskbarIdsChanged: if (loaded) Store.setValue("layout/taskbarIds", taskbarIds.join(","))
     onTaskbarEdgeChanged:   if (loaded) Store.setValue("layout/taskbarEdge", taskbarEdge)
@@ -56,6 +72,47 @@ QtObject {
     onTaskbarLabelsChanged: if (loaded) Store.setValue("layout/taskbarLabels", taskbarLabels)
 
     // Appearance
+    /** "light" | "dark" | "auto", which is dark at night and light by day. */
+    property string theme: "light"
+    readonly property bool dark: nightMode || theme === "dark" || (theme === "auto" && isNight)
+
+    function setDark(on) {
+        theme = on ? "dark" : "light"
+        if (!on) nightMode = false
+    }
+
+    /* ── the screen after dark ──────────────────────────────────
+     *
+     * `filter` is how much blue the screen gives off:
+     *   "off"   all of it
+     *   "warm"  night shift: as warm as `warmth` says, still white
+     *   "low"   blue light filter: candle light, most of the blue gone
+     *   "none"  no blue at all: amber on black
+     * Night mode is the lot in one switch: dark, warm and dimmed. */
+    property bool nightMode: false
+    property string filter: "off"
+    /** "always" | "night" */
+    property string filterWhen: "always"
+    property int warmth: 60      // 0..100
+    property int dim: 0          // per cent of the light held back, 0..60
+    /** Minutes after midnight. Night may well run past it. */
+    property int nightFrom: 20 * 60
+    property int nightTo: 7 * 60
+
+    function minuteOf(d) { return d.getHours() * 60 + d.getMinutes() }
+    /** Kept by the desktop's clock. */
+    property int minuteNow: minuteOf(new Date())
+    readonly property bool isNight: nightFrom <= nightTo
+        ? minuteNow >= nightFrom && minuteNow < nightTo
+        : minuteNow >= nightFrom || minuteNow < nightTo
+
+    readonly property string filterNow:
+        filter !== "off" && (filterWhen === "always" || isNight || nightMode) ? filter
+        : nightMode ? "warm" : "off"
+    readonly property int dimNow: nightMode ? Math.max(25, dim) : dim
+    readonly property int kelvinNow: filterNow === "off" ? 6500
+        : filterNow === "warm" ? 5600 - 28 * warmth : 2000
+
     /** The television signal: scan lines, static, grain. Off is plain white. */
     property bool scanline: true
 

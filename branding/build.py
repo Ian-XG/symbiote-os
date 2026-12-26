@@ -233,7 +233,15 @@ def main():
     save(icon(256), ROOT / "docs/img/logo.png", CALAMARES / "logo.png")
     save(splash(640, 300, 200, 150, 300, vignette=True), CALAMARES / "welcome.png")
     save(splash(1600, 900, 420, 330, 640, vignette=True), CALAMARES / "slide.png")
-    save(lock_screen(1920, 1080), CHROOT / "usr/share/symbiote/lock.png")
+    lock = lock_screen(1920, 1080)
+    save(lock, CHROOT / "usr/share/symbiote/lock.png")
+    # The same by night; #0a0a0a is the black in Theme.qml.
+    save(lock.point(lambda v: 10 + (255 - v) * 245 // 255), CHROOT / "usr/share/symbiote/lock-dark.png")
+    # The shell's own pictures for a dark desktop: the same shapes in white.
+    for name in ("static", "symbiote-128", "spider/body", *(f"spider/leg-{i}" for i in range(3))):
+        r, g, b, alpha = Image.open(ROOT / f"shell-qt/assets/{name}.png").convert("RGBA").split()
+        flip = [c.point(lambda v: 255 - v) for c in (r, g, b)]
+        save(Image.merge("RGBA", (*flip, alpha)), ROOT / f"shell-qt/assets/{name}-dark.png")
     # Drop-down arrow for the installer's stylesheet.
     arrow = Image.new("RGBA", (9, 5))
     for y in range(5):

@@ -32,6 +32,7 @@ Item {
        at the bottom. `key` is what the capture harness and Main.qml address. */
     readonly property var sections: [
         { key: "APPEARANCE", label: "Appearance", glyph: "settings" },
+        { key: "NIGHT",      label: "Night",      glyph: "moon" },
         { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
         { key: "SCREENS",    label: "Screens",    glyph: "display" },
         { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume" },
@@ -52,6 +53,15 @@ Item {
         for (var i = 0; i <= index; i++)
             y += (i < index ? Theme.navRow : 0) + (sections[i].first ? 11 : 0)
         return y
+    }
+
+    /** Times to choose from, as the taskbar would write them. */
+    function halfHours(from, to) {
+        var out = []
+        for (var m = from; m <= to; m += 30)
+            out.push({ v: String(m), t: Qt.formatTime(new Date(2000, 0, 1, m / 60, m % 60),
+                                                      Prefs.clock24 ? "HH:mm" : "h:mm ap") })
+        return out
     }
 
     function indexOfSection(key) {
@@ -292,6 +302,20 @@ Item {
                 SettingGroup {
                     title: "Look"
                     SettingRow {
+                        label: "Theme"
+                        hint: Prefs.nightMode ? "Night mode is on, and that is always dark."
+                            : "Windows, Files, the terminal and the lock screen follow. Automatic is "
+                              + "dark between the hours set under Night."
+                        enabled: !Prefs.nightMode
+                        HudSegmented {
+                            enabled: !Prefs.nightMode
+                            options: [{ v: "light", t: "Light" }, { v: "dark", t: "Dark" },
+                                      { v: "auto", t: "Automatic" }]
+                            current: Prefs.nightMode ? "dark" : Prefs.theme
+                            onPicked: function (v) { Prefs.theme = v }
+                        }
+                    }
+                    SettingRow {
                         label: "Glass and signal"
                         hint: "How clear the glass is and how strong the picture behind it."
                         HudSegmented {
@@ -304,7 +328,7 @@ Item {
                     SettingRow {
                         label: "Television signal"
                         hint: "Scan lines and static behind the desktop. The static thickens with "
-                            + "network traffic. Off is plain white."
+                            + "network traffic. Off is plain paper."
                         HudToggle { on: Prefs.scanline; onToggled: Prefs.scanline = !Prefs.scanline }
                     }
                     SettingRow {
@@ -360,6 +384,113 @@ Item {
                         separator: false
                         enabled: Prefs.spider
                         HudToggle { on: Prefs.spin; onToggled: Prefs.spin = !Prefs.spin }
+                    }
+                }
+            }
+
+            // NIGHT ────────────────────────────────────────────
+            Section {
+                shown: root.section === "NIGHT"
+
+                SettingGroup {
+                    title: "Night mode"
+                    SettingRow {
+                        label: "Night mode"
+                        hint: "Dark, warm and dimmed, in one switch. Turned off, everything goes "
+                            + "back to what is chosen below."
+                        separator: false
+                        HudToggle { on: Prefs.nightMode; onToggled: Prefs.nightMode = !Prefs.nightMode }
+                    }
+                }
+
+                SettingGroup {
+                    title: "Blue light"
+                    SettingRow {
+                        label: "Filter"
+                        hint: ({ off: "The screen as the maker set it.",
+                                 warm: "Night shift. Whites turn warm; colours can still be told apart.",
+                                 low: "Blue light filter. Candle light, with most of the blue gone.",
+                                 none: "Blue light blocking. No blue at all: everything is amber or black."
+                               })[Prefs.filter] || ""
+                        stacked: true
+                        HudSegmented {
+                            options: [{ v: "off", t: "Off" }, { v: "warm", t: "Night shift" },
+                                      { v: "low", t: "Filter" }, { v: "none", t: "Block" }]
+                            current: Prefs.filter
+                            onPicked: function (v) { Prefs.filter = v }
+                        }
+                    }
+                    SettingRow {
+                        label: "Warmth"
+                        hint: "How far night shift goes."
+                        stacked: true
+                        enabled: Prefs.filterNow === "warm"
+                        HudSlider {
+                            width: parent ? parent.width : 300
+                            label: Prefs.warmth < 34 ? "A little" : Prefs.warmth < 67 ? "Warm" : "Very warm"
+                            value: Prefs.warmth
+                            enabled: Prefs.filterNow === "warm"
+                            onMoved: function (v) { Prefs.warmth = v }
+                        }
+                    }
+                    SettingRow {
+                        label: "When"
+                        hint: Prefs.nightMode ? "Night mode is on, so the filter is too."
+                            : Prefs.filterWhen === "night"
+                              ? (Prefs.isNight ? "It is night now." : "It is day now, so nothing is filtered.")
+                              : "On until it is turned off."
+                        separator: NightLight.tinted
+                        HudSegmented {
+                            options: [{ v: "always", t: "Always" }, { v: "night", t: "At night" }]
+                            current: Prefs.filterWhen
+                            onPicked: function (v) { Prefs.filterWhen = v }
+                        }
+                    }
+                    Notice {
+                        visible: NightLight.tinted
+                        text: "This graphics driver cannot change the colour of the screen, which is "
+                            + "usual in a virtual machine. A sheet of tint is laid over the picture "
+                            + "instead: weaker, and it does not block all the blue."
+                    }
+                }
+
+                SettingGroup {
+                    title: "Light"
+                    SettingRow {
+                        label: "Extra dim"
+                        hint: "Below what the brightness keys can do, and on external monitors too."
+                        stacked: true
+                        separator: false
+                        HudSlider {
+                            width: parent ? parent.width : 300
+                            label: "Held back"
+                            value: Prefs.dim
+                            maximum: 60
+                            onMoved: function (v) { Prefs.dim = v }
+                        }
+                    }
+                }
+
+                SettingGroup {
+                    title: "Hours"
+                    note: Prefs.isNight ? "night now" : "day now"
+                    SettingRow {
+                        label: "Night starts"
+                        hint: "For the automatic theme and a filter set to come on at night."
+                        HudDropdown {
+                            options: root.halfHours(17 * 60, 23 * 60 + 30)
+                            current: String(Prefs.nightFrom)
+                            onPicked: function (v) { Prefs.nightFrom = Number(v) }
+                        }
+                    }
+                    SettingRow {
+                        label: "Night ends"
+                        separator: false
+                        HudDropdown {
+                            options: root.halfHours(4 * 60, 10 * 60)
+                            current: String(Prefs.nightTo)
+                            onPicked: function (v) { Prefs.nightTo = Number(v) }
+                        }
                     }
                 }
             }

@@ -170,7 +170,7 @@ Item {
                     property alias place: at.matrix
                     // The far piece goes underneath the one that carries it.
                     z: 3 - index
-                    source: "qrc:/assets/spider/leg-" + index + ".png"
+                    source: "qrc:/assets/spider/leg-" + index + (Fx.rich ? "" : Theme.night) + ".png"
                     width: root.cuts[index][1] - root.cuts[index][0]
                     height: 120
                     /* Decoded at the size it is shown. Shrinking a large
@@ -185,7 +185,7 @@ Item {
     }
     Image {
         x: 0; y: 0; z: 4
-        source: "qrc:/assets/spider/body.png"
+        source: "qrc:/assets/spider/body" + (Fx.rich ? "" : Theme.night) + ".png"
         width: 328; height: 720
         sourceSize.width: Math.max(8, Math.round(328 * root.q * root.ratio))
         sourceSize.height: Math.max(8, Math.round(720 * root.q * root.ratio))

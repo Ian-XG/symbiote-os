@@ -6,30 +6,36 @@ import QtQuick
 QtObject {
     id: theme
 
-    /* White paper, black ink, nothing else.
+    /* Paper and ink, nothing else.
      *
      * There used to be an accent, a second accent, an amber and a red. States
      * are told apart by shape now: something that wants attention is printed
-     * white on a black bar (StateTag), which nobody has to be able to see
+     * paper on a bar of ink (StateTag), which nobody has to be able to see
      * colours to read. `alert` is kept as a name because "this is the
      * dangerous one" is still worth saying in the code; it is the same ink. */
     // ── surfaces ───────────────────────────────────────────────
-    readonly property color bgVoid:    "#ffffff"
-    readonly property color line:      Qt.rgba(0, 0, 0, 0.13)
-    readonly property color hairline:  Qt.rgba(0, 0, 0, 0.30)
-    readonly property color rule:      Qt.rgba(0, 0, 0, 0.07)   // between rows
-    readonly property color sunk:      Qt.rgba(0, 0, 0, 0.035)  // under a field
-    readonly property color veil:      Qt.rgba(1, 1, 1, 0.45)   // over the desktop, under a dialogue
-    readonly property color halo:      Qt.rgba(1, 1, 1, 0.75)   // round text laid straight on the signal
+    /* By day black on white, which is how it starts; by night the same drawing
+       the other way round. The black is a shade short of black, so that a
+       shadow still has somewhere to go. */
+    readonly property bool dark: Prefs.dark
+    /** The ending of the pictures drawn for a dark ground. */
+    readonly property string night: dark ? "-dark" : ""
+    readonly property color bgVoid:    dark ? "#0a0a0a" : "#ffffff"
+    readonly property color line:      tint(dark ? 0.17 : 0.13)
+    readonly property color hairline:  tint(dark ? 0.36 : 0.30)
+    readonly property color rule:      tint(dark ? 0.10 : 0.07)   // between rows
+    readonly property color sunk:      tint(dark ? 0.07 : 0.035)  // under a field
+    readonly property color veil:      sheet(dark ? 0.55 : 0.45)  // over the desktop, under a dialogue
+    readonly property color halo:      sheet(0.75)   // round text laid straight on the signal
     readonly property int radius: 18
     readonly property int radiusSm: 9
 
     // ── ink ────────────────────────────────────────────────────
-    readonly property color accent:    "#000000"
-    readonly property color paper:  "#ffffff"
-    readonly property color alert:     "#000000"
-    readonly property color textBody:  "#000000"
-    readonly property color textMuted: "#666666"    // 5.7:1 on white
+    readonly property color accent:    dark ? "#ffffff" : "#000000"
+    readonly property color paper:     bgVoid
+    readonly property color alert:     accent
+    readonly property color textBody:  accent
+    readonly property color textMuted: dark ? "#9c9c9c" : "#666666"    // 5.7:1 on white, 7.2:1 on black
 
     // ── type ───────────────────────────────────────────────────
     /* Inter stands in for Helvetica Neue, which cannot be shipped. Thin type
@@ -94,4 +100,6 @@ QtObject {
 
     /** The ink at an arbitrary strength: washes, tracks, quiet outlines. */
     function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
+    /** The paper, seen through. */
+    function sheet(a) { return Qt.rgba(bgVoid.r, bgVoid.g, bgVoid.b, a) }
 }

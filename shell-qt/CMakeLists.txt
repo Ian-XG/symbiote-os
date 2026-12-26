@@ -56,6 +56,19 @@ add_custom_command(
     COMMAND "${WAYLAND_SCANNER}" private-code "${LAYER_XML}" "${LAYER_SOURCE}"
     DEPENDS "${LAYER_XML}" VERBATIM)
 
+# And the one that sets the colour of the screen; see NightLight.h.
+set(GAMMA_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-gamma-control-unstable-v1.xml")
+set(GAMMA_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-gamma-control-unstable-v1-client-protocol.h")
+set(GAMMA_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/wlr-gamma-control-unstable-v1-protocol.c")
+add_custom_command(
+    OUTPUT "${GAMMA_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${GAMMA_XML}" "${GAMMA_HEADER}"
+    DEPENDS "${GAMMA_XML}" VERBATIM)
+add_custom_command(
+    OUTPUT "${GAMMA_SOURCE}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${GAMMA_XML}" "${GAMMA_SOURCE}"
+    DEPENDS "${GAMMA_XML}" VERBATIM)
+
 qt_standard_project_setup(REQUIRES 6.4)
 
 # NOT cosmetic. Without this the module's resources land under ':/Symbiote/'
@@ -91,6 +104,10 @@ qt_add_executable(symbiote-shell-qt
     ${WLR_SOURCE}
     ${LAYER_HEADER}
     ${LAYER_SOURCE}
+    ${GAMMA_HEADER}
+    ${GAMMA_SOURCE}
+    src/NightLight.cpp
+    src/ThemeService.h
     src/PowerService.cpp
     src/AppLauncher.cpp
 )
@@ -111,11 +128,17 @@ qt_add_resources(symbiote-shell-qt "assets"
     FILES
         assets/symbiote-64.png
         assets/symbiote-128.png
+        assets/symbiote-128-dark.png
         assets/static.png
+        assets/static-dark.png
         assets/spider/body.png
+        assets/spider/body-dark.png
         assets/spider/leg-0.png
+        assets/spider/leg-0-dark.png
         assets/spider/leg-1.png
+        assets/spider/leg-1-dark.png
         assets/spider/leg-2.png
+        assets/spider/leg-2-dark.png
 )
 
 # The signal behind the desktop and the glass in front of it. Compiled here, for

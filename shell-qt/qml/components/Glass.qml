@@ -59,6 +59,7 @@ Item {
             property real bend: Prefs.refraction
             property real radius: glass.corner
             property real bleed: glass.bleed
+            property real dark: Prefs.dark ? 1 : 0
             property size area: Fx.area
             property vector4d box: Qt.vector4d(glass.box.x, glass.box.y, glass.box.width, glass.box.height)
             property vector3d pointer: Qt.vector3d(Fx.pointer.x, Fx.pointer.y, Fx.pointerOn)
@@ -71,7 +72,7 @@ Item {
         sourceComponent: Rectangle {
             radius: glass.corner
             // A popup may land on a panel, and there is no bending that away.
-            color: Qt.rgba(1, 1, 1, glass.overWindows ? 0.96 : glass.clarity > 0.5 ? 0.80 : 1)
+            color: Theme.sheet(glass.overWindows ? 0.96 : glass.clarity > 0.5 ? 0.80 : 1)
             border.width: 1
             border.color: Theme.line
             Rectangle {
@@ -79,7 +80,7 @@ Item {
                 radius: Math.max(0, glass.corner - 1)
                 color: "transparent"
                 border.width: 1
-                border.color: "#ffffff"
+                border.color: Theme.bgVoid
             }
         }
     }

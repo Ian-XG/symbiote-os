@@ -177,6 +177,7 @@ Window {
             { label: "Open terminal", action: "terminal" },
             { label: "Applications", action: "launcher" },
             { separator: true },
+            { label: Prefs.dark ? "Light" : "Dark", action: "dark" },
             { label: Prefs.scanline ? "Turn the signal off" : "Turn the signal on", action: "scanline" },
             { label: Prefs.spider ? "Hide the spider" : "Show the spider", action: "spider" },
             { label: Prefs.spin ? "Hold it still" : "Let it move", action: "spin" },
@@ -237,6 +238,8 @@ Window {
 
     // Only ever set by a capture run; see SYMBIOTE_OPEN in main.cpp.
     Component.onCompleted: {
+        Themes.apply(Prefs.dark)
+        filterScreen()
         // "settings", "settings:BLUETOOTH", "launcher:tools", "wifi", "media"…
         var parts = String(openAtStart).split(":")
         if (parts[0] === "settings") {
@@ -399,6 +402,28 @@ Window {
         onStopped: Fx.dissolve = 0
     }
 
+    // ── light, dark, and how much blue ─────────────────────────
+    function filterScreen() {
+        if (Prefs.loaded)
+            NightLight.apply(Prefs.kelvinNow, 1 - Prefs.dimNow / 100, Prefs.filterNow === "none",
+                             Prefs.dark)
+    }
+    readonly property string screenState: Prefs.kelvinNow + "/" + Prefs.dimNow + "/" + Prefs.filterNow
+                                          + "/" + Prefs.dark
+    onScreenStateChanged: filterScreen()
+    readonly property bool dark: Prefs.dark
+    onDarkChanged: {
+        Themes.apply(dark)
+        // The picture is lost for an instant, and comes back the other way round.
+        if (Prefs.motionMoves && Fx.rich && !arrive.running) turn.restart()
+    }
+    NumberAnimation {
+        id: turn
+        target: Fx; property: "dissolve"
+        from: 0.6; to: 0
+        duration: Prefs.dur(700); easing.type: Easing.OutCubic
+    }
+
     // Watches the pointer without taking a single event from anything.
     HoverHandler {
         onHoveredChanged: Fx.pointerInside = hovered
@@ -477,6 +502,7 @@ Window {
         interval: 1000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             var now = new Date()
+            Prefs.minuteNow = Prefs.minuteOf(now)
             win.clockText = Qt.formatTime(now,
                         (Prefs.clock24 ? "HH:mm" : "hh:mm") + (Prefs.seconds ? ":ss" : "")
                         + (Prefs.clock24 ? "" : " ap"))
@@ -886,6 +912,7 @@ Window {
             switch (action) {
             case "terminal":  Apps.launch("terminal"); break
             case "launcher":  win.launcherOpen = true; break
+            case "dark":      Prefs.setDark(!Prefs.dark); break
             case "scanline":  Prefs.scanline = !Prefs.scanline; break
             case "spider":    Prefs.spider = !Prefs.spider; break
             case "spin":      Prefs.spin = !Prefs.spin; break
@@ -948,7 +975,7 @@ Window {
         x: Math.round((win.width + win.insetLeft - win.insetRight - width) / 2)
         y: Math.round((win.height + win.insetTop - win.insetBottom - height) / 2)
         width: Math.min(860 * win.s, win.width - 60)
-        height: Math.min(580 * win.s, win.height - 90)
+        height: Math.min(624 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
     }

@@ -70,6 +70,48 @@ Item {
                 minimum: 5
                 onMoved: function (v) { Media.setBrightness(v) }
             }
+
+            Rectangle { width: parent.width; height: 1; color: Theme.rule }
+
+            /* The screen after dark. The rest of it is in Settings, under
+               Night; these are the ones reached for with tired eyes. */
+            component Choice: Item {
+                property string label: ""
+                default property alias control: holder.data
+                width: parent.width
+                height: Theme.ctrlHeight
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: parent.label
+                    color: Theme.textBody
+                    font.family: Theme.face
+                    font.pixelSize: Theme.sizeXs
+                }
+                Item {
+                    id: holder
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: childrenRect.width; height: childrenRect.height
+                }
+            }
+            Choice {
+                label: "Dark"
+                HudToggle { on: Prefs.dark; onToggled: Prefs.setDark(!Prefs.dark) }
+            }
+            Choice {
+                label: "Night shift"
+                HudToggle {
+                    on: Prefs.filterNow !== "off"
+                    // Off means off now, whatever turned it on.
+                    onToggled: {
+                        if (Prefs.filterNow !== "off") { Prefs.filter = "off"; Prefs.nightMode = false }
+                        else { Prefs.filter = "warm"; Prefs.filterWhen = "always" }
+                    }
+                }
+            }
+            Choice {
+                label: "Night mode"
+                HudToggle { on: Prefs.nightMode; onToggled: Prefs.nightMode = !Prefs.nightMode }
+            }
         }
     }
 }

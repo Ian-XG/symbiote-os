@@ -21,5 +21,12 @@ Same project, MIT licensed (© 2017 Drew DeVault), taken unchanged from labwc
 It is how a panel tells the compositor to keep maximised windows off it. See
 `src/WorkArea.h` for why the shell needs it without being a panel itself.
 
+## wlr-gamma-control-unstable-v1.xml
+
+Same project, MIT licensed (© 2015 Giulio Camuffo, © 2018 Simon Ser), taken
+unchanged from the wlroots 0.17.1 source. sha256 begins `27eb8803b65cfa75`.
+
+Night shift and the blue light filter are set with it. See `src/NightLight.h`.
+
 Not hand-written. A protocol XML with a wrong opcode does not fail to build,
 it fails at runtime by killing the client with a protocol error.

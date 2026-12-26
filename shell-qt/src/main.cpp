@@ -31,6 +31,8 @@
 #include "KeyboardService.h"
 #include "WorkArea.h"
 #include "LiveMedium.h"
+#include "NightLight.h"
+#include "ThemeService.h"
 
 /*
  * Symbiote Shell — Qt/QML.
@@ -119,6 +121,8 @@ int main(int argc, char *argv[])
     KeyboardService keyboard;
     WorkArea workArea;
     LiveMedium medium;
+    NightLight nightLight;
+    ThemeService themeService;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
@@ -142,6 +146,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
+    ctx->setContextProperty(QStringLiteral("NightLight"), &nightLight);
+    ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
     /* Whether there are shaders at all. The software renderer has none, and the
        glass and the signal are drawn a plainer way without them; see Fx.qml. */

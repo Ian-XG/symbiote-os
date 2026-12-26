@@ -20,6 +20,7 @@ layout(std140, binding = 0) uniform buf {
     float bend;       // 0..1
     float radius;
     float bleed;      // how far this item reaches past the glass, for the shadow
+    float dark;       // 1 when the ground is white on black
     vec2 area;        // the window
     vec4 box;         // the glass itself, in window coordinates
     vec3 pointer;
@@ -29,6 +30,12 @@ layout(binding = 1) uniform sampler2D ground;
 float sd(vec2 p) {
     vec2 q = abs(p - box.xy - box.zw * 0.5) - box.zw * 0.5 + radius;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+// How much ink there is, whichever way round it is printed.
+float inked(vec2 uv, float lod) {
+    float c = textureLod(ground, uv, lod).r;
+    return mix(1.0 - c, max(0.0, c - 0.04) / 0.96, dark);
 }
 
 void main() {
@@ -50,11 +57,11 @@ void main() {
     vec2 q = p - N * k - (p - mid) * 0.035 * bend - am * lens * 0.4 * bend;
 
     float lod = mix(4.6, 0.0, sqrt(clarity)) * (1.0 - 0.8 * E);
-    float v = 1.0 - textureLod(ground, q / area, lod).r;
+    float v = inked(q / area, lod);
     /* Static is loud and thin, the spider is loud and solid. Holding each point
        to what is around it takes the static down to a haze where there is text
        to read, and leaves the spider and the faint scan lines as they were. */
-    float around = 1.0 - textureLod(ground, q / area, 4.0).r;
+    float around = inked(q / area, 4.0);
     v = mix(min(v, around * 1.2 + 0.06), v, smoothstep(0.35, 0.8, E));
     v = mix(0.4 * (1.0 - exp(-v / 0.4)), v, smoothstep(0.2, 0.7, E));
     v *= mix(min(1.0, mix(0.16, 1.05, clarity)), 1.0, smoothstep(0.0, 0.5, E));
@@ -67,5 +74,7 @@ void main() {
     c -= edge * mix(0.34, 0.13, L * L);
     c -= edge * 0.55 * exp(-dot(am, am) / 7000.0) * pointer.z;
 
-    fragColor = vec4(vec3(clamp(c, 0.0, 1.0)) * body, body + shade * (1.0 - body)) * qt_Opacity;
+    c = clamp(c, 0.0, 1.0);
+    c = mix(c, 1.0 - 0.93 * c, dark);
+    fragColor = vec4(vec3(c) * body, body + shade * (1.0 - body)) * qt_Opacity;
 }

@@ -3,8 +3,8 @@ import Symbiote
 
 /* The wallpaper: a white television signal with the spider living in it.
  *
- * Three layers. The scene (the spider and the specks) is drawn first and is
- * never shown directly when there is a GPU: the ground shader reads it, bends
+ * Three layers. The scene (the spider and the specks) is drawn first, black on
+ * white even at night, and is never shown directly when there is a GPU: the ground shader reads it, bends
  * the scan lines round it and draws the result. The glass then reads that. */
 Item {
     id: root
@@ -18,7 +18,7 @@ Item {
         anchors.fill: parent
         visible: !Fx.rich
 
-        Rectangle { anchors.fill: parent; color: Theme.bgVoid }
+        Rectangle { anchors.fill: parent; color: Fx.rich ? "#ffffff" : Theme.bgVoid }
 
         /* The still picture of the signal, for machines that cannot run it.
            Painted once per size; only the band of static below moves. */
@@ -34,7 +34,7 @@ Item {
                 for (var y = 2.5; y < height; y += 5) {
                     var wave = 0.5 + 0.5 * Math.sin(y * 0.009)
                     var close = Math.abs(y - cy) < r * 1.5
-                    ctx.strokeStyle = Qt.rgba(0, 0, 0, (0.04 + 0.09 * wave) * (0.4 + Prefs.texture))
+                    ctx.strokeStyle = Theme.tint((0.04 + 0.09 * wave) * (0.4 + Prefs.texture))
                     ctx.lineWidth = 1
                     ctx.beginPath()
                     if (!close) {
@@ -54,6 +54,7 @@ Item {
             Connections {
                 target: Prefs
                 function onTextureChanged() { lines.requestPaint() }
+                function onDarkChanged() { lines.requestPaint() }
             }
             Connections {
                 target: spider
@@ -64,7 +65,7 @@ Item {
         }
         Image {
             visible: !Fx.rich && Prefs.scanline && Prefs.grain > 0
-            source: "qrc:/assets/static.png"
+            source: "qrc:/assets/static" + Theme.night + ".png"
             fillMode: Image.TileHorizontally
             width: parent.width
             height: 56
@@ -123,6 +124,7 @@ Item {
             // The network is the one thing that thickens the static.
             property real grain: Prefs.scanline ? Prefs.grain * (1 + 1.6 * Fx.traffic) : 0
             property real dissolve: Fx.dissolve
+            property real dark: Prefs.dark ? 1 : 0
             property size area: Fx.area
             property vector3d pointer: Qt.vector3d(Fx.pointer.x, Fx.pointer.y, Fx.pointerOn)
             property vector3d ring: Qt.vector3d(Fx.ring.x, Fx.ring.y, Fx.ringAge)

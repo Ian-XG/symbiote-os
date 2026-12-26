@@ -1,0 +1,175 @@
+/* Made from the light one by branding/window_buttons.py. Edit that. */
+/* GTK3 programs, in the shell's black and white. Surfaces, type and controls
+   are restyled; layout is left to the program so nothing breaks when it
+   updates. The same rules are in gtk-3.0-light.css and gtk-4.0-light.css:
+   change both, then run branding/window_buttons.py for the dark ones. */
+
+@define-color symbiote_bg      #0a0a0a;
+@define-color symbiote_raised  #161616;
+@define-color symbiote_fg      #ffffff;
+@define-color symbiote_muted   #9c9c9c;
+@define-color symbiote_line    #333333;
+@define-color symbiote_edge    #5c5c5c;
+
+@define-color theme_bg_color          @symbiote_bg;
+@define-color theme_base_color        @symbiote_bg;
+@define-color theme_fg_color          @symbiote_fg;
+@define-color theme_text_color        @symbiote_fg;
+@define-color theme_selected_bg_color @symbiote_fg;
+@define-color theme_selected_fg_color @symbiote_bg;
+@define-color borders                 @symbiote_line;
+@define-color accent_color            @symbiote_fg;
+@define-color accent_bg_color         @symbiote_fg;
+@define-color accent_fg_color         @symbiote_bg;
+@define-color destructive_color       @symbiote_fg;
+
+* {
+  font-family: "Inter", sans-serif;
+  outline-color: alpha(@symbiote_fg, 0.4);
+}
+
+window, .background, dialog {
+  background-color: @symbiote_bg;
+  color: @symbiote_fg;
+}
+
+/* ── the title bar ──────────────────────────────────────────
+   Some programs draw their own instead of letting the compositor do it. This
+   makes theirs the same height, type and buttons as the ones labwc draws from
+   /usr/share/themes/Symbiote-Dark/labwc. */
+headerbar, .titlebar:not(headerbar) {
+  background: @symbiote_bg;
+  color: @symbiote_fg;
+  border: none;
+  border-bottom: 1px solid @symbiote_line;
+  box-shadow: none;
+  min-height: 37px;
+  padding: 0 9px;
+  text-shadow: none;
+}
+headerbar .title { font-size: 9pt; font-weight: 400; }
+headerbar .subtitle { font-size: 8pt; color: @symbiote_muted; }
+window:backdrop headerbar .title { color: @symbiote_muted; }
+
+headerbar button.titlebutton {
+  min-width: 27px;
+  min-height: 27px;
+  padding: 0;
+  margin: 0 0 0 3px;
+  border: none;
+  border-radius: 9px;
+  box-shadow: none;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+headerbar button.titlebutton image { opacity: 0; }
+headerbar button.titlebutton.minimize { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/iconify-active.svg"); }
+headerbar button.titlebutton.minimize:backdrop { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/iconify-inactive.svg"); }
+headerbar button.titlebutton.minimize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/iconify_hover-active.svg"); }
+headerbar button.titlebutton.maximize { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/max-active.svg"); }
+headerbar button.titlebutton.maximize:backdrop { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/max-inactive.svg"); }
+headerbar button.titlebutton.maximize:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/max_hover-active.svg"); }
+headerbar button.titlebutton.close { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/close-active.svg"); }
+headerbar button.titlebutton.close:backdrop { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/close-inactive.svg"); }
+headerbar button.titlebutton.close:hover { background-color: transparent; background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/close_hover-active.svg"); }
+window.maximized headerbar button.titlebutton.maximize { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/max_toggled-active.svg"); }
+window.maximized headerbar button.titlebutton.maximize:hover { background-image: url("file:///usr/share/themes/Symbiote-Dark/labwc/max_toggled_hover-active.svg"); }
+
+/* ── controls ───────────────────────────────────────────────── */
+button {
+  background-image: none;
+  background-color: transparent;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
+  color: @symbiote_fg;
+  box-shadow: none;
+  text-shadow: none;
+}
+button:hover { border-color: @symbiote_fg; background-color: alpha(@symbiote_fg, 0.05); }
+button:active, button:checked, button.suggested-action, button.destructive-action {
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+  color: @symbiote_bg;
+}
+button:disabled { border-color: @symbiote_line; color: @symbiote_muted; }
+button.flat, headerbar button, .linked > button { border-color: transparent; }
+headerbar button { border-radius: 9px; }
+
+entry, spinbutton, searchbar entry {
+  background-image: none;
+  background-color: @symbiote_raised;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
+  color: @symbiote_fg;
+  caret-color: @symbiote_fg;
+  box-shadow: none;
+}
+entry:focus, entry:focus-within { border-color: @symbiote_fg; }
+spinbutton button { border: none; border-radius: 0; }
+
+switch, checkbutton check, radiobutton radio, check, radio {
+  background-image: none;
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  color: @symbiote_bg;
+  box-shadow: none;
+}
+switch:checked, check:checked, radio:checked, check:indeterminate {
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+}
+switch slider, switch > slider { background: @symbiote_edge; border: none; box-shadow: none; }
+switch:checked slider, switch:checked > slider { background: @symbiote_bg; }
+
+/* ── lists ──────────────────────────────────────────────────── */
+placessidebar, .sidebar, stacksidebar, .navigation-sidebar {
+  background-color: @symbiote_bg;
+  border-color: @symbiote_line;
+}
+row:hover { background-color: alpha(@symbiote_fg, 0.05); }
+row:selected, .view:selected, iconview:selected, treeview.view:selected {
+  background-color: @symbiote_fg;
+  color: @symbiote_bg;
+}
+row:selected image, row:selected label { color: @symbiote_bg; }
+.view, iconview, treeview.view { background-color: @symbiote_bg; color: @symbiote_fg; }
+selection { background-color: @symbiote_fg; color: @symbiote_bg; }
+
+scrollbar { background: transparent; border: none; }
+scrollbar slider {
+  background: @symbiote_edge;
+  border-radius: 3px;
+  min-width: 5px;
+  min-height: 5px;
+}
+scrollbar slider:hover { background: @symbiote_fg; }
+
+/* ── what floats ────────────────────────────────────────────── */
+menu, .menu, .context-menu, popover.background {
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  border-radius: 14px;
+  color: @symbiote_fg;
+}
+menuitem:hover, modelbutton:hover { background-color: @symbiote_fg; color: @symbiote_bg; border-radius: 9px; }
+
+tooltip, tooltip.background {
+  background-color: @symbiote_bg;
+  border: 1px solid @symbiote_edge;
+  border-radius: 9px;
+  color: @symbiote_fg;
+}
+tooltip * { color: @symbiote_fg; }
+
+/* ── the rest ───────────────────────────────────────────────── */
+notebook > header { background-color: @symbiote_bg; border-color: @symbiote_line; }
+notebook > header tab:checked { box-shadow: inset 0 -1px @symbiote_fg; color: @symbiote_fg; }
+progressbar progress, progressbar > trough > progress, scale highlight, levelbar block.filled {
+  background-image: none;
+  background-color: @symbiote_fg;
+  border-color: @symbiote_fg;
+}
+progressbar trough, scale trough { background-color: @symbiote_line; border: none; }
+separator { background-color: @symbiote_line; }
+link, button.link { color: @symbiote_fg; }

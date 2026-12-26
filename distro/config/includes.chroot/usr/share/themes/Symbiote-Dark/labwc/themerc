@@ -1,0 +1,61 @@
+# Made from the light one by branding/window_buttons.py. Edit that.
+#
+# Window decorations, for labwc.
+#
+# Title bars are the one piece of chrome the shell does not draw itself, so they
+# copy the one window it does draw, Settings: white, a hairline round it, the
+# name on the left in Inter, the buttons on the right. The window in front has a
+# black name and black buttons; the ones behind go grey.
+#
+# The buttons are the .svg files beside this one, drawn by
+# branding/window_buttons.py. Their hover state is a file of its own, which is
+# how they can turn white on black: a hover colour here only tints what is behind.
+
+border.width: 1
+window.titlebar.padding.width: 9
+window.titlebar.padding.height: 5
+window.button.width: 27
+window.button.height: 27
+window.button.spacing: 3
+window.button.hover.bg.corner-radius: 9
+window.label.text.justify: left
+
+window.active.border.color: #5c5c5c
+window.active.title.bg.color: #0a0a0a
+window.active.label.text.color: #ffffff
+window.active.button.unpressed.image.color: #ffffff
+
+window.inactive.border.color: #333333
+window.inactive.title.bg.color: #0a0a0a
+window.inactive.label.text.color: #7a7a7a
+window.inactive.button.unpressed.image.color: #7a7a7a
+
+window.active.shadow.size: 36
+window.active.shadow.color: #0000008a
+window.inactive.shadow.size: 18
+window.inactive.shadow.color: #0000004e
+
+menu.items.bg.color: #0a0a0a
+menu.items.text.color: #ffffff
+menu.items.active.bg.color: #ffffff
+menu.items.active.text.color: #0a0a0a
+menu.items.padding.x: 12
+menu.items.padding.y: 6
+menu.border.width: 1
+menu.border.color: #5c5c5c
+menu.separator.color: #2b2b2b
+menu.title.bg.color: #0a0a0a
+menu.title.text.color: #9c9c9c
+menu.title.text.justify: left
+
+osd.bg.color: #0a0a0a
+osd.border.color: #5c5c5c
+osd.border.width: 1
+osd.label.text.color: #ffffff
+osd.window-switcher.padding: 10
+osd.window-switcher.item.padding.x: 12
+osd.window-switcher.item.padding.y: 7
+osd.window-switcher.item.active.border.width: 1
+
+snapping.overlay.region.bg.color: #ffffff14
+snapping.overlay.edge.bg.color: #ffffff14

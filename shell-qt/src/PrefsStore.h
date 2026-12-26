@@ -30,7 +30,13 @@ public:
 
     Q_INVOKABLE QVariant value(const QString &key, const QVariant &fallback) const
     {
-        return m_settings.value(key, fallback);
+        QVariant v = m_settings.value(key, fallback);
+        /* The file holds nothing but text, and to QML the text "false" is
+           something rather than nothing: every switch that had been turned off
+           was on again after a restart. The fallback knows the type. */
+        if (v.metaType() != fallback.metaType() && !v.convert(fallback.metaType()))
+            return fallback;
+        return v;
     }
 
     Q_INVOKABLE void setValue(const QString &key, const QVariant &v)
