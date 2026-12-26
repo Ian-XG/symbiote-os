@@ -40,36 +40,8 @@ AppWindow {
 
     Column {
         id: top
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; topMargin: win.top + 2 }
         spacing: 10
-        Item {
-            width: parent.width; height: Theme.ctrlHeight
-            HudField {
-                id: target
-                anchors { left: parent.left; right: mine.left; rightMargin: 8 }
-                label: "Target"
-                placeholder: "192.168.1.10, box.lan or 192.168.1.0/24"
-                enabled: !scan.running
-                onAccepted: win.go()
-            }
-            HudButton {
-                id: mine
-                anchors { right: ports.left; rightMargin: 8 }
-                text: "My network"
-                enabled: !scan.running
-                onClicked: { var n = scan.ownNetwork(); if (n) { target.text = n; win.kind = "find" } else win.say("This machine is not in a network") }
-            }
-            HudField {
-                id: ports
-                anchors { right: start.left; rightMargin: 8 }
-                width: 190
-                label: "Ports"
-                placeholder: "as below"
-                enabled: !scan.running && win.kind !== "find"
-                onAccepted: win.go()
-            }
-            HudButton { id: start; anchors.right: parent.right; width: 84; variant: "solid"; text: scan.running ? "Stop" : "Scan"; onClicked: win.go() }
-        }
         Item {
             width: parent.width; height: Theme.ctrlHeight
             HudSegmented {
@@ -79,12 +51,13 @@ AppWindow {
                 enabled: !scan.running
                 onPicked: function (v) { win.kind = v }
             }
-            Text {
-                anchors { left: how.right; leftMargin: 14; right: parent.right; verticalCenter: parent.verticalCenter }
-                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                text: win.kinds[win.kind]
-                color: Theme.textMuted
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs
+            HudField {
+                id: ports
+                anchors { left: how.right; leftMargin: 10; right: parent.right }
+                label: "Ports"
+                placeholder: "the usual ones"
+                enabled: !scan.running && win.kind !== "find"
+                onAccepted: win.go()
             }
         }
         // The command itself: this window teaches nmap, it does not hide it.
@@ -109,8 +82,16 @@ AppWindow {
                 TapHandler { onTapped: { Desk.putText(win.command); win.say("Command copied") } }
             }
         }
+        Text {
+            width: parent.width
+            leftPadding: 12
+            elide: Text.ElideRight
+            text: win.kinds[win.kind]
+            color: Theme.textMuted
+            font.family: Theme.face; font.pixelSize: Theme.sizeXs
+        }
     }
-    Rectangle { id: rule; anchors { top: top.bottom; topMargin: 12 } width: parent.width; height: 1; color: Theme.line }
+    Rectangle { id: rule; anchors { top: top.bottom; topMargin: 10 } width: parent.width; height: 1; color: Theme.line }
     Item {
         visible: scan.running
         anchors { top: rule.top; topMargin: -1 }
@@ -119,9 +100,10 @@ AppWindow {
     }
 
     // ── machines ───────────────────────────────────────────────
+    Item { anchors { fill: list; margins: -4 } visible: list.count > 0; Glass { radius: 14; clarity: 0.3; fixed: true } }
     ListView {
         id: list
-        anchors { left: parent.left; top: rule.bottom; bottom: foot.top; margins: 8 }
+        anchors { left: parent.left; top: rule.bottom; bottom: foot.top; margins: 14 }
         width: 250
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -160,7 +142,6 @@ AppWindow {
             TapHandler { onTapped: win.host = row.index }
         }
     }
-    Rectangle { visible: list.count > 0; anchors { left: list.right; leftMargin: 4; top: rule.bottom; bottom: foot.top } width: 1; color: Theme.line }
 
     // ── and what is open on one ────────────────────────────────
     ListView {
@@ -263,5 +244,29 @@ AppWindow {
                                      then: function (p) { win.say(scan.save(p) || "Saved as " + Desk.nameOf(p)) } })
         }
     }
-    FilePicker { id: picker; anchors.fill: parent; z: 30 }
+    chrome: Item {
+        anchors.fill: parent
+        HudField {
+            id: target
+            glass: true
+            anchors { left: parent.left; leftMargin: 10; right: acts.left; rightMargin: 8; top: parent.top; topMargin: 10 }
+            height: 36
+            label: "Target"
+            placeholder: "192.168.1.10, box.lan or 192.168.1.0/24"
+            enabled: !scan.running
+            onAccepted: win.go()
+        }
+        Row {
+            id: acts
+            anchors { right: parent.right; rightMargin: win.controls + 14; verticalCenter: target.verticalCenter }
+            spacing: 8
+            HudButton {
+                text: "My network"
+                enabled: !scan.running
+                onClicked: { var n = scan.ownNetwork(); if (n) { target.text = n; win.kind = "find" } else win.say("This machine is not in a network") }
+            }
+            HudButton { width: 84; variant: "solid"; text: scan.running ? "Stop" : "Scan"; onClicked: win.go() }
+        }
+    }
+    front: FilePicker { id: picker; anchors.fill: parent }
 }

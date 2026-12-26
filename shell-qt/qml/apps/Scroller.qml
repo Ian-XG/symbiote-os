@@ -7,12 +7,12 @@ Item {
     property Flickable flick: null
     property bool across: false
     readonly property real view: flick ? (across ? flick.width : flick.height) : 1
-    readonly property real all: flick ? (across ? flick.contentWidth : flick.contentHeight) : 1
-    readonly property real start: flick ? (across ? flick.originX : flick.originY) : 0
+    readonly property real all: flick ? (across ? flick.contentWidth : flick.contentHeight + flick.topMargin + flick.bottomMargin) : 1
+    readonly property real start: flick ? (across ? flick.originX : flick.originY - flick.topMargin) : 0
     readonly property real at: flick ? (across ? flick.contentX : flick.contentY) - start : 0
     readonly property real room: (across ? width : height) - thumb.length
 
-    visible: all > view + 1
+    visible: all - (across || !flick ? 0 : flick.bottomMargin) > view + 1
     width: 10
     height: 10
 

@@ -126,118 +126,15 @@ AppWindow {
     Key { sequences: ["Ctrl+0"]; onActivated: win.size = 13 }
     Key { sequences: ["Alt+Z"]; onActivated: win.wrap = !win.wrap }
 
-    Item {
-        id: bar
-        width: parent.width
-        height: 44
-        z: 5
-        Row {
-            x: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            ToolButton { glyph: "plus"; tip: "New"; onClicked: Desk.app("editor", []) }
-            ToolButton { glyph: "files"; tip: "Open"; onClicked: win.open() }
-            ToolButton { glyph: "save"; tip: "Save"; enabled: !win.locked && (doc.modified || !doc.path); onClicked: win.save() }
-            ToolButton { glyph: "undo"; tip: "Undo"; enabled: text.canUndo && !win.locked; onClicked: text.undo() }
-            ToolButton { glyph: "search"; tip: "Find"; on: finder.visible; onClicked: finder.visible ? finder.end() : finder.begin() }
-        }
-        Text {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 380)
-            elide: Text.ElideLeft
-            textFormat: Text.PlainText
-            text: doc.path.replace(Desk.home + "/", "~/")
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.sizeXs
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            spacing: 2
-            ToolButton { glyph: "minus"; tip: "Smaller"; onClicked: win.size = Math.max(8, win.size - 1) }
-            ToolButton { glyph: "plus"; tip: "Larger"; onClicked: win.size = Math.min(32, win.size + 1) }
-            ToolButton { glyph: "rows"; tip: win.wrap ? "Long lines are wrapped" : "Long lines run on"; on: win.wrap; onClicked: win.wrap = !win.wrap }
-        }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-    }
-
-    // ── what there is to know about this file ──────────────────
-    Column {
-        id: notices
-        anchors { top: bar.bottom; left: parent.left; right: parent.right }
-        component Notice: Item {
-            id: n
-            property string words: ""
-            default property alias acts: acts.data
-            width: parent.width
-            height: visible ? 36 : 0
-            Rectangle { anchors.fill: parent; color: Theme.sunk }
-            Text {
-                anchors { left: parent.left; leftMargin: 18; right: acts.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                elide: Text.ElideRight
-                text: n.words
-                color: Theme.accent
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs; font.weight: Font.Normal
-            }
-            Row { id: acts; spacing: 6; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-        }
-        Notice { visible: win.locked; words: doc.readOnly }
-        Notice {
-            visible: doc.hasDraft
-            words: "This was being edited when it was last closed, and not saved"
-            HudButton { implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "Forget it"; onClicked: doc.dropDraft() }
-            HudButton { implicitHeight: Theme.ctrlHeightSm; text: "Bring it back"; onClicked: doc.takeDraft() }
-        }
-        Notice {
-            visible: doc.outside !== ""
-            words: doc.outside === "gone" ? "The file has gone from the disk. What you see is the only copy" : "Somebody else has changed this file since it was opened"
-            HudButton { visible: doc.outside !== "gone"; implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "Take theirs"
-                        onClicked: win.ask({ title: "Take what is on the disk?", text: "What you changed here since is lost.",
-                                             buttons: [{ t: "Hold to take it", a: "y", hold: true }], then: function (a) { if (a) { doc.forget(); win.load(doc.path) } } }) }
-            HudButton { implicitHeight: Theme.ctrlHeightSm; text: "Save mine"; onClicked: win.save(null, true) }
-        }
-        Item {
-            id: finder
-            visible: false
-            width: parent.width
-            height: visible ? 40 : 0
-            property bool matchCase: false
-            readonly property int hits: visible ? (text.length, doc.countOf(what.text, matchCase)) : 0
-            function begin() {
-                visible = true
-                if (text.selectedText && text.selectedText.indexOf("\u2029") < 0) what.text = text.selectedText
-                what.focusInput(); what.selectRange(0, what.text.length)
-            }
-            function end() { visible = false; text.forceActiveFocus() }
-            Row {
-                x: 12
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                HudField { id: what; width: Math.min(220, win.width * 0.26); label: "Find"; onAccepted: win.seek(false); onEscaped: finder.end()
-                           onEdited: function () { if (finder.visible) win.seek(false, win.page.selectionStart) } }
-                Text { width: 52; anchors.verticalCenter: parent.verticalCenter; text: what.text ? finder.hits + (finder.hits === 1 ? " hit" : " hits") : ""
-                       color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
-                ToolButton { implicitHeight: 27; glyph: "up"; onClicked: win.seek(true) }
-                ToolButton { implicitHeight: 27; glyph: "below"; onClicked: win.seek(false) }
-                HudButton { text: "Aa"; variant: finder.matchCase ? "solid" : "outline"; onClicked: finder.matchCase = !finder.matchCase }
-                HudField { id: instead; visible: !win.locked && win.width > 640; width: Math.min(200, win.width * 0.22); label: "With"; onAccepted: win.replaceOne(); onEscaped: finder.end() }
-                HudButton { visible: instead.visible; text: "Replace"; enabled: finder.hits > 0; onClicked: win.replaceOne() }
-                HudButton { visible: instead.visible && win.width > 760; text: "All"; enabled: finder.hits > 0
-                            onClicked: win.say(doc.replaceAll(what.text, instead.text, finder.matchCase) + " replaced", "Undo", function () { text.undo() }) }
-            }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-        }
-    }
-
     // ── the page ───────────────────────────────────────────────
     Item {
         id: margin
-        anchors { left: parent.left; top: notices.bottom; bottom: foot.top }
+        anchors { left: parent.left; leftMargin: 4; top: parent.top; bottom: parent.bottom; topMargin: 1; bottomMargin: 1 }
         width: doc.binary ? 0 : Math.max(38, String(text.lineCount).length * win.size * 0.62 + 24)
         clip: true
         // Which lines are in sight. Asked again when anything that moves them has.
         property var shown: (flick.contentY, flick.height, text.contentHeight, text.contentWidth, win.size, text.length, width)
-                            ? doc.lines(flick.contentY - 30, flick.contentY + flick.height) : []
+                            ? doc.lines(flick.contentY - text.topPadding - 30, flick.contentY + flick.height - text.topPadding) : []
         readonly property int here: (text.cursorPosition, text.length, doc.where(text.cursorPosition).line || 0)
         Repeater {
             model: margin.shown
@@ -256,7 +153,7 @@ AppWindow {
     }
     Flickable {
         id: flick
-        anchors { left: margin.right; right: parent.right; top: notices.bottom; bottom: foot.top; leftMargin: 4 }
+        anchors { left: margin.right; right: parent.right; top: parent.top; bottom: parent.bottom; leftMargin: 4; margins: 1 }
         clip: true
         interactive: false           // dragging selects
         contentWidth: win.wrap ? width : Math.max(width, text.contentWidth + 40)
@@ -264,8 +161,8 @@ AppWindow {
         function clampY(v) { return Math.max(0, Math.min(contentHeight - height, v)) }
         function follow() {
             var r = text.cursorRectangle
-            if (r.y < contentY + 4) contentY = clampY(r.y - 8)
-            else if (r.y + r.height > contentY + height - 8) contentY = clampY(r.y + r.height - height + 16)
+            if (r.y < contentY + text.topPadding) contentY = clampY(r.y - text.topPadding)
+            else if (r.y + r.height > contentY + height - 46) contentY = clampY(r.y + r.height - height + 46)
             if (win.wrap) { contentX = 0; return }
             if (r.x < contentX + 10) contentX = Math.max(0, r.x - 30)
             else if (r.x > contentX + width - 30) contentX = Math.min(contentWidth - width, r.x - width + 60)
@@ -285,7 +182,7 @@ AppWindow {
             id: text
             width: flick.contentWidth
             height: flick.contentHeight
-            topPadding: 12; leftPadding: 8; rightPadding: 22
+            topPadding: win.top + 8 + (notices.height ? notices.height + 8 : 0); leftPadding: 8; rightPadding: 22
             focus: true
             readOnly: win.locked
             selectByMouse: true
@@ -337,7 +234,7 @@ AppWindow {
     }
     FontMetrics { id: fm; font: text.font }
     QtObject { id: metrics; readonly property real advanceWidth: fm.advanceWidth(" ") }
-    Scroller { flick: flick; anchors { right: parent.right; rightMargin: 2; top: flick.top; bottom: flick.bottom } }
+    Scroller { flick: flick; anchors { right: parent.right; rightMargin: 3; top: flick.top; topMargin: win.top; bottom: flick.bottom; bottomMargin: 18 } }
     Scroller { flick: flick; across: true; visible: !win.wrap && flick.contentWidth > flick.width + 1
                anchors { bottom: flick.bottom; left: flick.left; right: flick.right; rightMargin: 14 } }
 
@@ -352,26 +249,141 @@ AppWindow {
         }
     }
 
-    Item {
-        id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 28
-        Rectangle { width: parent.width; height: 1; color: Theme.line }
-        Text {
-            anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
-            readonly property var w: (text.length, doc.where(text.cursorPosition))
-            text: "Line " + (w.line || 1) + ", column " + (w.column || 1)
-                  + (text.selectedText ? "   " + text.selectedText.length + " selected" : "")
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.size2xs
+
+    chrome: Item {
+        anchors.fill: parent
+        Item {
+            id: bar
+            anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: win.controls + 10; top: parent.top; topMargin: 10 }
+            height: 36
+            Capsule {
+                id: file
+                ToolButton { glyph: "plus"; tip: "New"; onClicked: Desk.app("editor", []) }
+                ToolButton { glyph: "files"; tip: "Open"; onClicked: win.open() }
+                ToolButton { glyph: "save"; tip: "Save"; enabled: !win.locked && (doc.modified || !doc.path); onClicked: win.save() }
+            }
+            Capsule {
+                id: change
+                anchors { left: file.right; leftMargin: 8 }
+                ToolButton { glyph: "undo"; tip: "Undo"; enabled: win.page.canUndo && !win.locked; onClicked: win.page.undo() }
+                ToolButton { glyph: "search"; tip: "Find"; on: finder.visible; onClicked: finder.visible ? finder.end() : finder.begin() }
+            }
+            // What this is, in the middle of what is left.
+            Item {
+                anchors { left: change.right; leftMargin: 8; right: look.left; rightMargin: 8 }
+                height: 36
+                Capsule {
+                    visible: doc.name !== ""
+                    anchors.centerIn: parent
+                    pad: 16
+                    Text {
+                        width: Math.min(implicitWidth, bar.width - 330)
+                        elide: Text.ElideLeft
+                        textFormat: Text.PlainText
+                        text: (doc.modified ? "• " : "") + (doc.path ? doc.path.replace(Desk.home + "/", "~/") : "Not saved yet")
+                        color: doc.modified ? Theme.accent : Theme.textMuted
+                        font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                    }
+                }
+            }
+            Capsule {
+                id: look
+                anchors.right: parent.right
+                ToolButton { glyph: "minus"; tip: "Smaller"; onClicked: win.size = Math.max(8, win.size - 1) }
+                ToolButton { glyph: "plus"; tip: "Larger"; onClicked: win.size = Math.min(32, win.size + 1) }
+                ToolButton { glyph: "rows"; tip: win.wrap ? "Long lines are wrapped" : "Long lines run on"; on: win.wrap; onClicked: win.wrap = !win.wrap }
+            }
         }
-        Text {
-            anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-            text: doc.about
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.size2xs
+
+        // ── what there is to know about this file ──────────────────
+        Column {
+            id: notices
+            anchors { top: bar.bottom; topMargin: 8; left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10 }
+            spacing: 6
+            component Notice: Item {
+                id: n
+                property string words: ""
+                default property alias acts: acts.data
+                width: parent.width
+                height: visible ? 36 : 0
+                Glass { radius: 18; clarity: 0.4; fixed: true }
+                Text {
+                    anchors { left: parent.left; leftMargin: 18; right: acts.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    elide: Text.ElideRight
+                    text: n.words
+                    color: Theme.accent
+                    font.family: Theme.face; font.pixelSize: Theme.sizeXs; font.weight: Font.Normal
+                }
+                Row { id: acts; spacing: 6; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+            }
+            Notice { visible: win.locked; words: doc.readOnly }
+            Notice {
+                visible: doc.hasDraft
+                words: "This was being edited when it was last closed, and not saved"
+                HudButton { implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "Forget it"; onClicked: doc.dropDraft() }
+                HudButton { implicitHeight: Theme.ctrlHeightSm; text: "Bring it back"; onClicked: doc.takeDraft() }
+            }
+            Notice {
+                visible: doc.outside !== ""
+                words: doc.outside === "gone" ? "The file has gone from the disk. What you see is the only copy" : "Somebody else has changed this file since it was opened"
+                HudButton { visible: doc.outside !== "gone"; implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "Take theirs"
+                            onClicked: win.ask({ title: "Take what is on the disk?", text: "What you changed here since is lost.",
+                                                 buttons: [{ t: "Hold to take it", a: "y", hold: true }], then: function (a) { if (a) { doc.forget(); win.load(doc.path) } } }) }
+                HudButton { implicitHeight: Theme.ctrlHeightSm; text: "Save mine"; onClicked: win.save(null, true) }
+            }
+            Item {
+                id: finder
+                visible: false
+                width: parent.width
+                height: visible ? 40 : 0
+                Glass { radius: 20; clarity: 0.4; fixed: true }
+                property bool matchCase: false
+                readonly property int hits: visible ? (text.length, doc.countOf(what.text, matchCase)) : 0
+                function begin() {
+                    visible = true
+                    if (text.selectedText && text.selectedText.indexOf("\u2029") < 0) what.text = text.selectedText
+                    what.focusInput(); what.selectRange(0, what.text.length)
+                }
+                function end() { visible = false; text.forceActiveFocus() }
+                Row {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    HudField { id: what; width: Math.min(220, win.width * 0.26); label: "Find"; onAccepted: win.seek(false); onEscaped: finder.end()
+                               onEdited: function () { if (finder.visible) win.seek(false, win.page.selectionStart) } }
+                    Text { width: 52; anchors.verticalCenter: parent.verticalCenter; text: what.text ? finder.hits + (finder.hits === 1 ? " hit" : " hits") : ""
+                           color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
+                    ToolButton { implicitHeight: 27; glyph: "up"; onClicked: win.seek(true) }
+                    ToolButton { implicitHeight: 27; glyph: "below"; onClicked: win.seek(false) }
+                    HudButton { text: "Aa"; variant: finder.matchCase ? "solid" : "outline"; onClicked: finder.matchCase = !finder.matchCase }
+                    HudField { id: instead; visible: !win.locked && win.width > 640; width: Math.min(200, win.width * 0.22); label: "With"; onAccepted: win.replaceOne(); onEscaped: finder.end() }
+                    HudButton { visible: instead.visible; text: "Replace"; enabled: finder.hits > 0; onClicked: win.replaceOne() }
+                    HudButton { visible: instead.visible && win.width > 760; text: "All"; enabled: finder.hits > 0
+                                onClicked: win.say(doc.replaceAll(what.text, instead.text, finder.matchCase) + " replaced", "Undo", function () { text.undo() }) }
+                }
+            }
+        }
+
+        Capsule {
+            id: foot
+            anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 10 }
+            implicitHeight: 28
+            pad: 14
+            spacing: 14
+            Text {
+                readonly property var w: (win.page.length, doc.where(win.page.cursorPosition))
+                text: "Line " + (w.line || 1) + ", column " + (w.column || 1)
+                      + (win.page.selectedText ? "   " + win.page.selectedText.length + " selected" : "")
+                color: Theme.accent
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
+            }
+            Text {
+                text: doc.about
+                color: Theme.textMuted
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
+            }
         }
     }
-    FilePicker { id: picker; anchors.fill: parent; z: 30
+    front: FilePicker { id: picker; anchors.fill: parent
                  onVisibleChanged: if (!visible) text.forceActiveFocus() }
 }

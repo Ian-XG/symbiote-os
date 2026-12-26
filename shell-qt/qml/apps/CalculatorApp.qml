@@ -5,10 +5,10 @@ import Symbiote.Parts as Parts
 /* Decimal, as on any calculator, and whole numbers as in a register. */
 AppWindow {
     id: win
-    width: bits ? 420 : 340
+    width: bits ? 460 : 390
     height: 560
-    minimumWidth: 320
-    minimumHeight: 440
+    minimumWidth: 390
+    minimumHeight: 480
 
     property bool bits: Desk.recall("calculator/bits", false)
     property int wide: Desk.recall("calculator/width", 64)
@@ -69,33 +69,10 @@ AppWindow {
         type(k)
     }
 
-    Row {
-        id: modes
-        x: 14; y: 12
-        spacing: 8
-        HudSegmented {
-            options: [{ v: "dec", t: "Decimal" }, { v: "bits", t: "Bits" }]
-            current: win.bits ? "bits" : "dec"
-            onPicked: function (v) { win.bits = v === "bits" }
-        }
-        HudSegmented {
-            visible: !win.bits
-            options: [{ v: "deg", t: "Deg" }, { v: "rad", t: "Rad" }]
-            current: win.degrees ? "deg" : "rad"
-            onPicked: function (v) { win.degrees = v === "deg" }
-        }
-        HudSegmented {
-            visible: win.bits
-            options: [{ v: "8", t: "8" }, { v: "16", t: "16" }, { v: "32", t: "32" }, { v: "64", t: "64" }]
-            current: String(win.wide)
-            onPicked: function (v) { win.wide = Number(v) }
-        }
-    }
-
     ListView {
         id: history
-        anchors { left: parent.left; right: parent.right; top: modes.bottom; bottom: line.top
-                  margins: 16; topMargin: 10; bottomMargin: 6 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: line.top
+                  margins: 16; topMargin: win.top; bottomMargin: 6 }
         clip: true
         verticalLayoutDirection: ListView.TopToBottom
         boundsBehavior: Flickable.StopAtBounds
@@ -218,12 +195,13 @@ AppWindow {
                 height: 34
                 Rectangle {
                     anchors.fill: parent
-                    radius: 10
-                    color: tap.pressed ? Theme.accent : over.hovered ? Theme.tint(0.12) : key.digit ? Theme.sunk : "transparent"
+                    radius: height / 2
+                    color: tap.pressed ? Theme.accent : Theme.sheet(key.digit ? 0.95 : 0.4)
                     border.width: 1
-                    border.color: key.digit ? "transparent" : Theme.line
+                    border.color: over.hovered ? Theme.accent : Theme.line
                 }
-                ScanFill { radius: 10; visible: key.modelData === "="; level: 1 }
+                ScanFill { radius: height / 2; level: hint; opacity: hintOpacity; visible: over.hovered && !tap.pressed && key.modelData !== "=" }
+                ScanFill { radius: height / 2; visible: key.modelData === "="; level: 1 }
                 Text {
                     anchors.centerIn: parent
                     text: key.modelData.trim()
@@ -233,6 +211,32 @@ AppWindow {
                 }
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: tap; onTapped: key.modelData === "C " ? win.type("C") : win.press(key.modelData) }
+            }
+        }
+    }
+
+    chrome: Item {
+        anchors.fill: parent
+        Row {
+            id: modes
+            x: 12; y: 14
+            spacing: 8
+            HudSegmented {
+                options: [{ v: "dec", t: "Decimal" }, { v: "bits", t: "Bits" }]
+                current: win.bits ? "bits" : "dec"
+                onPicked: function (v) { win.bits = v === "bits" }
+            }
+            HudSegmented {
+                visible: !win.bits
+                options: [{ v: "deg", t: "Deg" }, { v: "rad", t: "Rad" }]
+                current: win.degrees ? "deg" : "rad"
+                onPicked: function (v) { win.degrees = v === "deg" }
+            }
+            HudSegmented {
+                visible: win.bits
+                options: [{ v: "8", t: "8" }, { v: "16", t: "16" }, { v: "32", t: "32" }, { v: "64", t: "64" }]
+                current: String(win.wide)
+                onPicked: function (v) { win.wide = Number(v) }
             }
         }
     }

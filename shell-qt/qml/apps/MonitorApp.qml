@@ -57,7 +57,7 @@ AppWindow {
 
     Row {
         id: graphs
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; topMargin: win.top + 4 }
         height: 116
         spacing: 10
         readonly property real each: (width - spacing * 2) / 3
@@ -71,24 +71,9 @@ AppWindow {
                 reading: ((System.primary || {}).rx || 0).toFixed(1) + " MB/s"; note: "Up " + ((System.primary || {}).tx || 0).toFixed(1) + " MB/s" }
     }
 
-    Row {
-        id: tools
-        anchors { left: parent.left; leftMargin: 14; top: graphs.bottom; topMargin: 12 }
-        spacing: 8
-        HudField { id: search; width: 210; placeholder: "Name, command or number"; onEdited: function (t) { tasks.filter = t } onEscaped: { text = ""; list.forceActiveFocus() } }
-        HudSegmented { options: [{ v: "all", t: "Everyone's" }, { v: "mine", t: "Mine" }]; current: tasks.mine ? "mine" : "all"
-                       onPicked: function (v) { tasks.mine = v === "mine" } }
-    }
-    HudButton {
-        anchors { right: parent.right; rightMargin: 14; verticalCenter: tools.verticalCenter }
-        text: "End…"
-        enabled: win.chosen > 0 && (tasks.count, !!tasks.task(win.chosen).pid)
-        onClicked: win.askEnd()
-    }
-
     Item {
         id: head
-        anchors { left: parent.left; right: parent.right; top: tools.bottom; leftMargin: 14; rightMargin: 14; topMargin: 6 }
+        anchors { left: parent.left; right: parent.right; top: graphs.bottom; leftMargin: 14; rightMargin: 14; topMargin: 8 }
         height: 26
         component Head: Text {
             property string key: ""
@@ -110,7 +95,8 @@ AppWindow {
     ListView {
         id: list
         readonly property int userAt: 340
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: foot.top; leftMargin: 14; rightMargin: 14; topMargin: 3 }
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; leftMargin: 14; rightMargin: 14; topMargin: 3; bottomMargin: 1 }
+        bottomMargin: 46
         clip: true
         model: tasks
         boundsBehavior: Flickable.StopAtBounds
@@ -181,24 +167,46 @@ AppWindow {
             }
         }
     }
-    Scroller { flick: list; anchors { right: parent.right; rightMargin: 2; top: list.top; bottom: list.bottom } }
-    Item {
-        id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 28
-        Rectangle { width: parent.width; height: 1; color: Theme.line }
-        Text {
-            anchors { left: parent.left; leftMargin: 24; verticalCenter: parent.verticalCenter }
-            text: tasks.count === tasks.total ? tasks.total + " running" : tasks.count + " of " + tasks.total
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.size2xs
+    Scroller { flick: list; anchors { right: parent.right; rightMargin: 3; top: list.top; bottom: list.bottom; bottomMargin: 18 } }
+    chrome: Item {
+        anchors.fill: parent
+        HudField {
+            id: search
+            glass: true
+            anchors { left: parent.left; leftMargin: 10; top: parent.top; topMargin: 10 }
+            width: 210; height: 36
+            placeholder: "Name, command or number"
+            onEdited: function (t) { tasks.filter = t }
+            onEscaped: { text = ""; list.forceActiveFocus() }
         }
-        Text {
-            anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
-            readonly property int m: Math.floor(System.uptime / 60)
-            text: "Up " + (m >= 1440 ? Math.floor(m / 1440) + " d " : "") + (m >= 60 ? Math.floor(m / 60) % 24 + " h " : "") + m % 60 + " min"
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.size2xs
+        HudSegmented {
+            id: whose
+            anchors { left: search.right; leftMargin: 10; verticalCenter: search.verticalCenter }
+            options: [{ v: "all", t: "Everyone's" }, { v: "mine", t: "Mine" }]
+            current: tasks.mine ? "mine" : "all"
+            onPicked: function (v) { tasks.mine = v === "mine" }
+        }
+        HudButton {
+            anchors { right: parent.right; rightMargin: win.controls + 14; verticalCenter: search.verticalCenter }
+            text: "End…"
+            enabled: win.chosen > 0 && (tasks.count, !!tasks.task(win.chosen).pid)
+            onClicked: win.askEnd()
+        }
+        Capsule {
+            id: foot
+            anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 10 }
+            implicitHeight: 28; pad: 14; spacing: 14
+            Text {
+                text: tasks.count === tasks.total ? tasks.total + " running" : tasks.count + " of " + tasks.total
+                color: Theme.accent
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
+            }
+            Text {
+                readonly property int m: Math.floor(System.uptime / 60)
+                text: "Up " + (m >= 1440 ? Math.floor(m / 1440) + " d " : "") + (m >= 60 ? Math.floor(m / 60) % 24 + " h " : "") + m % 60 + " min"
+                color: Theme.textMuted
+                font.family: Theme.face; font.pixelSize: Theme.size2xs
+            }
         }
     }
 }

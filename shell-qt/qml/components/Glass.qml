@@ -31,7 +31,10 @@ Item {
     property bool fleeting: true
     readonly property bool rich: Fx.rich && !overWindows && !(moves && Fx.crossing)
 
-    readonly property int photo: rich ? 0 : overWindows ? (fleeting ? Photos.screen : 0) : Photos.desk
+    /** Part of a window's own furniture, over what moves under it: a picture of
+        that would be old at once, so without a GPU it is a pale sheet. */
+    property bool fixed: false
+    readonly property int photo: rich || fixed ? 0 : overWindows ? (fleeting ? Photos.screen : 0) : Photos.desk
 
     property rect box: Qt.rect(0, 0, 1, 1)
     readonly property int bleed: 26
@@ -94,7 +97,7 @@ Item {
         sourceComponent: Rectangle {
             radius: glass.corner
             // A popup may land on a panel, and there is no bending that away.
-            color: Theme.sheet(glass.overWindows ? 0.96 : glass.clarity > 0.5 ? 0.80 : 1)
+            color: Theme.sheet(glass.overWindows ? 0.96 : glass.fixed ? 0.9 : glass.clarity > 0.5 ? 0.80 : 1)
             border.width: 1
             border.color: Theme.line
             Rectangle {

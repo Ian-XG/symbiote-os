@@ -215,6 +215,8 @@ set(SYMBIOTE_QML
     qml/apps/AppWindow.qml
     qml/apps/AppDialog.qml
     qml/apps/Scroller.qml
+    qml/apps/ScanPaper.qml
+    qml/apps/Capsule.qml
     qml/apps/ToolButton.qml
     qml/apps/Graph.qml
     qml/apps/FilePicker.qml

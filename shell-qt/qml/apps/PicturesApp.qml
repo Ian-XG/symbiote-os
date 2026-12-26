@@ -10,6 +10,8 @@ AppWindow {
     height: 620
     title: path ? Desk.nameOf(path) : "Pictures"
     extra: picker.visible
+    bare: full
+    thins: false
 
     property string path: ""
     property var info: ({})
@@ -21,7 +23,7 @@ AppWindow {
         if (!info.width) return 1
         var w = sideways ? info.height : info.width, h = sideways ? info.width : info.height
         // Small ones are not blown up.
-        return Math.min(1, stage.width / w, stage.height / h)
+        return Math.min(1, (stage.width - (win.full ? 0 : 40)) / w, (stage.height - (win.full ? 0 : 130)) / h)
     }
     readonly property real scale_: fit * zoom
 
@@ -106,7 +108,7 @@ AppWindow {
 
     Item {
         id: stage
-        anchors { fill: parent; margins: win.full ? 0 : 12; bottomMargin: win.full ? 0 : 62 }
+        anchors { fill: parent; margins: win.full ? 0 : 1 }
         clip: true
         onWidthChanged: win.hold()
         onHeightChanged: win.hold()
@@ -185,43 +187,45 @@ AppWindow {
         else if (a === "trash") trash()
     }
 
-    Item {
-        id: bar
-        property bool awake: true
-        function wake() { awake = true; doze.restart() }
-        Timer { id: doze; interval: 2200; onTriggered: bar.awake = !win.full }
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
-        width: tools.width + 16
-        height: 40
-        opacity: !win.full || awake ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durMed) } }
-        Rectangle { anchors.fill: parent; radius: 20; color: Theme.bgVoid; border.width: 1; border.color: Theme.line }
-        Row {
-            id: tools
-            anchors.centerIn: parent
-            spacing: 2
-            ToolButton { glyph: "files"; onClicked: win.open() }
-            ToolButton { glyph: "left"; enabled: win.row > 0; onClicked: win.step(-1) }
-            ToolButton { glyph: "right"; enabled: win.row >= 0 && win.row < folder.count - 1; onClicked: win.step(1) }
-            ToolButton { glyph: "minus"; enabled: !!win.info.ok; onClicked: win.zoomTo(win.zoom / 1.25, stage.width / 2, stage.height / 2) }
-            Text {
-                width: 210; height: 30
-                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                text: win.info.ok ? Math.round(win.scale_ * 100) + " %   " + win.info.width + " × " + win.info.height + "   " + win.info.format : "–"
-                color: Theme.textMuted
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs
-            }
-            ToolButton { glyph: "plus"; enabled: !!win.info.ok; onClicked: win.zoomTo(win.zoom * 1.25, stage.width / 2, stage.height / 2) }
-            ToolButton { glyph: "turn"; enabled: !!win.info.ok; onClicked: { win.turned = (win.turned + 90) % 360; win.reset() } }
-            ToolButton { glyph: "display"; onClicked: win.visibility = win.full ? Window.Windowed : Window.FullScreen }
-            ToolButton { glyph: "trash"; enabled: !!win.path; onClicked: win.trash() }
-        }
-    }
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: function (d) { var p = Desk.toPaths(d.urls); d.accept(Qt.CopyAction); if (p.length) win.show(p[0]) }
     }
-    FilePicker { id: picker; anchors.fill: parent; z: 30 }
+    front: [
+        Item {
+            id: bar
+            property bool awake: true
+            function wake() { awake = true; doze.restart() }
+            Timer { id: doze; interval: 2200; onTriggered: bar.awake = !win.full }
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
+            width: tools.width + 16
+            height: 40
+            opacity: !win.full || awake ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durMed) } }
+            Glass { radius: 20; clarity: 0.5; fixed: true }
+            Row {
+                id: tools
+                anchors.centerIn: parent
+                spacing: 2
+                ToolButton { glyph: "files"; onClicked: win.open() }
+                ToolButton { glyph: "left"; enabled: win.row > 0; onClicked: win.step(-1) }
+                ToolButton { glyph: "right"; enabled: win.row >= 0 && win.row < folder.count - 1; onClicked: win.step(1) }
+                ToolButton { glyph: "minus"; enabled: !!win.info.ok; onClicked: win.zoomTo(win.zoom / 1.25, stage.width / 2, stage.height / 2) }
+                Text {
+                    width: 210; height: 30
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    text: win.info.ok ? Math.round(win.scale_ * 100) + " %   " + win.info.width + " × " + win.info.height + "   " + win.info.format : "–"
+                    color: Theme.textMuted
+                    font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                }
+                ToolButton { glyph: "plus"; enabled: !!win.info.ok; onClicked: win.zoomTo(win.zoom * 1.25, stage.width / 2, stage.height / 2) }
+                ToolButton { glyph: "turn"; enabled: !!win.info.ok; onClicked: { win.turned = (win.turned + 90) % 360; win.reset() } }
+                ToolButton { glyph: "display"; onClicked: win.visibility = win.full ? Window.Windowed : Window.FullScreen }
+                ToolButton { glyph: "trash"; enabled: !!win.path; onClicked: win.trash() }
+            }
+        },
+        FilePicker { id: picker; anchors.fill: parent }
+    ]
 }

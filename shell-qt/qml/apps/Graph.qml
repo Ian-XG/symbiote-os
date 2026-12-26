@@ -13,13 +13,8 @@ Item {
     property var second: []
     readonly property int points: 60
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 14
-        color: "transparent"
-        border.width: 1
-        border.color: Theme.line
-    }
+    Rectangle { anchors.fill: parent; radius: 16; color: Theme.sheet(0.75); border.width: 1; border.color: Theme.line }
+    Rectangle { anchors { fill: parent; margins: 1 } radius: 15; color: "transparent"; border.width: 1; border.color: Theme.bgVoid }
     Text {
         x: 14; y: 10
         text: root.title

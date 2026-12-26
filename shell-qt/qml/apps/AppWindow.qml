@@ -7,12 +7,26 @@ import Symbiote
 Window {
     id: win
     visible: true
-    color: Theme.bgVoid
+    color: "transparent"
     title: Host.title
     minimumWidth: 420
     minimumHeight: 320
 
     default property alias content: body.data
+    /** What floats over the content, of glass. */
+    property alias chrome: floating.data
+    /** Over everything, the floating part too: a picker, a closer look. */
+    property alias front: first.data
+    /** Kept free at the top right for the window's own buttons. */
+    readonly property int controls: 104
+    readonly property int top: 56
+    readonly property bool filling: visibility === Window.Maximized || visibility === Window.FullScreen
+    /** Pictures hides everything when it fills the screen. */
+    property bool bare: false
+    property bool thins: true
+
+    // The frame is this window's own; labwc draws none round it.
+    flags: Qt.Window | Qt.FramelessWindowHint
     readonly property bool modal: dialog.visible || menu.visible || extra
     /** Something of the app's own is lying over it. */
     property bool extra: false
@@ -43,7 +57,7 @@ Window {
         gone.restart()
     }
 
-    Component.onCompleted: { Prefs.loaded = true; Fx.sparks = sparks; Fx.area = Qt.size(width, height) }
+    Component.onCompleted: { Prefs.loaded = true; Fx.sparks = sparks; settled() }
     Connections { target: Store; function onChanged() { Prefs.loaded = false; Prefs.load(); Prefs.loaded = true } }
     // For a theme that changes with the hour; the desktop has its own.
     Timer {
@@ -56,7 +70,101 @@ Window {
         onTriggered: Fx.advance(Math.min(0.1, frameTime))
     }
 
-    Item { id: body; anchors.fill: parent }
+    Item {
+        id: under
+        anchors.fill: parent
+        Rectangle { anchors.fill: parent; radius: win.filling ? 0 : 16; color: Theme.bgVoid }
+        ScanPaper { anchors { fill: parent; margins: win.filling ? 0 : 1 } }
+        Item { id: body; anchors.fill: parent }
+        // What goes up under the bar thins out before it reaches the edge.
+        Rectangle {
+            visible: !win.bare && win.thins
+            x: 1; y: 1
+            width: parent.width - 2; height: win.top + 8
+            radius: win.filling ? 0 : 15
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.sheet(0.96) }
+                GradientStop { position: 0.45; color: Theme.sheet(0.7) }
+                GradientStop { position: 1; color: Theme.sheet(0) }
+            }
+        }
+    }
+    /* What the glass bends: the content as it is now, so that a list goes past
+       under the bar above it. Without a GPU there is none; see Glass.qml. */
+    ShaderEffectSource {
+        id: ground
+        sourceItem: Fx.rich ? under : null
+        textureSize: Qt.size(Math.max(1, win.width), Math.max(1, win.height))
+        live: true
+        mipmap: true
+        smooth: true
+        visible: false
+        width: 1; height: 1
+        Component.onCompleted: Fx.ground = ground
+    }
+    onWidthChanged: Qt.callLater(win.settled)
+    onHeightChanged: Qt.callLater(win.settled)
+    function settled() { Fx.area = Qt.size(Math.max(1, width), Math.max(1, height)); Fx.advance(0) }
+
+    // By the top it is moved, and pressed twice it fills the screen.
+    Item {
+        width: parent.width; height: win.top
+        z: 9
+        visible: !win.bare
+        DragHandler { target: null; onActiveChanged: if (active) win.startSystemMove() }
+        TapHandler { onDoubleTapped: win.fill() }
+    }
+    function fill() { if (filling) showNormal(); else showMaximized() }
+    Item { id: floating; anchors.fill: parent; z: 10; visible: !win.bare }
+    Item { id: first; anchors.fill: parent; z: 40 }
+    Capsule {
+        z: 85        // a question does not keep anybody from putting the window away
+        visible: !win.bare
+        anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: 10 }
+        pad: 4
+        component Control: Item {
+            id: control
+            property string glyph: ""
+            signal pressed()
+            width: 28; height: 28
+            Rectangle { anchors.fill: parent; radius: 14; color: at.hovered ? Theme.accent : "transparent"
+                        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } } }
+            GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: control.glyph; stroke: at.hovered ? Theme.paper : Theme.accent }
+            HoverHandler { id: at }
+            TapHandler { onTapped: control.pressed() }
+        }
+        Control { glyph: "minus"; onPressed: win.showMinimized() }
+        Control { glyph: "app"; onPressed: win.fill() }
+        Control { glyph: "close"; onPressed: win.close() }
+    }
+    // The edges, for making it larger and smaller.
+    Repeater {
+        model: win.filling ? [] : [
+            { e: Qt.LeftEdge, x: 0, y: .5, c: Qt.SizeHorCursor }, { e: Qt.RightEdge, x: 1, y: .5, c: Qt.SizeHorCursor },
+            { e: Qt.TopEdge, x: .5, y: 0, c: Qt.SizeVerCursor }, { e: Qt.BottomEdge, x: .5, y: 1, c: Qt.SizeVerCursor },
+            { e: Qt.TopEdge | Qt.LeftEdge, x: 0, y: 0, c: Qt.SizeFDiagCursor }, { e: Qt.BottomEdge | Qt.RightEdge, x: 1, y: 1, c: Qt.SizeFDiagCursor },
+            { e: Qt.TopEdge | Qt.RightEdge, x: 1, y: 0, c: Qt.SizeBDiagCursor }, { e: Qt.BottomEdge | Qt.LeftEdge, x: 0, y: 1, c: Qt.SizeBDiagCursor }]
+        MouseArea {
+            required property var modelData
+            readonly property int thick: 5
+            z: 90
+            x: modelData.x === .5 ? 14 : modelData.x * (win.width - width)
+            y: modelData.y === .5 ? 14 : modelData.y * (win.height - height)
+            width: modelData.x === .5 ? win.width - 28 : modelData.y === .5 ? thick : 12
+            height: modelData.y === .5 ? win.height - 28 : modelData.x === .5 ? thick : 12
+            cursorShape: modelData.c
+            onPressed: win.startSystemResize(modelData.e)
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        z: 95
+        visible: !win.filling
+        radius: 16
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.hairline
+    }
 
     Item {
         id: toast

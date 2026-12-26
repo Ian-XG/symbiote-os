@@ -13,6 +13,8 @@ Item {
     property alias text: input.text
     property bool password: false
     property bool enabled: true
+    /** On a piece of glass of its own, for one that floats over a page. */
+    property bool glass: false
     /** Digits only — a Bluetooth passkey, which BlueZ will not take otherwise. */
     property bool numeric: false
     property int maximumLength: 32767
@@ -31,12 +33,18 @@ Item {
     implicitHeight: Theme.ctrlHeight
     height: implicitHeight
 
+    Loader {
+        anchors.fill: parent
+        active: field.glass
+        sourceComponent: Item { Glass { radius: height / 2; clarity: 0.45; fixed: true } }
+    }
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Theme.sunk
+        color: field.glass ? "transparent" : Theme.sunk
         border.width: 1
-        border.color: !field.enabled ? Theme.line
+        border.color: field.glass && !input.activeFocus && !hover.hovered ? "transparent"
+                    : !field.enabled ? Theme.line
                     : input.activeFocus ? Theme.accent
                     : hover.hovered ? Theme.hairline : Theme.line
         Behavior on border.color { ColorAnimation { duration: Prefs.dur(Theme.durFast) } }

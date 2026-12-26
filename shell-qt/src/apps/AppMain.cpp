@@ -87,7 +87,8 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
         return 2;
     }
     std::unique_ptr<PacedAnimationDriver> pacer;
-    if (qgetenv("QT_QUICK_BACKEND") == "software") {
+    const bool software = qgetenv("QT_QUICK_BACKEND") == "software" || !qgetenv("QMLSCENE_DEVICE").isEmpty();
+    if (software) {
         pacer = std::make_unique<PacedAnimationDriver>(24);     // as in main.cpp
         pacer->install();
     }
@@ -128,9 +129,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     ctx->setContextProperty(QStringLiteral("Host"), &host);
     ctx->setContextProperty(QStringLiteral("System"), system.get());
     ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);
-    /* There is no signal behind these windows to bend, only their own content,
-       and a picture of that is bent on the processor. See Glass.qml. */
-    ctx->setContextProperty(QStringLiteral("softwareRender"), true);
+    ctx->setContextProperty(QStringLiteral("softwareRender"), software);
 
     engine.addImportPath(QStringLiteral(":/qt/qml"));
     engine.addImportPath(QStringLiteral(":/"));

@@ -10,9 +10,8 @@
 # neither the desktop nor the others notice.
 BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
 
-# Drawn by the processor. A page of text is nothing to it, the window is there
-# sooner, and a graphics driver that misbehaves cannot take somebody's unsaved
-# work with it.
-export QT_QUICK_BACKEND=software
+# Drawn the way the desktop is: with the GPU where it works, and without where
+# the session has found that it does not. symbiote-session decides that, and
+# leaves it in the environment.
 unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS
 exec "$BIN" --app "$@"

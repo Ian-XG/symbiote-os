@@ -27,8 +27,8 @@ AppWindow {
         id: folder
         onAboutToFill: win.keep = win.view.contentY
         onFilled: function (another) {
-            if (another) { win.view.contentY = win.view.originY; win.at = -1 }
-            else win.view.contentY = Math.max(win.view.originY, Math.min(win.keep, win.view.contentHeight - win.view.height + win.view.originY))
+            if (another) { win.view.contentY = win.view.originY - win.view.topMargin; win.at = -1 }
+            else win.view.contentY = Math.max(win.view.originY - win.view.topMargin, Math.min(win.keep, win.view.contentHeight + win.view.bottomMargin - win.view.height + win.view.originY))
             win.arrive()
         }
     }
@@ -105,7 +105,13 @@ AppWindow {
         if (s.length > 12) return say("That would be " + s.length + " windows. Open fewer at a time")
         for (var i = 0; i < s.length; i++) if (!Desk.isFolder(s[i])) Desk.open(s[i])
     }
-    function show(row) { if (grid) cells.positionViewAtIndex(row, GridView.Contain); else rows.positionViewAtIndex(row, ListView.Contain) }
+    /** Into the part that nothing floats over. */
+    function show(row) {
+        var h = grid ? cells.cellHeight : 30
+        var y = (grid ? Math.floor(row / Math.max(1, Math.floor(cells.width / cells.cellWidth))) : row) * h + view.originY
+        if (y < view.contentY + view.topMargin) view.contentY = y - view.topMargin
+        else if (y + h > view.contentY + view.height - 46) view.contentY = y + h - view.height + 46
+    }
 
     // ── doing things ───────────────────────────────────────────
     function names(paths) {
@@ -446,201 +452,10 @@ AppWindow {
         bring(paths, into, dragging && Desk.sameDrive(paths[0], into))
     }
 
-    // ── the bar at the top ─────────────────────────────────────
-    Item {
-        id: bar
-        width: parent.width
-        height: 50
-        z: 5
-        Row {
-            id: ways
-            x: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            ToolButton { glyph: "left"; tip: "Back"; enabled: win.back.length > 0 || win.searching; onClicked: win.goBack() }
-            ToolButton { glyph: "right"; tip: "Forward"; enabled: win.ahead.length > 0; onClicked: win.goAhead() }
-            ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/"; onClicked: win.up() }
-        }
-
-        // Where this is; each part goes there, and the empty end is to type in.
-        Item {
-            id: trail
-            anchors { left: ways.right; leftMargin: 10; right: search.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            height: Theme.ctrlHeight + 2
-            Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.sunk; border.width: 1; border.color: edge.hovered || address.visible ? Theme.hairline : Theme.line }
-            HoverHandler { id: edge }
-            TapHandler { onTapped: address.begin() }
-            readonly property var parts: {
-                if (win.trash) return [{ t: "Trash", p: "trash:" }]
-                var out = [], p = folder.path
-                var inHome = p === Desk.home || p.indexOf(Desk.home + "/") === 0
-                var at = inHome ? Desk.home : ""
-                out.push(inHome ? { t: "Home", p: Desk.home } : { t: "Computer", p: "/" })
-                p.slice(at.length).split("/").forEach(function (s) { if (s) { at += "/" + s; out.push({ t: s, p: at }) } })
-                return out
-            }
-            Item {
-                anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                clip: true
-                visible: !address.visible
-                Row {
-                    id: crumbs
-                    anchors.verticalCenter: parent.verticalCenter
-                    // The end of the path is what tells one place from another.
-                    x: Math.min(0, parent.width - width)
-                    Repeater {
-                        model: trail.parts
-                        Row {
-                            id: crumb
-                            required property var modelData
-                            required property int index
-                            readonly property bool last: index === trail.parts.length - 1
-                            Text { visible: crumb.index > 0; text: "/"; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter
-                                   font.family: Theme.face; font.pixelSize: Theme.sizeXs }
-                            Item {
-                                width: Math.min(180, label.implicitWidth + 14); height: 22
-                                Rectangle { anchors.fill: parent; radius: 7; color: on.hovered || into.containsDrag ? Theme.tint(0.1) : "transparent" }
-                                Text {
-                                    id: label
-                                    anchors.centerIn: parent
-                                    width: Math.min(implicitWidth, 166)
-                                    elide: Text.ElideMiddle
-                                    text: crumb.modelData.t
-                                    textFormat: Text.PlainText
-                                    color: crumb.last ? Theme.accent : Theme.textMuted
-                                    font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: crumb.last ? Font.Normal : Font.Light
-                                }
-                                HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: crumb.last ? address.begin() : win.go(crumb.modelData.p) }
-                                DropArea { id: into; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: function (d) { win.dropped(d, crumb.modelData.p) } }
-                            }
-                        }
-                    }
-                }
-            }
-            TextInput {
-                id: address
-                anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
-                visible: false
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                selectByMouse: true
-                color: Theme.accent; selectionColor: Theme.accent; selectedTextColor: Theme.paper
-                font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: Font.Normal
-                function begin() { text = folder.path; visible = true; forceActiveFocus(); selectAll() }
-                onActiveFocusChanged: if (!activeFocus) visible = false
-                Keys.onEscapePressed: win.view.forceActiveFocus()
-                onAccepted: {
-                    var p = Desk.toPath(text)
-                    if (p === "trash:" || Desk.isFolder(p)) win.go(p)
-                    else if (Desk.exists(p)) { win.go(Desk.parentOf(p)); win.arrivals = [p]; folder.refresh() }
-                    else return win.say("There is no " + p)
-                    win.view.forceActiveFocus()
-                }
-            }
-        }
-        HudField {
-            id: search
-            readonly property bool focused: !!win.activeFocusItem && win.activeFocusItem.parent === search
-            anchors { right: tools.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            width: Math.max(120, Math.min(210, win.width * 0.22))
-            placeholder: win.trash ? "Trash" : "Search in here"
-            enabled: !win.trash
-            onEdited: wait.restart()
-            onAccepted: { wait.stop(); folder.search = text; win.view.forceActiveFocus() }
-            onEscaped: { text = ""; folder.search = ""; win.view.forceActiveFocus() }
-            Timer { id: wait; interval: 250; onTriggered: folder.search = search.text }
-        }
-        Row {
-            id: tools
-            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            spacing: 2
-            ToolButton { glyph: "rows"; tip: "List"; on: !win.grid; onClicked: win.grid = false }
-            ToolButton { glyph: "grid"; tip: "Icons"; on: win.grid; onClicked: win.grid = true }
-            ToolButton { id: more; glyph: "more"; tip: "More"; onClicked: { folder.clearSelection(); win.menuFor(more, more.width, more.height + 4) } }
-        }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-    }
-
-    // ── places ─────────────────────────────────────────────────
-    Item {
-        id: side
-        anchors { left: parent.left; top: bar.bottom; bottom: foot.top }
-        width: win.width < 700 ? 52 : 176
-        readonly property bool narrow: width < 100
-        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line }
-
-        component Place: Item {
-            id: place
-            property var it: ({})
-            property bool drive: false
-            readonly property bool here: it.path !== "" && folder.path === it.path
-            width: side.width - 17
-            height: 30
-            Rectangle {
-                anchors.fill: parent; radius: 10
-                color: place.here ? Theme.accent : on.hovered || over.containsDrag ? Theme.tint(0.08) : "transparent"
-            }
-            GlyphIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 11
-                        glyph: place.it.glyph || "drive"; stroke: place.here ? Theme.paper : Theme.accent }
-            Text {
-                visible: !side.narrow
-                anchors { left: parent.left; leftMargin: 33; right: out.visible ? out.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                text: place.it.t || ""
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                opacity: place.drive && place.it.path === "" && !place.here ? 0.6 : 1
-                color: place.here ? Theme.paper : Theme.accent
-                font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: Font.Normal
-            }
-            HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
-            TapHandler {
-                onTapped: {
-                    if (place.it.path) win.go(place.it.path)
-                    else if (place.it.locked) win.say("It is encrypted. In a terminal: udisksctl unlock -b " + place.it.device)
-                    else Desk.mount(place.it.device)
-                }
-            }
-            DropArea { id: over; anchors.fill: parent; enabled: !!place.it.path; keys: ["text/uri-list"]
-                       onDropped: function (d) { win.dropped(d, place.it.path) } }
-            Item {
-                id: out
-                visible: place.drive && place.it.path !== "" && place.it.device !== "" && !side.narrow
-                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                width: 24; height: 24
-                Rectangle { anchors.fill: parent; radius: 8; color: press.hovered ? (place.here ? Qt.rgba(Theme.paper.r, Theme.paper.g, Theme.paper.b, 0.25) : Theme.tint(0.12)) : "transparent" }
-                GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: "eject"; stroke: place.here ? Theme.paper : Theme.accent }
-                HoverHandler { id: press }
-                TapHandler {
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: {
-                        // It cannot be let go of from inside.
-                        if (folder.path.indexOf(place.it.path) === 0) win.go(Desk.home)
-                        Desk.eject(place.it.device)
-                    }
-                }
-            }
-        }
-        Flickable {
-            anchors { fill: parent; margins: 8 }
-            contentHeight: list.height
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: list
-                spacing: 1
-                Repeater { model: Desk.places; Place { required property var modelData; it: modelData } }
-                Item { width: 1; height: 10 }
-                Text { visible: !side.narrow; leftPadding: 12; bottomPadding: 4; text: "Drives"; color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
-                Repeater { model: Desk.drives; Place { required property var modelData; it: modelData; drive: true } }
-            }
-        }
-    }
-
     // ── what is here ───────────────────────────────────────────
     Item {
         id: here
-        anchors { left: side.right; right: parent.right; top: bar.bottom; bottom: foot.top }
+        anchors { fill: parent; leftMargin: side.width + 20 }
 
         DropArea {
             anchors.fill: parent
@@ -689,8 +504,11 @@ AppWindow {
         Item {
             id: head
             visible: !win.grid
-            anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 14 }
-            height: visible ? 30 : 8
+            z: 5
+            anchors { left: parent.left; right: parent.right; rightMargin: 14 }
+            y: win.top
+            height: 26
+            Rectangle { anchors.fill: parent; radius: 13; color: Theme.sheet(0.92); border.width: 1; border.color: Theme.rule }
             component Head: Text {
                 property string key: ""
                 readonly property bool on: folder.sort === key
@@ -720,9 +538,12 @@ AppWindow {
             readonly property int kindRight: 118 + kindWide
             readonly property int sizeRight: wideKind ? 118 + kindWide + 24 : 118
             visible: !win.grid
-            anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 10; rightMargin: 14 }
+            anchors { left: parent.left; right: parent.right; rightMargin: 14 }
+            // It goes on under what floats over it.
+            topMargin: win.top + 32
+            bottomMargin: 54
             // Only as tall as it is full, so that what is under it can be pressed.
-            height: Math.min(parent.height - y - 4, contentHeight)
+            height: Math.min(parent.height, contentHeight + topMargin)
             clip: true
             model: win.grid ? null : folder
             boundsBehavior: Flickable.StopAtBounds
@@ -808,8 +629,10 @@ AppWindow {
         GridView {
             id: cells
             visible: win.grid
-            anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 10; rightMargin: 14 }
-            height: Math.min(parent.height - y - 4, contentHeight)
+            anchors { left: parent.left; right: parent.right; rightMargin: 14 }
+            topMargin: win.top + 4
+            bottomMargin: 54
+            height: Math.min(parent.height, contentHeight + topMargin)
             clip: true
             model: win.grid ? folder : null
             // As many as fit, and the rest shared out between them.
@@ -889,7 +712,7 @@ AppWindow {
             border.width: 1
             border.color: Theme.hairline
         }
-        Scroller { flick: win.view; anchors { right: parent.right; rightMargin: 2; top: head.bottom; bottom: parent.bottom; bottomMargin: 4 } }
+        Scroller { flick: win.view; anchors { right: parent.right; rightMargin: 3; top: parent.top; topMargin: win.top + 4; bottom: parent.bottom; bottomMargin: 18 } }
 
         Column {
             anchors.centerIn: parent
@@ -905,12 +728,266 @@ AppWindow {
         }
     }
 
+    // ── what floats over it ────────────────────────────────────
+    chrome: Item {
+        anchors.fill: parent
+        // ── the bar at the top ─────────────────────────────────────
+        Item {
+            id: bar
+            anchors { left: side.right; leftMargin: 10; right: parent.right; rightMargin: win.controls + 10; top: parent.top; topMargin: 10 }
+            height: 36
+            Capsule {
+                id: ways
+                ToolButton { glyph: "left"; tip: "Back"; enabled: win.back.length > 0 || win.searching; onClicked: win.goBack() }
+                ToolButton { glyph: "right"; tip: "Forward"; enabled: win.ahead.length > 0; onClicked: win.goAhead() }
+                ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/"; onClicked: win.up() }
+            }
+
+            // Where this is; each part goes there, and the empty end is to type in.
+            Item {
+                id: trail
+                anchors { left: ways.right; leftMargin: 8; right: search.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                height: 36
+                Glass { radius: 18; clarity: 0.45; fixed: true }
+                Rectangle { anchors.fill: parent; radius: 18; color: "transparent"; visible: edge.hovered || address.visible; border.width: 1; border.color: Theme.hairline }
+                HoverHandler { id: edge }
+                TapHandler { onTapped: address.begin() }
+                readonly property var parts: {
+                    if (win.trash) return [{ t: "Trash", p: "trash:" }]
+                    var out = [], p = folder.path
+                    var inHome = p === Desk.home || p.indexOf(Desk.home + "/") === 0
+                    var at = inHome ? Desk.home : ""
+                    out.push(inHome ? { t: "Home", p: Desk.home } : { t: "Computer", p: "/" })
+                    p.slice(at.length).split("/").forEach(function (s) { if (s) { at += "/" + s; out.push({ t: s, p: at }) } })
+                    return out
+                }
+                Item {
+                    anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                    clip: true
+                    visible: !address.visible
+                    Row {
+                        id: crumbs
+                        anchors.verticalCenter: parent.verticalCenter
+                        // The end of the path is what tells one place from another.
+                        x: Math.min(0, parent.width - width)
+                        Repeater {
+                            model: trail.parts
+                            Row {
+                                id: crumb
+                                required property var modelData
+                                required property int index
+                                readonly property bool last: index === trail.parts.length - 1
+                                Text { visible: crumb.index > 0; text: "/"; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter
+                                       font.family: Theme.face; font.pixelSize: Theme.sizeXs }
+                                Item {
+                                    width: Math.min(180, label.implicitWidth + 14); height: 22
+                                    Rectangle { anchors.fill: parent; radius: 7; color: on.hovered || into.containsDrag ? Theme.tint(0.1) : "transparent" }
+                                    Text {
+                                        id: label
+                                        anchors.centerIn: parent
+                                        width: Math.min(implicitWidth, 166)
+                                        elide: Text.ElideMiddle
+                                        text: crumb.modelData.t
+                                        textFormat: Text.PlainText
+                                        color: crumb.last ? Theme.accent : Theme.textMuted
+                                        font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: crumb.last ? Font.Normal : Font.Light
+                                    }
+                                    HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: crumb.last ? address.begin() : win.go(crumb.modelData.p) }
+                                    DropArea { id: into; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: function (d) { win.dropped(d, crumb.modelData.p) } }
+                                }
+                            }
+                        }
+                    }
+                }
+                TextInput {
+                    id: address
+                    anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
+                    visible: false
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    selectByMouse: true
+                    color: Theme.accent; selectionColor: Theme.accent; selectedTextColor: Theme.paper
+                    font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: Font.Normal
+                    function begin() { text = folder.path; visible = true; forceActiveFocus(); selectAll() }
+                    onActiveFocusChanged: if (!activeFocus) visible = false
+                    Keys.onEscapePressed: win.view.forceActiveFocus()
+                    onAccepted: {
+                        var p = Desk.toPath(text)
+                        if (p === "trash:" || Desk.isFolder(p)) win.go(p)
+                        else if (Desk.exists(p)) { win.go(Desk.parentOf(p)); win.arrivals = [p]; folder.refresh() }
+                        else return win.say("There is no " + p)
+                        win.view.forceActiveFocus()
+                    }
+                }
+            }
+            HudField {
+                id: search
+                readonly property bool focused: !!win.activeFocusItem && win.activeFocusItem.parent === search
+                anchors { right: tools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                width: Math.max(110, Math.min(190, win.width * 0.18))
+                height: 36
+                glass: true
+                placeholder: win.trash ? "Trash" : "Search in here"
+                enabled: !win.trash
+                onEdited: wait.restart()
+                onAccepted: { wait.stop(); folder.search = text; win.view.forceActiveFocus() }
+                onEscaped: { text = ""; folder.search = ""; win.view.forceActiveFocus() }
+                Timer { id: wait; interval: 250; onTriggered: folder.search = search.text }
+            }
+            Capsule {
+                id: tools
+                anchors.right: parent.right
+                ToolButton { glyph: "rows"; tip: "List"; on: !win.grid; onClicked: win.grid = false }
+                ToolButton { glyph: "grid"; tip: "Icons"; on: win.grid; onClicked: win.grid = true }
+                ToolButton { id: more; glyph: "more"; tip: "More"; onClicked: { folder.clearSelection(); win.menuFor(more, more.width, more.height + 4) } }
+            }
+        }
+
+        // ── places ─────────────────────────────────────────────────
+        Item {
+            id: side
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 10 }
+            width: win.width < 700 ? 52 : 176
+            readonly property bool narrow: width < 100
+            Glass { radius: 18; clarity: 0.4; fixed: true }
+
+            component Place: Item {
+                id: place
+                property var it: ({})
+                property bool drive: false
+                readonly property bool here: it.path !== "" && folder.path === it.path
+                width: side.width - 16
+                height: 30
+                Rectangle {
+                    anchors.fill: parent; radius: 10
+                    color: place.here ? Theme.accent : on.hovered || over.containsDrag ? Theme.tint(0.08) : "transparent"
+                }
+                GlyphIcon { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 11
+                            glyph: place.it.glyph || "drive"; stroke: place.here ? Theme.paper : Theme.accent }
+                Text {
+                    visible: !side.narrow
+                    anchors { left: parent.left; leftMargin: 33; right: out.visible ? out.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    text: place.it.t || ""
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    opacity: place.drive && place.it.path === "" && !place.here ? 0.6 : 1
+                    color: place.here ? Theme.paper : Theme.accent
+                    font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: Font.Normal
+                }
+                HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                    onTapped: {
+                        if (place.it.path) win.go(place.it.path)
+                        else if (place.it.locked) win.say("It is encrypted. In a terminal: udisksctl unlock -b " + place.it.device)
+                        else Desk.mount(place.it.device)
+                    }
+                }
+                DropArea { id: over; anchors.fill: parent; enabled: !!place.it.path; keys: ["text/uri-list"]
+                           onDropped: function (d) { win.dropped(d, place.it.path) } }
+                Item {
+                    id: out
+                    visible: place.drive && place.it.path !== "" && place.it.device !== "" && !side.narrow
+                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    width: 24; height: 24
+                    Rectangle { anchors.fill: parent; radius: 8; color: press.hovered ? (place.here ? Qt.rgba(Theme.paper.r, Theme.paper.g, Theme.paper.b, 0.25) : Theme.tint(0.12)) : "transparent" }
+                    GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: "eject"; stroke: place.here ? Theme.paper : Theme.accent }
+                    HoverHandler { id: press }
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: {
+                            // It cannot be let go of from inside.
+                            if (folder.path.indexOf(place.it.path) === 0) win.go(Desk.home)
+                            Desk.eject(place.it.device)
+                        }
+                    }
+                }
+            }
+            Flickable {
+                anchors { fill: parent; margins: 8; topMargin: 12 }
+                contentHeight: list.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: list
+                    spacing: 1
+                    Repeater { model: Desk.places; Place { required property var modelData; it: modelData } }
+                    Item { width: 1; height: 10 }
+                    Text { visible: !side.narrow; leftPadding: 12; bottomPadding: 4; text: "Drives"; color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
+                    Repeater { model: Desk.drives; Place { required property var modelData; it: modelData; drive: true } }
+                }
+            }
+        }
+
+        // ── the foot ───────────────────────────────────────────────
+        Item {
+            id: foot
+            anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 10 }
+            width: line.width + (progress.visible || emptying.visible ? 26 : 30)
+            height: 30
+            Glass { radius: 15; clarity: 0.45; fixed: true }
+            Row {
+                id: line
+                x: 15
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: folder.loading ? "Looking…"
+                        : folder.selectedCount ? folder.selectedCount + " selected" + (folder.selectedSize ? ", " + Desk.size(folder.selectedSize) : "")
+                        : folder.count + (folder.count === 1 ? " item" : " items") + (win.searching && folder.error ? ". " + folder.error : "")
+                    color: Theme.accent
+                    font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                }
+                Text {
+                    visible: !progress.visible && !emptying.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (folder.count, Desk.size(Desk.freeSpace(folder.path))) + " free"
+                    color: Theme.textMuted
+                    font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                }
+                HudButton {
+                    id: emptying
+                    visible: win.trash && folder.count > 0 && !progress.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitHeight: Theme.ctrlHeightSm
+                    text: "Empty the trash…"
+                    onClicked: win.emptyTrash()
+                }
+                Row {
+                    id: progress
+                    visible: Work.busy && slowly.done
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+                    // Most things are over before they could be read about.
+                    Timer { id: slowly; property bool done: false; interval: 350; running: Work.busy; onTriggered: done = true; onRunningChanged: if (!Work.busy) done = false }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, 260)
+                        elide: Text.ElideMiddle
+                        textFormat: Text.PlainText
+                        text: (Work.now.title || "") + "  " + (Work.now.name || "")
+                        color: Theme.accent
+                        font.family: Theme.face; font.pixelSize: Theme.sizeXs
+                    }
+                    Item {
+                        visible: (Work.now.portion || 0) >= 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 130; height: 9
+                        Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; border.width: 1; border.color: Theme.hairline }
+                        ScanFill { level: 1; portion: Math.max(0, Work.now.portion || 0) }
+                    }
+                    ToolButton { anchors.verticalCenter: parent.verticalCenter; implicitWidth: 24; implicitHeight: 24; glyph: "close"; onClicked: Work.stop() }
+                }
+            }
+        }
+    }
+
     // ── a closer look, without opening it ──────────────────────
-    Item {
+    front: Item {
         id: look
         visible: false
         anchors.fill: parent
-        z: 40
         property var it: ({})
         property string text: ""
         function begin() { if (folder.selectedCount !== 1) return; Host.photograph(win); fill(); visible = true }
@@ -956,64 +1033,6 @@ AppWindow {
             }
             HudButton { id: bigOpen; anchors { right: parent.right; bottom: parent.bottom; margins: 14 } text: "Open"
                         onClicked: { look.visible = false; win.openSelected() } }
-        }
-    }
-
-    // ── the foot ───────────────────────────────────────────────
-    Item {
-        id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 32
-        Rectangle { width: parent.width; height: 1; color: Theme.line }
-        Text {
-            anchors { left: parent.left; leftMargin: 18; right: progress.visible ? progress.left : room.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            elide: Text.ElideRight
-            text: folder.loading ? "Looking…"
-                : folder.selectedCount ? folder.selectedCount + " selected" + (folder.selectedSize ? ", " + Desk.size(folder.selectedSize) : "")
-                : folder.count + (folder.count === 1 ? " item" : " items") + (win.searching && folder.error ? ". " + folder.error : "")
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.sizeXs
-        }
-        Text {
-            id: room
-            visible: !progress.visible && !emptying.visible
-            anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-            text: (folder.count, Desk.size(Desk.freeSpace(folder.path))) + " free"
-            color: Theme.textMuted
-            font.family: Theme.face; font.pixelSize: Theme.sizeXs
-        }
-        HudButton {
-            id: emptying
-            visible: win.trash && folder.count > 0 && !progress.visible
-            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            implicitHeight: Theme.ctrlHeightSm
-            text: "Empty the trash…"
-            onClicked: win.emptyTrash()
-        }
-        Row {
-            id: progress
-            visible: Work.busy && slowly.done
-            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            spacing: 12
-            // Most things are over before they could be read about.
-            Timer { id: slowly; property bool done: false; interval: 350; running: Work.busy; onTriggered: done = true; onRunningChanged: if (!Work.busy) done = false }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 260)
-                elide: Text.ElideMiddle
-                textFormat: Text.PlainText
-                text: (Work.now.title || "") + "  " + (Work.now.name || "")
-                color: Theme.accent
-                font.family: Theme.face; font.pixelSize: Theme.sizeXs
-            }
-            Item {
-                visible: (Work.now.portion || 0) >= 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: 130; height: 9
-                Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; border.width: 1; border.color: Theme.hairline }
-                ScanFill { level: 1; portion: Math.max(0, Work.now.portion || 0) }
-            }
-            ToolButton { anchors.verticalCenter: parent.verticalCenter; implicitWidth: 24; implicitHeight: 24; glyph: "close"; onClicked: Work.stop() }
         }
     }
 }
