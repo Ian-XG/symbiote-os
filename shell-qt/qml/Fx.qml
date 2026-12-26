@@ -39,6 +39,8 @@ QtObject {
         ringAge = Math.min(9, ringAge + dt)
         tick(dt)
     }
+    /** Menus are being handed from one window to the other; see Main.lift(). */
+    property bool crossing: false
     function click(x, y) { ring = Qt.point(x, y); ringAge = 0 }
 
     /** Specks thrown off the edge of an item, for a press that did something. */

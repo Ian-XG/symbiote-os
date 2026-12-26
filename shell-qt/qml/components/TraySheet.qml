@@ -49,7 +49,7 @@ Item {
 
     // Less clear than a panel: there is a list to read on it, and the glass is
     // never transparent to other windows, only to the desktop.
-    Glass { clarity: Math.min(0.4, Prefs.clarity) }
+    Glass { moves: true; clarity: Math.min(0.4, Prefs.clarity) }
 
     opacity: sheet.shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }

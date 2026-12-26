@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Symbiote
 
 /* What every surface is made of. Fills its parent, sits under its content.
@@ -17,6 +18,14 @@ Item {
 
     anchors.fill: parent
 
+    /* In the window that carries menus over other people's there is no ground
+       to bend, and whatever is behind cannot be blurred from here. */
+    readonly property bool overWindows: !!(Window.window && Window.window.overWindows)
+    /** Part of something that changes windows. The ground belongs to one of them
+        and may not be held from the other, not even while crossing over. */
+    property bool moves: false
+    readonly property bool rich: Fx.rich && !overWindows && !(moves && Fx.crossing)
+
     property rect box: Qt.rect(0, 0, 1, 1)
     readonly property int bleed: 26
     readonly property real corner: Math.min(radius, width / 2, height / 2)
@@ -32,7 +41,7 @@ Item {
     }
     Connections {
         target: Fx
-        enabled: Fx.rich
+        enabled: glass.rich
         function onTick() { glass.locate() }
     }
     onVisibleChanged: locate()
@@ -41,7 +50,7 @@ Item {
     Component.onCompleted: locate()
 
     Loader {
-        active: Fx.rich
+        active: glass.rich
         anchors { fill: parent; margins: -glass.bleed }
         sourceComponent: ShaderEffect {
             fragmentShader: "qrc:/shaders/glass.frag.qsb"
@@ -57,12 +66,12 @@ Item {
     }
 
     Loader {
-        active: !Fx.rich
+        active: !glass.rich
         anchors.fill: parent
         sourceComponent: Rectangle {
             radius: glass.corner
             // A popup may land on a panel, and there is no bending that away.
-            color: Qt.rgba(1, 1, 1, glass.clarity > 0.5 ? 0.80 : 1)
+            color: Qt.rgba(1, 1, 1, glass.overWindows ? 0.96 : glass.clarity > 0.5 ? 0.80 : 1)
             border.width: 1
             border.color: Theme.line
             Rectangle {

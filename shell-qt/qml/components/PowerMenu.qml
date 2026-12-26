@@ -48,7 +48,7 @@ Item {
 
         MouseArea { anchors.fill: parent }
 
-        Glass { clarity: Math.min(0.5, Prefs.clarity); radius: 22 }
+        Glass { moves: true; clarity: Math.min(0.5, Prefs.clarity); radius: 22 }
 
         Column {
             id: col

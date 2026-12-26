@@ -155,6 +155,12 @@ void WorkArea::reserve(QWindow *window, const QString &edge, qreal thickness)
     wl_display_flush(m_display);
 }
 
+void WorkArea::catchInside(QWindow *window, const QRectF &area)
+{
+    if (window)
+        window->setMask(area.isEmpty() ? QRegion() : QRegion(area.toAlignedRect()));
+}
+
 void WorkArea::onGlobal(void *data, wl_registry *registry, uint32_t name,
                         const char *iface, uint32_t version)
 {

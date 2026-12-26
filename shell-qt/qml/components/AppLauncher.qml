@@ -164,7 +164,7 @@ Item {
                                               easing.type: Theme.easeOut } }
         }
 
-        Glass { clarity: Math.min(0.4, Prefs.clarity); radius: 22 }
+        Glass { moves: true; clarity: Math.min(0.4, Prefs.clarity); radius: 22 }
 
         // ── header ─────────────────────────────────────────────
         Item {
@@ -270,7 +270,8 @@ Item {
 
                     ScanFill {
                         radius: 9
-                        level: catRow.on ? 1 : catHover.hovered ? 0.34 : 0
+                        level: catRow.on ? 1 : catHover.hovered ? hint : 0
+                        opacity: catRow.on ? 1 : hintOpacity
                         Behavior on level { NumberAnimation { duration: Prefs.dur(200) } }
                     }
                     Text {
@@ -472,6 +473,9 @@ Item {
             }
         }
     }
+
+    /** The window it is in just got the keyboard. */
+    function takeKeys() { search.focusInput() }
 
     // Focus the search box whenever the launcher opens, and clear what was
     // typed last time — a stale filter looks like a launcher with no apps in it.

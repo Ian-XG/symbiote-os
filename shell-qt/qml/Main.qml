@@ -50,6 +50,70 @@ Window {
     property bool btOpen: false
     property string clockText: ""
 
+    /* Menus above other people's windows.
+     *
+     * The desktop is kept below everything, and so was all that opens from it:
+     * with a maximised window the launcher unrolled behind it and the click
+     * looked dead. So when there are windows about, the menus move to a second,
+     * see-through one that the compositor treats like any other and puts in
+     * front. On a bare desktop they stay in this window, because the glass can
+     * only bend what is drawn in the same one. */
+    readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
+                                   || desktopMenu.visible || iconMenu.visible
+    property bool lifted: false
+    readonly property Item deck: lifted ? front.contentItem : win.contentItem
+    function lift() {
+        var up = Windows.windows.some(function (w) { return !w.minimized })
+        if (up !== lifted) {
+            Fx.crossing = true
+            lifted = up
+            Fx.crossing = false
+        }
+        // Shown afresh each time: a new window arrives on top, an old one may
+        // be under something by now.
+        front.visible = false
+        if (lifted) front.showFullScreen()
+    }
+    function openSettings() {
+        // Asked for again means it could not be seen.
+        settingsOpen = false
+        settingsOpen = true
+    }
+    onLauncherOpenChanged: if (launcherOpen) lift()
+    onWifiOpenChanged: if (wifiOpen) lift()
+    onPowerOpenChanged: if (powerOpen) lift()
+    onMediaOpenChanged: if (mediaOpen) lift()
+    onBtOpenChanged: if (btOpen) lift()
+    onSettingsOpenChanged: if (settingsOpen) lift()
+    readonly property bool frontNeeded: menuUp || settingsOpen
+    onFrontNeededChanged: if (!frontNeeded) front.visible = false
+
+    Window {
+        id: front
+        // rc.xml knows it by this name.
+        title: "Symbiote Menus"
+        // Its own, not a child of the desktop: a child goes where its parent is.
+        transientParent: null
+        visible: false
+        screen: win.screen
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        /** Read by Glass: there is no ground in here to look at. */
+        readonly property bool overWindows: true
+
+        /* A menu closes on a click anywhere else, so it wants them all. Settings
+           stays open while you work, and takes only what lands on it. */
+        readonly property rect catches: win.menuUp || !win.settingsOpen
+            ? Qt.rect(0, 0, 0, 0)
+            : Qt.rect(settingsPanel.x + settingsPanel.dragX, settingsPanel.y + settingsPanel.dragY,
+                      settingsPanel.width, settingsPanel.height)
+        onCatchesChanged: WorkArea.catchInside(front, catches)
+        onVisibleChanged: if (visible) WorkArea.catchInside(front, catches)
+        onActiveChanged: if (active && win.launcherOpen) launcherPanel.takeKeys()
+
+        Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
+    }
+
     /* The connected network, worked out once. Both the primary taskbar and the
        one on every extra monitor need these, and NetworkService exposes the
        list rather than the answer — so this used to be a loop written inline
@@ -76,7 +140,7 @@ Window {
      * click or that same menu.
      */
     function activateOrLaunch(id) {
-        if (id === "settings") { win.settingsOpen = true; return }
+        if (id === "settings") { win.openSettings(); return }
         if (Apps.openIds.indexOf(id) === -1) { Apps.launch(id); return }
 
         /* Raise it through the compositor. The shell knows it started the
@@ -240,7 +304,7 @@ Window {
     Shortcut { sequences: ["Meta", "Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
     Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: Apps.launch("terminal") }
     Shortcut { sequences: ["Meta+E"]; onActivated: Apps.launch("files") }
-    Shortcut { sequences: ["Meta+I"]; onActivated: win.settingsOpen = true }
+    Shortcut { sequences: ["Meta+I"]; onActivated: win.openSettings() }
     Shortcut { sequences: ["Meta+L"]; onActivated: win.powerOpen = true }
     // The tray's Wi-Fi menu, without hunting for an 18px icon.
     Shortcut { sequences: ["Meta+W"]; onActivated: win.wifiOpen = !win.wifiOpen }
@@ -732,6 +796,7 @@ Window {
     // ── app launcher ───────────────────────────────────────────
     AppLauncher {
         id: launcherPanel
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -739,7 +804,7 @@ Window {
         z: 55
         onLaunched: function (id, exec) {
             win.launcherOpen = false
-            if (id === "settings") win.settingsOpen = true
+            if (id === "settings") win.openSettings()
             // Discovered entries carry their own command; curated ones do not.
             else if (exec) Apps.launchCommand(id, exec)
             else if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
@@ -763,6 +828,7 @@ Window {
 
     // ── wireless popup ─────────────────────────────────────────
     WifiPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -772,6 +838,7 @@ Window {
     }
 
     BluetoothPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -781,6 +848,7 @@ Window {
     }
 
     MediaPopup {
+        parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
         inset: win.barSize
@@ -790,6 +858,7 @@ Window {
     }
 
     PowerMenu {
+        parent: win.deck
         anchors.fill: parent
         visible: win.powerOpen
         z: 62
@@ -799,6 +868,8 @@ Window {
     // ── context menus ──────────────────────────────────────────
     ContextMenu {
         id: desktopMenu
+        parent: win.deck
+        onVisibleChanged: if (visible) win.lift()
         anchors.fill: parent
         z: 70
         onPicked: function (action) {
@@ -816,7 +887,7 @@ Window {
                 win.notify("Taskbar moved to the " + Prefs.taskbarEdge)
                 break
             }
-            case "settings":  win.settingsOpen = true; break
+            case "settings":  win.openSettings(); break
             case "power":     win.powerOpen = true; break
             case "shot":       PowerActions.screenshot("full"); break
             case "shotregion": PowerActions.screenshot("region"); break
@@ -827,6 +898,8 @@ Window {
 
     ContextMenu {
         id: iconMenu
+        parent: win.deck
+        onVisibleChanged: if (visible) win.lift()
         anchors.fill: parent
         z: 71
         onPicked: function (action) {
@@ -843,7 +916,7 @@ Window {
             if (!id) return
             switch (action) {
             case "open":
-                if (id === "settings") win.settingsOpen = true
+                if (id === "settings") win.openSettings()
                 else if (Apps.openIds.indexOf(id) !== -1) Apps.launchNew(id)
                 else Apps.launch(id)
                 break
@@ -857,8 +930,13 @@ Window {
     // ── settings ───────────────────────────────────────────────
     SettingsWindow {
         id: settingsPanel
+        parent: win.deck
         visible: win.settingsOpen
-        anchors.centerIn: content
+        // A tap on a menu was also felt by whatever row was right behind it.
+        enabled: !win.menuUp
+        // The middle of `content`, spelled out: it may be in the other window.
+        x: Math.round((win.width + win.insetLeft - win.insetRight - width) / 2)
+        y: Math.round((win.height + win.insetTop - win.insetBottom - height) / 2)
         width: Math.min(860 * win.s, win.width - 60)
         height: Math.min(580 * win.s, win.height - 90)
         z: 50

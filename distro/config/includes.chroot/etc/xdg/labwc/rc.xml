@@ -50,6 +50,12 @@
       <serverDecoration>no</serverDecoration>
       <fixedPosition>yes</fixedPosition>
     </windowRule>
+    <!-- And its menus, when there are windows for them to open over. The rule
+         above matches these too and has just put them at the bottom, so this
+         takes them back out again. -->
+    <windowRule identifier="symbiote-shell" title="Symbiote Menus">
+      <action name="ToggleAlwaysOnBottom"/>
+    </windowRule>
 
     <!-- No rule for everything else, on purpose. One used to force a title bar
          on every window, and a program that draws its own (Files, the text

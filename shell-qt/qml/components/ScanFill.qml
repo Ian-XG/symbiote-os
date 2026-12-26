@@ -15,6 +15,11 @@ Item {
     property real portion: 1
     readonly property int pitch: 3
 
+    /** "This one next": one line in three, pale enough to read a label through.
+     *  Not a hair over a third, or without a GPU each line rounds up to two. */
+    readonly property real hint: 0.33
+    readonly property real hintOpacity: 0.2
+
     anchors.fill: parent
     visible: level > 0.01 && portion > 0
 

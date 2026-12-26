@@ -677,7 +677,8 @@ Item {
                 // halfway, which says "this one next" and not "this one".
                 ScanFill {
                     radius: 10
-                    level: winButton.modelData.activated ? 1 : winHover.hovered ? 0.34 : 0
+                    level: winButton.modelData.activated ? 1 : winHover.hovered ? hint : 0
+                    opacity: winButton.modelData.activated ? 1 : hintOpacity
                     Behavior on level { NumberAnimation { duration: Prefs.dur(200) } }
                 }
 

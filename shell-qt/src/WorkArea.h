@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QRectF>
 #include <QString>
 
 class QScreen;
@@ -39,6 +40,10 @@ public:
     /** Reserve `thickness` of the shell's own pixels along one edge of the
         monitor `window` is on. Safe to call again with the same values. */
     Q_INVOKABLE void reserve(QWindow *window, const QString &edge, qreal thickness);
+
+    /** Let clicks outside `area` through to whatever is behind `window`. An
+        empty one means the window keeps them all. */
+    Q_INVOKABLE void catchInside(QWindow *window, const QRectF &area);
 
 private:
     static wl_output *outputOf(QScreen *screen);

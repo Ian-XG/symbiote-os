@@ -55,7 +55,8 @@ done
 # a list of three virtual cards by name, and everything not on it was taken for
 # hardware: QEMU's bochs-drm, Hyper-V, and simpledrm, which is what a real
 # machine gets when the kernel has no driver for its GPU. Those then drew the
-# shaders on the processor and the desktop crashed before its first frame.
+# shaders on the processor; in an emulated machine that crashed the desktop
+# before its first frame, and anywhere it is slow.
 is_gpu() {
 	case "$(basename "$(readlink -f "$1/device/driver")")" in
 		# These do have a render node, but their EGL is unreliable.
@@ -161,6 +162,8 @@ if [ "$use_software" = "1" ]; then
 	# rasteriser; this is the equivalent switch.
 	export QT_QUICK_BACKEND=software
 	export QT_OPENGL=software
+	# And for GTK: Files draws through OpenGL as well, and went down with it.
+	export GSK_RENDERER=cairo
 	export LIBGL_ALWAYS_SOFTWARE=1
 else
 	echo "using hardware rendering via $gpu"
