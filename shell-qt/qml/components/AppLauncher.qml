@@ -11,8 +11,7 @@ import Symbiote
  * a wall of identical tiles you scrolled past rather than searched.
  *
  * So: apps and tools are separate, and tools are divided by the phase of an
- * attack they serve, the way Kali divides its menu now, because that vocabulary is the one anyone doing this work already
- * has. You look for "something that sniffs traffic", not for a program whose
+ * attack they serve, in words anyone doing this work already has. You look for "something that sniffs traffic", not for a program whose
  * name you would have to know in advance.
  *
  * Search still crosses both drawers. Knowing the name is the one case where

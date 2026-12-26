@@ -132,8 +132,8 @@ Item {
                     color: Theme.accent; font.weight: Font.Medium }
         }
 
-        /* Naming the likeliest cause: on a Mac the radio is a Broadcom part
-           whose firmware Apple ships and Debian may not. */
+        /* Naming the likeliest cause: some radios need
+           firmware that Debian may not carry. */
         Words {
             visible: text !== ""
             width: parent.width

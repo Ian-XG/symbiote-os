@@ -39,7 +39,7 @@ if [ -d "$WORK/distro/cache" ]; then
 fi
 rm -rf "$WORK/shell-qt" "$WORK/build-qt" "$WORK/distro"
 
-# node_modules and dist are host-built (macOS binaries) and must not come along.
+# node_modules and dist are host-built and must not come along.
 rsync -a --exclude build "$SRC/shell-qt/" "$WORK/shell-qt/"
 rsync -a --exclude '.build' --exclude chroot --exclude binary --exclude cache \
 	--exclude '*.iso' "$SRC/distro/" "$WORK/distro/"

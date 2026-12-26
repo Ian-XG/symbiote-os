@@ -1,6 +1,6 @@
 # Build host for the Symbiote OS ISO.
-# live-build needs a Debian userland and root, neither of which macOS has, so
-# the whole build runs in here. The container must be --privileged: live-build
+# live-build needs a Debian userland and root, so the
+# whole build runs in here. The container must be --privileged: live-build
 # mounts loop devices and bind-mounts /proc inside the chroot.
 FROM debian:trixie
 

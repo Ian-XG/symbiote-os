@@ -12,7 +12,7 @@ HANDY  := $(HOME)/Documents/SymbioteOS.iso
 help:
 	@echo "make image       build the Docker build-host image"
 	@echo "make iso         build the Symbiote OS ISO (needs Docker running)"
-	@echo "make shell-check syntax-check the Electron shell (runs on macOS)"
+	@echo "make shell-check syntax-check the Electron shell"
 	@echo "make qt-check    compile only the Qt shell (~3 min, no ISO)"
 	@echo "make qt-shot     render the shell offscreen to shot.png (~3 min, no ISO)"
 	@echo "make vm-create   create or reconfigure the VirtualBox VM"

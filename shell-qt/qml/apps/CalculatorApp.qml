@@ -474,7 +474,7 @@ AppWindow {
                 // As many digits as there is room for. Copied, it has them all.
                 readonly property var brief: win.converts && win.now.ok
                     ? sums.convert(win.now.exact, win.kind, win.from, win.to, Math.min(win.digits, Math.floor(width / 10))) : ({})
-                text: win.turned.ok ? brief.grouped : win.turned.error || (win.now.ok || win.now.unfinished ? "0" : win.now.error)
+                text: win.turned.ok ? brief.grouped || "" : win.turned.error || (win.now.ok || win.now.unfinished ? "0" : win.now.error)
                 wrapMode: win.turned.ok ? Text.NoWrap : Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight

@@ -216,7 +216,7 @@ QtObject {
     readonly property var apps: [
         /* Without an iconName it is the system's own and is drawn. With one it
            is somebody else's program, and wears the icon it is known by. */
-        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "folder explorer finder" },
+        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "folder browse disk" },
         { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "", search: "foot console shell" },
         { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet", iconName: "firefox-esr" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },

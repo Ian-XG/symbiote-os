@@ -138,7 +138,7 @@
     <keybind key="W-b">
       <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s bluetooth</command></action>
     </keybind>
-    <!-- Lock and screenshots. Print is where every desktop puts the capture,
+    <!-- Lock and captures. Print is the key made for it,
          and Super+Escape locks without going through the session menu. -->
     <keybind key="W-Escape">
       <action name="Execute"><command>symbiote-lock</command></action>

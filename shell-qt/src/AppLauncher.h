@@ -88,8 +88,7 @@ public:
     QVariantList tools() const { return m_tools; }
 
     /* The tool categories that actually have something in them, in the order
-       they should be listed. Kali groups its menu this way and the shape is
-       worth borrowing: an operator looks for "something that scans a network",
+       they should be listed. An operator looks for "something that scans a network",
        not for a program whose name they already know. */
     Q_PROPERTY(QStringList toolCategories READ toolCategories CONSTANT)
     QStringList toolCategories() const { return m_toolCategories; }

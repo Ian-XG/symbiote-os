@@ -34,9 +34,6 @@ reimplemented here.
 you own or have written permission to test. The software does not and cannot
 know what you are authorised to touch.
 
-The visual design originates in a Claude Design project (`../symbiote-os-design`);
-this repository turns it into an operating system that boots.
-
 ## What it looks like
 
 Black on white from the boot menu to the lock screen. No colour carries a
@@ -45,7 +42,7 @@ meaning anywhere: what needs attention is printed white on black.
 | | |
 | --- | --- |
 | ![Applications](docs/img/launcher.png) | ![Tools](docs/img/tools.png) |
-| Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack, as Kali's menu is. |
+| Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack. |
 | ![Settings](docs/img/settings.png) | ![Taskbar](docs/img/taskbar.png) |
 | Twelve sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
 | ![Windows](docs/img/windows.png) | ![Dock](docs/img/dock.png) |
@@ -66,8 +63,8 @@ A launcher that puts a text editor and a password cracker on the same
 alphabetical wall makes both harder to find. **Applications** is what you use;
 **Tools** is what you point at a target, divided into Reconnaissance, Initial
 access, Credential access, Discovery, Wireless, Command and control, Reversing,
-Forensics, Defense and Local AI — the phases Kali's menu follows, because that
-is the vocabulary anyone doing this work already has. Search crosses both, since
+Forensics, Defense and Local AI — the phases of an
+attack, in the order they happen. Search crosses both, since
 knowing the name is the one case where categories are in the way.
 
 Most of the security kit ships no desktop entry — nmap, sqlmap, hydra and
@@ -78,8 +75,7 @@ have is simply absent rather than advertised.
 ### The taskbar goes where you want it
 
 Bottom, top, left or right, from Settings → Taskbar or by right-clicking the
-desktop. Bottom is the default, because that is where a taskbar has been on
-every system most people have used. On a 16:9 laptop panel the vertical pixels
+desktop. Bottom is the default. On a 16:9 laptop panel the vertical pixels
 are the scarce ones, and a bar down the side gives back sixty of them.
 
 The bar is three zones — the mark and what is pinned, programs first and hacking
@@ -116,11 +112,6 @@ in Files → Scripts → Send with Drop.
 
 Nothing arrives without a yes on this machine. The port is closed until Drop is
 switched on, opens to local addresses only, and closes again after ten minutes.
-
-It does not speak AirDrop. That runs over a radio protocol of Apple's which
-needs a Wi-Fi card that can listen and inject at the same time, and the open
-implementation of it cannot tell who is sending. An iPhone uses either of the
-two ways above.
 
 ## Architecture
 

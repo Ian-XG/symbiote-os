@@ -337,8 +337,7 @@ Window {
      *
      * The shell had exactly one key binding — Escape, inside the launcher's
      * search box — so every panel could only be dismissed with the mouse, and
-     * nothing could be opened without one. These are the bindings people
-     * already have in their fingers from other desktops.
+     * nothing could be opened without one.
      */
     function closeTopmost() {
         // Innermost first, so Escape peels one layer at a time rather than
@@ -370,7 +369,6 @@ Window {
 
     Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
 
-    // Super on its own is what most desktops use for "show me everything".
     /* All of these are in rc.xml as well, and come in through here when some
        program has the keyboard. As shortcuts of this window alone they did
        nothing as soon as anything was open. */

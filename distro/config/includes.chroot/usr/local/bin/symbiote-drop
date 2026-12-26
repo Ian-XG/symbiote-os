@@ -18,9 +18,6 @@ Two ways in, on one port:
 Nothing is accepted without a yes on this machine, the port is open in the
 firewall only while Drop is on, and it turns itself off. The certificate and
 the name on the network are new each time.
-
-AirDrop itself is not spoken here. It runs over a radio protocol of Apple's
-that ordinary Wi-Fi drivers cannot join.
 """
 import hashlib
 import http.client

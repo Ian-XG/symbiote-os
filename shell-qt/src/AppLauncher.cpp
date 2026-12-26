@@ -98,15 +98,14 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
  *
  * `kind` is "app" or "tool": is this something you use, or something you point
  * at a target? A launcher that mixes a text editor in with a password cracker
- * on one alphabetical wall makes both harder to find, which is why Kali splits
- * its menu the same way.
+ * on one alphabetical wall makes both harder to find.
  *
  * `category` is where a tool sits within that: what job it does, not what it is
  * called. An operator looking for a way to see traffic on the wire does not
  * know in advance whether this machine has tcpdump, tshark or both.
  *
  * The categories are the phases of an attack, in the order one happens, with
- * the names MITRE ATT&CK gives them. Kali moved its own menu to the same names.
+ * the names MITRE ATT&CK gives them.
  * Filing by kind of program ("web", "database") asks the operator to know what
  * a tool is before they can find it; filing by phase only asks what they are
  * trying to do next.

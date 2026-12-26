@@ -20,15 +20,14 @@ libglib2.0-bin
 # handler to hand them to.
 #
 # mpv rather than a full media application: it is small, plays everything, and
-# its on-screen controls can be recoloured. A GNOME video player brings its own
-# chrome and ignores the palette.
+# its on-screen controls can be recoloured.
 mpv
 papers
 file-roller
 
 # Removable storage. Nautilus lists a drive it cannot mount without these:
 # udisks2 does the mounting, gvfs is how Nautilus asks it, and the filesystem
-# drivers are what a disk formatted on a Mac or a PC actually uses. Without
+# drivers are what a disk from another computer actually uses. Without
 # them an external SSD appears and refuses to open, or never appears.
 udisks2
 gvfs
@@ -37,7 +36,7 @@ gvfs-fuse
 exfatprogs
 ntfs-3g
 dosfstools
-# Reading an Apple-formatted (APFS) disk is not possible on Debian at all;
+# Reading an APFS disk is not possible on Debian at all;
 # HFS+ at least is. hfsutils and hfsprogs are gone from trixie — checked
 # against the archive rather than assumed, after hfsutils failed the build.
 hfsplus

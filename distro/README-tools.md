@@ -5,7 +5,7 @@ The image ships the security tools that Debian trixie packages in `main` and
 sniffers, the wireless suite — and it installs with no third-party archive and
 no vendor blob, which is the whole reason to prefer it.
 
-Some tools people expect from Kali are **not in Debian at all**. They are left
+Some well-known tools are **not in Debian at all**. They are left
 out of the package lists rather than named, because live-build hands every line
 to `apt` verbatim and one unknown name fails the build a long way from the line
 that caused it. `.github/workflows/packages.yml` resolves every list against the
@@ -14,12 +14,12 @@ is caught in a minute instead of twenty.
 
 ## Not packaged by Debian — install by hand
 
-These want either the Kali archive, a language package manager, or a `git
+These want a vendor installer, a language package manager, or a `git
 clone`. None is hard; none is something the image can ship cleanly.
 
 | Tool | How to get it |
 | --- | --- |
-| **Metasploit** | Rapid7's installer, or the Kali repo. Not redistributable in Debian. |
+| **Metasploit** | Rapid7's installer. Not redistributable in Debian. |
 | **Burp Suite** | PortSwigger's installer (the Community edition is free). |
 | **nikto** | `git clone https://github.com/sullo/nikto` — a Perl script, removed from Debian. |
 | **theHarvester** | `pipx install theHarvester`. |
