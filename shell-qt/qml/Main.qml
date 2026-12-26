@@ -127,21 +127,8 @@ Window {
         Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
     }
 
-    /* The connected network, worked out once. Both the primary taskbar and the
-       one on every extra monitor need these, and NetworkService exposes the
-       list rather than the answer — so this used to be a loop written inline
-       at the point of use, and the second copy of it reached for
-       Network.connected and Network.ssid, which do not exist. */
-    readonly property bool wifiOn: {
-        for (var i = 0; i < Network.networks.length; i++)
-            if (Network.networks[i].connected) return true
-        return false
-    }
-    readonly property string wifiName: {
-        for (var j = 0; j < Network.networks.length; j++)
-            if (Network.networks[j].connected) return Network.networks[j].ssid
-        return ""
-    }
+    readonly property string wifiName: Network.current.ssid || ""
+    readonly property bool wifiOn: wifiName !== ""
 
     /* What asking for a program does, from anywhere: its window if it has one,
      * otherwise a new one.
@@ -359,7 +346,24 @@ Window {
     Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
 
     // Super on its own is what most desktops use for "show me everything".
-    Shortcut { sequences: ["Meta", "Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
+    /* All of these are in rc.xml as well, and come in through here when some
+       program has the keyboard. As shortcuts of this window alone they did
+       nothing as soon as anything was open. */
+    Connections {
+        target: Windows
+        function onAsked(what) {
+            switch (what) {
+            case "applications": win.launcherOpen = !win.launcherOpen; break
+            case "terminal":  win.openEntry("terminal", true); break
+            case "files":     win.openEntry("files", true); break
+            case "settings":  win.openSettings(); break
+            case "session":   win.powerOpen = !win.powerOpen; break
+            case "wireless":  win.wifiOpen = !win.wifiOpen; break
+            case "bluetooth": win.btOpen = !win.btOpen; break
+            }
+        }
+    }
+    Shortcut { sequences: ["Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
     Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: win.openEntry("terminal", true) }
     Shortcut { sequences: ["Meta+E"]; onActivated: win.openEntry("files", true) }
     Shortcut { sequences: ["Meta+I"]; onActivated: win.openSettings() }
@@ -1098,18 +1102,22 @@ Window {
     Connections {
         target: Network
         property string wasOn: ""
+        property string told: ""
+        readonly property bool seen: win.wifiOpen
+                                     || (win.settingsOpen && settingsPanel.section === "NETWORK")
+        // What there is a panel open to show is not said a second time.
         function onChanged() {
-            var now = ""
-            for (var i = 0; i < Network.networks.length; i++)
-                if (Network.networks[i].connected) now = Network.networks[i].ssid
+            var now = win.wifiName
             if (now !== wasOn) {
-                if (now) win.notify("Connected to " + now)
-                else if (wasOn) win.notify("Disconnected from " + wasOn)
-                wasOn = now
+                if (seen) {}
+                else if (now) win.notify("Connected to " + now)
+                else if (!Network.joining) win.notify("Disconnected from " + wasOn)
+                if (now || !Network.joining) wasOn = now
             }
-            if (Network.lastError) {
-                win.notify(Network.lastError, true)
-                Network.clearError()
+            if (Network.lastError !== told) {
+                told = Network.lastError
+                if (told && !seen)
+                    win.notify(told, true)
             }
         }
     }

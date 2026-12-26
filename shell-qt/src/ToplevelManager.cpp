@@ -316,6 +316,11 @@ void ToplevelManager::Press(int number)
     emit numberPressed(number);
 }
 
+void ToplevelManager::Open(const QString &what)
+{
+    emit asked(what);
+}
+
 void ToplevelManager::ShowDesktop()
 {
     QList<zwlr_foreign_toplevel_handle_v1 *> up;

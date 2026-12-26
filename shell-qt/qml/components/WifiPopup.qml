@@ -1,10 +1,8 @@
 import QtQuick
 import Symbiote
 
-/* The tray's Wi-Fi menu.
-   Wraps the same NetworkPanel the Settings tab uses rather than growing a
-   second network implementation — one of them would drift, and it would be
-   this one, since nobody opens Settings to join a network. */
+/* The tray's Wi-Fi sheet: the panel that Settings has too, in a window as tall
+   as what there is to show. */
 Item {
     id: root
     signal dismissed()
@@ -20,52 +18,16 @@ Item {
     }
 
     TraySheet {
-        width: 440
-        // Tall enough for a list, or just tall enough for the sentence saying
-        // there will not be one. See NetworkPanel.nothingToList.
-        height: Math.min(net.nothingToList ? 172 : 440,
-                         root.height - root.inset - 40)
+        width: 340
+        height: Math.min(Math.max(130, net.wanted + 28), 560, root.height - root.inset - 40)
+        Behavior on height { NumberAnimation { duration: Prefs.dur(Theme.durFast); easing.type: Theme.easeOut } }
         edge: root.edge
         inset: root.inset
         shown: root.visible
 
-        Item {
-            id: head
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
-            height: 20
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Wireless"
-                color: Theme.accent
-                font.family: Theme.face
-                font.pixelSize: Theme.sizeXs
-            }
-
-            Item {
-                width: 20; height: 20
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.dismissed() }
-                Text {
-                    anchors.centerIn: parent
-                    text: "×"
-                    color: closeHover.hovered ? Theme.accent : Theme.textMuted
-                    font.family: Theme.face
-                    font.pixelSize: Theme.sizeMd
-                }
-            }
-        }
-
         NetworkPanel {
             id: net
-            anchors {
-                top: head.bottom; topMargin: 4
-                left: parent.left; leftMargin: 18
-                right: parent.right; rightMargin: 18
-                bottom: parent.bottom; bottomMargin: 16
-            }
-            clip: true
+            anchors { fill: parent; leftMargin: 20; rightMargin: 20; topMargin: 10; bottomMargin: 12 }
         }
     }
 }

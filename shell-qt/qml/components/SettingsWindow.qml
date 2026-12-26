@@ -944,15 +944,18 @@ Item {
                             { k: "Super",        v: "Applications" },
                             { k: "Ctrl+Alt+T",   v: "Terminal" },
                             { k: "Super+E",      v: "File manager" },
-                            { k: "Super+W",      v: "Wireless" },
+                            { k: "Super+1 … 9",  v: "A window on the bar, from the left" },
+                            { k: "Super+D",      v: "Show the desktop, and back" },
+                            { k: "Super+W",      v: "Wi-Fi" },
+                            { k: "Super+B",      v: "Bluetooth" },
                             { k: "Super+I",      v: "Settings" },
                             { k: "Super+L",      v: "Session and power" },
                             { k: "Super+Escape", v: "Lock the screen" },
                             { k: "Print",        v: "Screenshot" },
                             { k: "Shift+Print",  v: "Screenshot of a region" },
                             { k: "Escape",       v: "Close the top panel" },
-                            { k: "Super+Return", v: "Terminal (compositor)" },
-                            { k: "Alt+Tab",      v: "Switch window (compositor)" },
+                            { k: "Super+Return", v: "Terminal" },
+                            { k: "Alt+Tab",      v: "Switch window" },
                             { k: "Ctrl+Alt+F2",  v: "Text console, if the desktop will not start" }
                         ]
 

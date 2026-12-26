@@ -84,6 +84,7 @@ qt_add_executable(symbiote-shell-qt
     src/SystemMonitor.cpp
     src/SecurityMonitor.cpp
     src/ProcessMonitor.cpp
+    src/BusMirror.cpp
     src/NetworkService.cpp
     src/BluetoothService.cpp
     src/DisplayService.cpp
@@ -174,6 +175,9 @@ set(SYMBIOTE_QML
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml
     qml/components/BarCard.qml
+    qml/components/SignalIcon.qml
+    qml/components/KeyedModel.qml
+    qml/components/FactRow.qml
     qml/components/WindowButton.qml
     qml/components/MediaPopup.qml
     qml/components/DropPopup.qml

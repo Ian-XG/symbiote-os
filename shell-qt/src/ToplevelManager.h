@@ -57,10 +57,13 @@ public slots:
     Q_SCRIPTABLE void Press(int number);
     /** Everything out of the way, and the second time all of it back. */
     Q_SCRIPTABLE void ShowDesktop();
+    /** "applications", "terminal", "files", "settings", "session", "wireless"… */
+    Q_SCRIPTABLE void Open(const QString &what);
 
 signals:
     void changed();
     void numberPressed(int number);
+    void asked(const QString &what);
 
 private:
     struct Entry {

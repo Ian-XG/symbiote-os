@@ -547,17 +547,21 @@ Item {
                 on: root.vpnUp
             }
 
-            /* Wi-Fi. The tray used to print the interface name and nothing
-               else — no way in, and "wlp3s0" tells an operator nothing about
-               whether they are online. */
+            /* How the machine is connected: how well the network is heard,
+               or the cable when that is what is in use. Its name is a rest of
+               the pointer away. */
             TrayButton {
                 id: wifiButton
+                readonly property bool cable: Network.wired.connected === true && !root.wifiConnected
                 active: root.wifiOpen
-                glyph: "wifi"
-                lit: root.wifiConnected
-                text: root.vertical || !root.wifiConnected ? "" : root.wifiSsid
-                hint: root.wifiConnected ? (root.vertical ? root.wifiSsid : "Wi-Fi")
-                    : root.wifiAvailable ? "Wi-Fi, not connected" : "Wi-Fi, no adapter"
+                glyph: cable ? "wired" : "wifi"
+                bars: cable ? -1 : Network.current.bars || 0
+                searching: Network.joining !== ""
+                lit: root.wifiConnected || cable
+                hint: Network.joining !== "" ? "Joining " + Network.joining
+                    : root.wifiConnected ? root.wifiSsid : cable ? "Cable"
+                    : !root.wifiAvailable ? "No Wi-Fi adapter"
+                    : Network.enabled ? "Wi-Fi, not connected" : "Wi-Fi is off"
                 onClicked: root.wifiRequested()
             }
 
@@ -1007,6 +1011,9 @@ Item {
     component TrayButton: Item {
         id: tb
         property string glyph: ""
+        /** For the Wi-Fi mark, how much of it is lit; -1 for any other. */
+        property int bars: -1
+        property bool searching: false
         property string text: ""
         property bool lit: false
         property bool active: false
@@ -1038,7 +1045,15 @@ Item {
             id: tbRow
             anchors.centerIn: parent
             spacing: 6
+            SignalIcon {
+                visible: tb.bars >= 0
+                width: root.trayIcon; height: root.trayIcon
+                bars: tb.bars
+                searching: tb.searching
+                stroke: tb.lit || tbHover.hovered || tb.active ? Theme.accent : Theme.textMuted
+            }
             GlyphIcon {
+                visible: tb.bars < 0
                 width: root.trayIcon; height: root.trayIcon
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: tb.glyph
