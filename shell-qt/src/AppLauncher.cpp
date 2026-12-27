@@ -61,7 +61,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
                                "pentai; echo; echo '[PentAI exited]'; exec ${SHELL:-sh}"}}},
         {"hermes",   {"foot", {"-T", "Hermes", "sh", "-c",
                                "hermes; echo; echo '[Hermes exited]'; exec ${SHELL:-sh}"}}},
-        {"firewall", {"foot", {"-T", "Firewall", "sh", "-c", "nft list ruleset 2>&1 | head -40; exec ${SHELL:-sh}"}}},
+        {"firewall", {"foot", {"-T", "Firewall", "sh", "-c", "sudo nft list ruleset 2>&1 | head -40; exec ${SHELL:-sh}"}}},
     };
 
     // A window's own name, for the programs with a tile of the shell's own.
@@ -392,7 +392,7 @@ void AppLauncher::scanDesktopEntries()
                 continue;
 
             QString name, exec, categories, iconName, keywords, generic, wmClass;
-            bool hidden = false, inDesktopEntry = false;
+            bool hidden = false, inDesktopEntry = false, inTerminal = false;
 
             /* The desktop-entry ID, which is what precedence and de-duplication
                are defined on — not the Name. Keying on the Name meant two
@@ -430,6 +430,8 @@ void AppLauncher::scanDesktopEntries()
                     generic = line.mid(12);
                 else if (line.startsWith(QLatin1String("StartupWMClass=")))
                     wmClass = line.mid(15);
+                else if (line == QLatin1String("Terminal=true"))
+                    inTerminal = true;
                 else if (line == QLatin1String("NoDisplay=true")
                          || line == QLatin1String("Hidden=true"))
                     hidden = true;
@@ -483,6 +485,7 @@ void AppLauncher::scanDesktopEntries()
             row["title"] = name;
             row["short"] = name;
             row["exec"] = exec;
+            row["terminal"] = inTerminal;
             row["categories"] = categories;
             /* Everything the filter may match on besides the name, flattened
                into one string. Semicolons are separators in a desktop entry;
@@ -566,9 +569,9 @@ void AppLauncher::scanCommandLineTools()
         {"searchsploit", "searchsploit", "Initial access",      "bug",      "searchsploit --help 2>&1 | head -30", ""},
         // ── credential access ─────────────────────────────────────────────────
         {"hydra",       "hydra",        "Credential access",   "key",      "hydra -h 2>&1 | head -40", ""},
-        {"john",        "john",         "Credential access",   "key",      "john --help 2>&1 | head -35", ""},
+        {"john",        "john",         "Credential access",   "key",      "john 2>&1 | head -35", ""},
         {"hashcat",     "hashcat",      "Credential access",   "key",      "hashcat --help 2>&1 | head -40", "hashcat"},
-        {"medusa",      "medusa",       "Credential access",   "key",      "medusa -h 2>&1 | head -35", ""},
+        {"medusa",      "medusa",       "Credential access",   "key",      "medusa 2>&1 | head -35", ""},
         {"ncrack",      "ncrack",       "Credential access",   "key",      "ncrack --help 2>&1 | head -30", ""},
         {"crunch",      "crunch",       "Credential access",   "key",      "crunch 2>&1 | head -25", ""},
         {"cewl",        "cewl",         "Credential access",   "key",      "cewl --help 2>&1 | head -30", ""},
@@ -578,7 +581,7 @@ void AppLauncher::scanCommandLineTools()
         {"arp-scan",    "arp scan",     "Discovery",           "pulse",    "arp-scan --help 2>&1 | head -30", ""},
         {"fping",       "fping",        "Discovery",           "pulse",    "fping -h 2>&1 | head -30", ""},
         {"traceroute",  "traceroute",   "Discovery",           "pulse",    "traceroute --help 2>&1 | head -25", ""},
-        {"nbtscan",     "nbtscan",      "Discovery",           "pulse",    "nbtscan -h 2>&1 | head -25", ""},
+        {"nbtscan",     "nbtscan",      "Discovery",           "pulse",    "nbtscan 2>&1 | head -25", ""},
         {"smbclient",   "smbclient",    "Discovery",           "pulse",    "smbclient --help 2>&1 | head -30", ""},
         {"wireshark",   "wireshark",    "Discovery",           "pulse",    "", "wireshark"},
         {"tshark",      "tshark",       "Discovery",           "pulse",    "tshark --help 2>&1 | head -35", ""},
@@ -590,7 +593,7 @@ void AppLauncher::scanCommandLineTools()
         {"aircrack-ng", "aircrack-ng",  "Wireless",            "wifi",     "aircrack-ng --help 2>&1 | head -35", ""},
         {"airodump-ng", "airodump-ng",  "Wireless",            "wifi",     "airodump-ng --help 2>&1 | head -35", ""},
         {"aireplay-ng", "aireplay-ng",  "Wireless",            "wifi",     "aireplay-ng --help 2>&1 | head -35", ""},
-        {"airmon-ng",   "airmon-ng",    "Wireless",            "wifi",     "airmon-ng --help 2>&1 | head -25", ""},
+        {"airmon-ng",   "airmon-ng",    "Wireless",            "wifi",     "sudo airmon-ng", ""},
         {"reaver",      "reaver",       "Wireless",            "wifi",     "reaver -h 2>&1 | head -30", ""},
         {"wifite",      "wifite",       "Wireless",            "wifi",     "wifite --help 2>&1 | head -35", ""},
         {"mdk4",        "mdk4",         "Wireless",            "wifi",     "mdk4 --help 2>&1 | head -30", ""},
@@ -617,8 +620,8 @@ void AppLauncher::scanCommandLineTools()
         {"lynis",       "lynis",        "Defense",             "shield",   "lynis show help 2>&1 | head -30", ""},
         {"openvpn",     "openvpn",      "Defense",             "shield",   "openvpn --help 2>&1 | head -30", "openvpn"},
         {"wg",          "wireguard",    "Defense",             "shield",   "wg --help 2>&1 | head -25", ""},
-        {"nft",         "nftables firewall", "Defense",             "shield",   "nft list ruleset 2>&1 | head -40", ""},
-        {"aa-status",   "apparmor",     "Defense",             "shield",   "aa-status 2>&1 | head -30", ""},
+        {"nft",         "nftables firewall", "Defense",             "shield",   "sudo nft list ruleset 2>&1 | head -40", ""},
+        {"aa-status",   "apparmor",     "Defense",             "shield",   "sudo aa-status 2>&1 | head -30", ""},
         {"cryptsetup",  "cryptsetup",   "Defense",             "shield",   "cryptsetup --help 2>&1 | head -30", ""},
         // ── local ai ──────────────────────────────────────────────────────────
         /* PentAI and Ollama both install a .desktop entry from their hooks,
@@ -1025,8 +1028,14 @@ void AppLauncher::launchEntry(const QString &id)
     /* Whoever asks has already looked for a window to raise. A process without
        one is a program still closing down, or one that hands its windows to an
        older copy, and neither is a reason to do nothing. */
+    const QVariantMap row = entry(id);
     m_forceNew = true;
-    launchCommand(id, entry(id).value("exec").toString());
+    /* It has no window of its own: Vim, started without a terminal, ended at
+       once and the tile seemed to do nothing. */
+    if (row.value("terminal").toBool())
+        launchInTerminal(id, row.value("title").toString(), row.value("exec").toString());
+    else
+        launchCommand(id, row.value("exec").toString());
     m_forceNew = false;
 }
 
