@@ -123,6 +123,10 @@ chmod +x auto/config
 ./auto/config
 
 step "Building the ISO (this is the long part)"
+# Larger blocks compress better: about 6% off a sample of the image, against
+# the default of 128K. Larger still saves little more, and makes every small
+# read from a USB stick unpack more than it needs.
+export MKSQUASHFS_OPTIONS="${MKSQUASHFS_OPTIONS:-} -b 512K"
 lb build
 
 step "Copying the ISO back to the host"
