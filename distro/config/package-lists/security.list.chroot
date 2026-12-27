@@ -77,6 +77,8 @@ ca-certificates
 dnsrecon
 dnsenum
 netdiscover
+arp-scan
+traceroute
 fping
 sslscan
 whatweb
@@ -164,6 +166,8 @@ recon-ng
 # script installs cleanly and then fails on every target.
 unzip
 samba-common-bin
+# And ldapsearch, which it asks for too.
+ldap-utils
 
 # VPN. No third-party client and no third-party apt repository: the machine
 # already has openvpn and wireguard-tools, and this is the NetworkManager
