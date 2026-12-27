@@ -77,7 +77,7 @@ QString refText(const Ref &r)
 namespace {
 
 struct Token {
-    enum Kind { End, Num, Str, Name, RefT, Op, Open, Close, Comma, Err, BraceOpen, BraceClose, Semi, Bad } kind = End;
+    enum Kind { End, Num, Str, Name, RefT, Op, Open, Close, Comma, Err, BraceOpen, BraceClose, Semi, Colon, Hash, Bad } kind = End;
     QString text;
     Ref ref;
     int from = 0, to = 0;
@@ -205,11 +205,11 @@ struct Lexer {
             return t;
         }
         if (c == u'#') {
-            static const char *const all[] = {"#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#CYCLE!"};
+            static const char *const all[] = {"#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#CYCLE!", "#SPILL!", "#CALC!"};
             for (const char *e : all)
                 if (QStringView(s).mid(i).startsWith(QLatin1String(e), Qt::CaseInsensitive))
                     return done(Token::Err, i + int(qstrlen(e)));
-            return done(Token::Bad, i + 1);
+            return done(i && (s[i - 1].isDigit() || s[i - 1] == u')') ? Token::Hash : Token::Bad, i + 1);
         }
         // Before numbers, for 3:7 is rows.
         if (refAt(i, &t)) {
@@ -272,6 +272,7 @@ struct Lexer {
         case u'}': return done(Token::BraceClose, i + 1);
         case u',': return done(Token::Comma, i + 1);
         case u';': return done(Token::Semi, i + 1);
+        case u':': return done(Token::Colon, i + 1);
         case u'<':
             if (i + 1 < s.size() && (s[i + 1] == u'=' || s[i + 1] == u'>'))
                 return done(Token::Op, i + 2);
@@ -391,6 +392,14 @@ struct Parser {
                 a = make(Node::Neg, {a});
         } else {
             a = atom();
+            while (a && (t.kind == Token::Colon || t.kind == Token::Hash)) {
+                const bool span = t.kind == Token::Colon;
+                step();
+                NodeP b = span ? atom() : NodeP();
+                if (span && !b)
+                    return b;
+                a = span ? make(Node::Span, {a, b}) : make(Node::Spill, {a});
+            }
             while (a && t.kind == Token::Op && t.text == QLatin1String("%")) {
                 step();
                 a = make(Node::Percent, {a});
@@ -505,7 +514,9 @@ struct Parser {
                 if (NodeP a = inner.compare(); a && inner.t.kind == Token::End)
                     return a;
             }
-            return constant(Value::error("#NAME?"));
+            auto n = make(Node::Name);
+            n->name = name;
+            return n;
         }
         case Token::End:
             return fail(QStringLiteral("The formula stops too early"));
@@ -519,6 +530,11 @@ struct Parser {
 
 NodeP parseFormula(const QString &text, QString *why, const std::function<bool(const QString &, QString *)> &named)
 {
+    if (text.size() > 32768) {                  // four times what files may have
+        if (why)
+            *why = QStringLiteral("The formula is too long");
+        return {};
+    }
     Parser p{Lexer{text}, named, {}, {}, 0};
     p.step();
     NodeP n = p.compare();
@@ -548,6 +564,31 @@ QString rewriteFormula(const QString &text, const std::function<bool(Ref &)> &ch
         copied = t.to;
     }
     return out + text.mid(copied);
+}
+
+QList<Piece> pieces(const QString &text)
+{
+    Lexer lex{text};
+    QList<Piece> out;
+    for (;;) {
+        const Token t = lex.next();
+        if (t.kind == Token::End)
+            return out;
+        Piece p{Piece::Operator, t.from, t.to, t.ref};
+        switch (t.kind) {
+        case Token::Num: p.kind = Piece::Number; break;
+        case Token::Str: p.kind = Piece::Text; break;
+        case Token::Name: p.kind = t.to < text.size() && text[t.to] == u'(' ? Piece::Function : Piece::Name; break;
+        case Token::RefT: p.kind = Piece::Reference; break;
+        case Token::Open: case Token::BraceOpen: p.kind = Piece::Open; break;
+        case Token::Close: case Token::BraceClose: p.kind = Piece::Close; break;
+        case Token::Comma: case Token::Semi: p.kind = Piece::Comma; break;
+        case Token::Err: p.kind = Piece::Error; break;
+        case Token::Bad: p.kind = Piece::Bad; break;
+        default: break;
+        }
+        out << p;
+    }
 }
 
 void eachRef(const Node *n, const std::function<void(const Ref &)> &f)
@@ -717,7 +758,12 @@ static QString general(double v)
         }
         return m + s.mid(e);
     }
-    return QString::number(v, 'g', 10).contains(u'e') ? QString::number(v, 'f', 10) : QString::number(v, 'g', 10);
+    QString s = QString::number(v, 'g', 10);
+    if (s.contains(u'e')) {
+        s = QString::number(v, 'f', 15 - int(std::floor(std::log10(a))) - 6);
+        while (s.contains(u'.') && s.endsWith(u'0')) s.chop(1);
+    }
+    return s;
 }
 
 static QString showDate(double v, const QString &f)
@@ -802,6 +848,7 @@ static QString showNumber(double v, const QString &f, bool sign)
         else if ((c == u'E' || c == u'e') && i + 1 < b.size() && (b[i + 1] == u'+' || b[i + 1] == u'-')) { exponent = true; ++i; }
         else if (c == u'/' && lastDigit >= 0) fraction = true;
     }
+    places = qMin(places, 30);
     double a = std::fabs(v) * std::pow(100.0, percent) / std::pow(1000.0, commasBehind);
     QString digits, tail;
     if (fraction) {
@@ -814,7 +861,10 @@ static QString showNumber(double v, const QString &f, bool sign)
             if (const double e = std::fabs(part - double(p) / q); e < best - 1e-12) { best = e; bn = p; bd = q; }
         }
         digits = QString::number(w + (bn == bd ? 1 : 0), 'f', 0);
-        if (bn && bn != bd) digits = (w ? digits + u' ' : QString()) + QStringLiteral("%1/%2").arg(bn).arg(bd);
+        // One without a rest leaves its room, so that they stand under each other.
+        const int wide = most > 9 ? 2 : 1;
+        if (bn && bn != bd) digits = (w ? digits : QString()) + u' ' + QString::number(bn).rightJustified(wide) + u'/' + QString::number(bd).leftJustified(wide);
+        else digits += QString(2 * wide + 2, u' ');
         return (v < 0 && sign ? QStringLiteral("-") : QString()) + digits;
     }
     if (exponent) {
@@ -822,7 +872,7 @@ static QString showNumber(double v, const QString &f, bool sign)
         double m = a > 0 ? a / std::pow(10.0, e) : 0;
         if (QString::number(m, 'f', places).startsWith(QLatin1String("10"))) { m /= 10; ++e; }
         digits = QString::number(m, 'f', places);
-        tail = QStringLiteral("E%1%2").arg(e < 0 ? u'-' : u'+').arg(QString::number(std::abs(e)).rightJustified(qMax(expDigits, 1), u'0'));
+        tail = QStringLiteral("E%1%2").arg(QChar(e < 0 ? u'-' : u'+')).arg(QString::number(std::abs(e)).rightJustified(qMax(expDigits, 1), u'0'));
     } else {
         /* Halves go away from nought, and 1.005 is meant even though the
            nearest number there is lies a hair below it. */

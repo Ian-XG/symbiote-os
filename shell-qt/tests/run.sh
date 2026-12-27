@@ -21,6 +21,7 @@ build() {   # name, headers with signals, sources
 build files "FileWork" "src/apps/FileJob.cpp src/apps/FileWork.cpp" & one=$!
 build logic "Scan Sums" "src/apps/Scan.cpp src/apps/Sums.cpp src/apps/Real.cpp" & two=$!
 wait $one; wait $two
+build sheet "" "$(echo src/office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip}.cpp) -lz"
 mkdir "$work/home"
 as=()
 if [ "$(id -u)" = 0 ]; then
@@ -34,3 +35,4 @@ go() {
 }
 go "$work/logic"
 go "$work/files" "$other"
+go "$work/sheet"

@@ -2,6 +2,7 @@
 #include "../office/Book.h"
 #include "../office/Deck.h"
 #include "../office/Paper.h"
+#include "../office/SheetGrid.h"
 #include "AppMain.h"
 
 #include "../Lens.h"
@@ -125,6 +126,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
     qmlRegisterType<Paper>("Symbiote.Parts", 1, 0, "Paper");
     qmlRegisterType<Book>("Symbiote.Parts", 1, 0, "Book");
+    qmlRegisterType<SheetGrid>("Symbiote.Parts", 1, 0, "SheetGrid");
     qmlRegisterType<Deck>("Symbiote.Parts", 1, 0, "Deck");
 
     Photos photos;
@@ -178,6 +180,24 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
         QTimer::singleShot(line.section(' ', 0, 0).toInt(), &app, [w, js] {
             if (js.startsWith(QLatin1String("shot "))) {
                 w->grabWindow().save(js.mid(5));
+                return;
+            }
+            // "key Ctrl+C", "type words", "mouse press|move|release|double|right x y [Ctrl+Shift]"
+            if (js.startsWith(QLatin1String("key ")) || js.startsWith(QLatin1String("type "))) {
+                const auto press = [w](int key, Qt::KeyboardModifiers m, const QString &t) { QKeyEvent d(QEvent::KeyPress, key, m, t), u(QEvent::KeyRelease, key, m, t); QCoreApplication::sendEvent(w, &d); QCoreApplication::sendEvent(w, &u); };
+                if (js[0] == u'k') { const QKeyCombination k = QKeySequence(js.mid(4))[0]; press(k.key(), k.keyboardModifiers(), {}); }
+                else for (const QChar c : js.mid(5)) press(c.toUpper().unicode(), {}, c);
+                return;
+            }
+            if (js.startsWith(QLatin1String("mouse "))) {
+                const QStringList a = js.split(u' ');
+                const QPointF at(a.value(2).toDouble(), a.value(3).toDouble());
+                const Qt::KeyboardModifiers m = (a.value(4).contains(QLatin1String("Ctrl")) ? Qt::ControlModifier : Qt::NoModifier) | (a.value(4).contains(QLatin1String("Shift")) ? Qt::ShiftModifier : Qt::NoModifier);
+                const bool right = a[1] == QLatin1String("right"), move = a[1] == QLatin1String("move"), up = a[1] == QLatin1String("release");
+                const Qt::MouseButton b = move ? Qt::NoButton : right ? Qt::RightButton : Qt::LeftButton;
+                QMouseEvent e(move ? QEvent::MouseMove : up ? QEvent::MouseButtonRelease : a[1] == QLatin1String("double") ? QEvent::MouseButtonDblClick : QEvent::MouseButtonPress, at, w->mapToGlobal(at), b, up ? Qt::NoButton : right ? Qt::RightButton : Qt::LeftButton, m);
+                QCoreApplication::sendEvent(w, &e);
+                if (right) { QMouseEvent r(QEvent::MouseButtonRelease, at, w->mapToGlobal(at), b, Qt::NoButton, m); QCoreApplication::sendEvent(w, &r); }
                 return;
             }
             QQmlExpression e(qmlContext(w), w, js);

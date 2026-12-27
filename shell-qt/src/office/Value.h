@@ -37,7 +37,8 @@ struct Ref {
 };
 
 struct Node {
-    enum Op { Const, Cell, Call, Neg, Percent, Add, Sub, Mul, Div, Pow, Join, Eq, Ne, Lt, Le, Gt, Ge, Missing } op;
+    enum Op { Const, Cell, Call, Neg, Percent, Add, Sub, Mul, Div, Pow, Join, Eq, Ne, Lt, Le, Gt, Ge, Missing,
+              Name, Span, Spill } op;        // LET's names, A1:INDEX(…), and A1#
     Value value;
     Ref ref;
     QString name;
@@ -58,17 +59,72 @@ NodeP parseFormula(const QString &text, QString *why, const std::function<bool(c
 QString rewriteFormula(const QString &text, const std::function<bool(Ref &)> &change);
 void eachRef(const Node *n, const std::function<void(const Ref &)> &f);
 
+/** What a formula is written of, for showing it and for changing words in it. */
+struct Piece {
+    enum Kind { Number, Text, Name, Function, Reference, Operator, Open, Close, Comma, Error, Bad } kind;
+    int from = 0, to = 0;
+    Ref ref;
+};
+QList<Piece> pieces(const QString &formula);
+
 /** What a formula may ask of the book it is in. */
 struct World {
     virtual ~World() = default;
     virtual Value cell(const QString &sheet, int r, int c) = 0;
+    /** All of it, but no further than anything is written. */
     virtual Value block(const Ref &r) = 0;
-    int sheetRow = 0, sheetCol = 0;             // where the formula is
+    struct Visitor {
+        virtual ~Visitor() = default;
+        virtual void at(int r, int c, Value::Kind k, double n, const QString &s) = 0;
+    };
+    /** What is not empty in it, column by column. */
+    virtual void each(const Ref &r, Visitor &v) = 0;
+    /** How far a sheet is written on. */
+    virtual void used(const QString &sheet, int *rows, int *cols) = 0;
     virtual bool knowsSheet(const QString &sheet) = 0;
+    /** The first row of one column that holds exactly this, -1 for none, or
+        -2 if it has to be looked for. */
+    virtual int find(const Ref &, const Value &) { return -2; }
+    /** What was already worked out of a large range: a column that is divided by
+        its own sum asks for the same sum in every row. */
+    virtual bool known(const QString &, Value *) { return false; }
+    virtual void keep(const QString &, const Value &) {}
+    virtual QString formulaAt(const QString &, int, int) { return {}; }
+    /** What the formula in a cell has filled. */
+    virtual bool spillOf(const QString &, int, int, Ref *) { return false; }
+    virtual int sheetNumber(const QString &) { return 1; }
+    virtual int sheetCount() { return 1; }
+    virtual bool rowHidden(const QString &, int, bool /*byHand*/) { return false; }
+
+    int sheetRow = 0, sheetCol = 0;             // where the formula is
+    int downBy = 0, rightBy = 0;                // and how far from where it was read
+    /** One value where one is meant, as before formulas could fill many cells. */
+    bool implicit = false;
+    bool arrays = false;                        // set if that would have mattered
+    bool stop = false;                          // set to give up: something is to be worked out first
 };
 Value evaluate(const Node *n, World &w);
 bool knownFunction(const QString &name);
 QStringList functionNames();
+/** "number, digits" and what it does, in a few words. */
+struct FunctionHelp { QString name, takes, does; };
+FunctionHelp functionHelp(const QString &name);
+/** One that has to be asked again every time, like NOW. */
+bool restlessFunction(const QString &name);
+/** Whether two are the same to anybody but a processor. */
+bool nearly(double a, double b);
+/** -1, 0 or 1: numbers before text before TRUE and FALSE. */
+int compareValues(const Value &a, const Value &b);
+/** A test as COUNTIF has them: ">5", "a*", "<>". */
+struct Criterion {
+    Node::Op op = Node::Eq;
+    Value what;
+    bool wild = false, blank = false;
+    explicit Criterion(const Value &v = {});
+    bool fits(Value::Kind k, double n, const QString &s) const;
+};
+/** A number inside of a text, with fifteen digits. */
+QString joinedNumber(double v);
 
 /** Days since 1899-12-30, as every file has it. */
 double dateNumber(int y, int m, int d);
