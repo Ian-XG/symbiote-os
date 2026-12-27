@@ -1,49 +1,71 @@
 #!/bin/sh
-# Lock the screen, in the shell's own black and white.
+# Lock the screen: the time, who is asked for, and a field for the password.
 #
-# swaylock draws the lock screen itself — it has to, since the point is that
-# nothing else can be on top of it. The picture behind the ring is drawn by
+# gtklock draws it and checks the password, over a protocol in which the
+# compositor shows nothing else until it is right, even if gtklock dies. The
+# looks are in /usr/share/symbiote/lock, and the picture is drawn by
 # branding/build.py.
-#
-# With one ink there is no green for right and red for wrong, so the ring says
-# it another way: solid black when a password is refused or cleared, pale while
-# it is being typed or checked, and the word is always written inside it.
+
+pidof -q gtklock && exit 0
+
+LOOKS="${SYMBIOTE_LOOKS:-/usr/share/symbiote}"
+WHO=$(id -un)
+
+# NP is an account with no password: there is nothing to ask, so it opens on
+# Enter. L is one that no password opens. Locked, it could never be opened again.
+case "$(passwd -S 2>/dev/null | cut -d' ' -f2)" in
+	NP) layout=open ;;
+	L) echo "symbiote-lock: no password opens $WHO's account, so it is not locked" >&2; exit 1 ;;
+	*) layout=password ;;
+esac
+
 if [ "$(symbiote-theme)" = dark ]; then
-	paper=0a0a0a ink=ffffff picture=/usr/share/symbiote/lock-dark.png
+	paper=0a0a0a ink=ffffff picture=$LOOKS/lock-dark.png
 else
-	paper=ffffff ink=000000 picture=/usr/share/symbiote/lock.png
+	paper=ffffff ink=000000 picture=$LOOKS/lock.png
 fi
 
-exec swaylock \
-	--daemonize \
-	--ignore-empty-password \
-	--show-failed-attempts \
-	--indicator-idle-visible \
-	--color "${paper}" \
-	--image "$picture" \
-	--scaling fill \
-	--inside-color "${paper}e6" \
-	--inside-clear-color "${paper}e6" \
-	--inside-ver-color "${paper}e6" \
-	--inside-wrong-color "${ink}ff" \
-	--ring-color "${ink}26" \
-	--ring-clear-color "${ink}ff" \
-	--ring-ver-color "${ink}80" \
-	--ring-wrong-color "${ink}ff" \
-	--key-hl-color "${ink}ff" \
-	--bs-hl-color "${ink}66" \
-	--separator-color 00000000 \
-	--text-color "${ink}" \
-	--text-clear-color "${ink}" \
-	--text-ver-color "${ink}" \
-	--text-wrong-color "${paper}" \
-	--text-caps-lock-color "${ink}" \
-	--line-color 00000000 \
-	--line-clear-color 00000000 \
-	--line-ver-color 00000000 \
-	--line-wrong-color 00000000 \
-	--indicator-radius 62 \
-	--indicator-thickness 3 \
-	--font "Inter" \
-	--font-size 14 \
-	"$@"
+# The person's name if the account has one, and as text whatever is in it.
+name=$(getent passwd "$WHO" | cut -d: -f5 | cut -d, -f1)
+name=$(printf '%s' "${name:-$WHO}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/[&|\\]/\\&/g')
+
+# GTK takes no notice of GDK_SCALE on Wayland, and on a dense panel the lock was
+# half the size of everything else. All of it is measured in its type.
+scale=${GDK_SCALE:-1}
+case "$scale" in 1|2|3|4) ;; *) scale=1 ;; esac
+
+made="${XDG_RUNTIME_DIR:-/tmp}/symbiote-lock"
+mkdir -p -m 700 "$made"
+sed "s|@NAME@|$name|" "$LOOKS/lock/$layout.ui" > "$made/lock.ui"
+sed "s|@SCALE@|$scale|" "$LOOKS/lock/lock.css" > "$made/looks.css"
+cat > "$made/lock.css" <<CSS
+@import url("file://$made/looks.css");
+@define-color ink #$ink;
+@define-color paper #$paper;
+window { font-size: $((13 * scale))px; background-image: url("file://$picture"); }
+CSS
+
+# The home's own GTK style goes over any program's, and painted the button white
+# on white. So this one is told its settings are where there are none.
+export XDG_CONFIG_HOME="$made" NO_AT_BRIDGE=1
+# Our words for its messages: branding/lock.po.
+export LANGUAGE=en@symbiote
+
+# Back once the screen is locked, or before-sleep would sleep with it open. The
+# locker is watched meanwhile: if it dies the screen stays locked and black, with
+# nothing to type in, so it is started again, and at last with its own looks.
+rm -f "$made/locked"
+export made
+setsid sh -c '
+	n=0
+	while [ $n -lt 8 ]; do
+		if [ $n -lt 4 ]; then set -- --layout "$made/lock.ui" --style "$made/lock.css"; else set --; fi
+		gtklock "$@" --time-format "%H:%M" --date-format "%A %-d %B" \
+			--lock-command "touch $made/locked" && exit 0
+		n=$((n + 1))
+		sleep 0.5
+	done' >"$made/log" 2>&1 </dev/null &
+
+n=0
+while [ ! -e "$made/locked" ] && [ $n -lt 40 ]; do sleep 0.1; n=$((n + 1)); done
+[ -e "$made/locked" ]

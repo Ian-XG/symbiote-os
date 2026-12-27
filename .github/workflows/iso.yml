@@ -201,8 +201,8 @@ jobs:
             fi
             echo
             echo "The image is isohybrid — Balena Etcher, \`dd\`, or Rufus in DD mode."
-            echo "User and password are both \`symbiote\`, the documented default of a"
-            echo "live image. Change it if the stick leaves your desk."
+            echo "The desktop opens by itself. The user is \`symbiote\` and has no"
+            echo "password: set one with \`passwd\` if the stick leaves your desk."
           } > "$GITHUB_WORKSPACE/release-notes.md"
 
       # The artifact keeps the WHOLE, unsplit ISO — one download, no

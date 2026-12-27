@@ -1,0 +1,68 @@
+/* The lock screen. symbiote-lock gives it the ink, the paper, the picture and
+   the size of the type, and everything here is measured in that type. */
+
+* {
+  font-family: "Inter", sans-serif;
+  color: @ink;
+  text-shadow: none;
+  box-shadow: none;
+  outline: none;
+  -gtk-icon-shadow: none;
+}
+window { background-color: @paper; background-size: cover; background-position: center; }
+
+/* Said again for the screen with the keyboard: gtklock has its own sizes. */
+window #clock-label, window.focused:not(.hidden) #clock-label {
+  font-size: 5em;
+  font-weight: 200;
+  font-feature-settings: "tnum";
+}
+window #date-label, window.focused:not(.hidden) #date-label { font-size: 1em; color: alpha(@ink, 0.6); }
+
+#body { margin-top: 3em; }
+#who { font-size: 1.15em; font-weight: 500; margin-bottom: 0.9em; }
+
+/* As the search fields of the desktop: its name, a line, and what is typed. */
+#field {
+  min-width: 21em;
+  min-height: 2.7em;
+  border: 0.08em solid @ink;
+  border-radius: 1.4em;
+  background-color: alpha(@paper, 0.86);
+}
+#input-label {
+  color: alpha(@ink, 0.6);
+  padding: 0 0.9em 0 1.2em;
+  margin: 0.8em 0;
+  border-right: 0.08em solid alpha(@ink, 0.25);
+}
+#input-field {
+  border: none;
+  background: none;
+  min-height: 0;
+  padding: 0 0.9em;
+  caret-color: @ink;
+}
+#input-field selection { background-color: @ink; color: @paper; }
+#input-field image { color: alpha(@ink, 0.6); -gtk-icon-transform: scale(@SCALE@); margin: 0 0.4em; }
+#input-field image:hover { color: @ink; }
+#input-field:disabled { color: alpha(@ink, 0.4); }
+
+#unlock-button {
+  min-height: 2.7em;
+  padding: 0 1.5em;
+  margin-left: 0.6em;
+  border: 0.08em solid @ink;
+  border-radius: 1.4em;
+  background-image: none;
+  background-color: @ink;
+}
+#unlock-button label { color: @paper; font-weight: 500; }
+#unlock-button:hover { background-color: @paper; }
+#unlock-button:hover label { color: @ink; }
+/* While the password is checked. */
+#unlock-button:disabled { background-color: alpha(@ink, 0.3); border-color: transparent; }
+
+#hint, #warning-label { color: alpha(@ink, 0.6); margin-top: 0.9em; }
+#error-label { color: @ink; font-weight: 600; margin-top: 0.9em; }
+infobar, infobar box, scrolledwindow, viewport { background: none; border: none; }

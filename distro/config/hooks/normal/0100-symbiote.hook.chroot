@@ -11,13 +11,15 @@ if ! id symbiote >/dev/null 2>&1; then
 	adduser --disabled-password --gecos "Symbiote Operator" symbiote
 fi
 
-# A known password, and sudo without one.
+# No password, and sudo without one.
 #
-# This was --disabled-password only, which meant that when the graphical
-# session failed there was no way to log in on a VT and find out why — the
-# machine was simply unrecoverable. On a live image that is worse than the
-# minor exposure of a documented default credential.
-echo 'symbiote:symbiote' | chpasswd
+# --disabled-password alone leaves an account nobody can log into: when the
+# graphical session failed there was no way to log in on a VT and find out why.
+# A published password is worse than none: the lock screen asked for it, and
+# whoever had not read the README was shut out of their own machine. With none,
+# the lock opens on Enter, and asks for a password as soon as one is set with
+# passwd. SSH is masked, and refuses empty passwords in any case.
+passwd -d symbiote
 adduser symbiote sudo
 printf 'symbiote ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/symbiote
 chmod 0440 /etc/sudoers.d/symbiote

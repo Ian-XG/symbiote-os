@@ -177,10 +177,10 @@ def splash(width, height, mark_height, centre_y, quiet_below, vignette=False):
 
 
 def lock_screen(width, height):
-    """What is behind the password ring: the spider in the signal, no words.
+    """What is behind the password field: the spider in the signal, no words.
 
     Drawn on the shell's own terms: scan lines three pixels apart, bending
-    round the animal. swaylock scales it to the monitor, so it is made at the
+    round the animal. The lock scales it to the monitor, so it is made at the
     size most monitors are.
     """
     dark = Image.new("L", (width, height))
@@ -199,6 +199,39 @@ def lock_screen(width, height):
     out = paper * (1 - ink * gap)
     # Not fewer greys to save space: at sixteen the faint lines break into bands.
     return Image.fromarray((out * 255).round().astype("uint8"), "L")
+
+
+# Show what is typed, and hide it again. GTK's own are SVG, which GTK 3 cannot
+# read in the image, and it gives a picture named like these the ink of the text.
+EYE = """
+................
+................
+................
+................
+.....######.....
+...##......##...
+..#...####...#..
+.#....####....#.
+.#....####....#.
+..#...####...#..
+...##......##...
+.....######.....
+................
+................
+................
+................
+"""
+
+
+def eye(shut):
+    out = Image.new("RGBA", (16, 16))
+    for y, row in enumerate(EYE.split()):
+        for x, dot in enumerate(row):
+            # A stroke across it, with a clear pixel on each side.
+            off = abs(x + y - 15) if shut and 2 <= y <= 13 else 9
+            if off == 0 or dot == "#" and off > 1:
+                out.putpixel((x, y), (0, 0, 0, 255))
+    return out
 
 
 def save(img, *paths):
@@ -233,6 +266,8 @@ def main():
     save(icon(256), ROOT / "docs/img/logo.png", CALAMARES / "logo.png")
     save(splash(640, 300, 200, 150, 300, vignette=True), CALAMARES / "welcome.png")
     save(splash(1600, 900, 420, 330, 640, vignette=True), CALAMARES / "slide.png")
+    for shut, name in ((False, "view-reveal"), (True, "view-conceal")):
+        save(eye(shut), HICOLOR / f"16x16/actions/{name}-symbolic.symbolic.png")
     lock = lock_screen(1920, 1080)
     save(lock, CHROOT / "usr/share/symbiote/lock.png")
     # The same by night; #0a0a0a is the black in Theme.qml.

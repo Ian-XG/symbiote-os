@@ -190,7 +190,7 @@ parted
 # Screen lock, idle handling and screenshots. A laptop you carry, with no lock
 # screen, is not a secure system whatever the firewall says; and a machine for
 # security work with no way to capture the screen cannot document anything.
-swaylock
+gtklock
 swayidle
 grim
 # For the portal, to choose what is shared.
