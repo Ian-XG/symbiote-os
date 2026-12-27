@@ -8,31 +8,63 @@ moc=$(command -v moc6 || ls /usr/lib/qt6/libexec/moc)
 work=$(mktemp -d /var/tmp/symbiote-test.XXXXXX)
 other=$(mktemp -d /dev/shm/symbiote-test.XXXXXX)
 trap 'rm -rf -- "$work" "$other"' EXIT
-build() {   # name, headers with signals, sources
-    local name=$1 all=() h
+
+declare -A parts
+all=()
+want() {   # name, headers with signals, sources: compiled once, whoever wants them
+    local name=$1 h s
+    parts[$name]=
     for h in $2; do
-        "$moc" "src/apps/$h.h" -o "$work/$name-$h.cpp"
-        all+=("$work/$name-$h.cpp")
+        s=$work/moc_$(basename "$h" .h).cpp
+        [ -f "$s" ] || "$moc" "src/$h.h" -o "$s"
+        parts[$name]+=" $s"
     done
-    g++ -std=c++17 -fPIC -g -O1 -fsanitize=address,undefined -Wall -Wextra -I. \
-        $(pkg-config --cflags Qt6Core) "tests/$name.cpp" $3 "${all[@]}" \
-        -o "$work/$name" $(pkg-config --libs Qt6Core) -lmpfr -lgmp -lpthread
+    parts[$name]+=" tests/$name.cpp"
+    for s in $3; do parts[$name]+=" src/$s.cpp"; done
+    for s in ${parts[$name]}; do all+=("$s"); done
 }
-build files "FileWork" "src/apps/FileJob.cpp src/apps/FileWork.cpp" & one=$!
-build logic "Scan Sums" "src/apps/Scan.cpp src/apps/Sums.cpp src/apps/Real.cpp" & two=$!
-wait $one; wait $two
-build sheet "" "$(echo src/office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip}.cpp) -lz"
-mkdir "$work/home"
+want files "apps/FileWork" "apps/FileJob apps/FileWork"
+want logic "apps/Scan apps/Sums" "apps/Scan apps/Sums apps/Real"
+want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
+want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
+    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
+names="files logic sheet paper"
+
+object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui)"
+export flags
+for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
+    | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
+for name in $names; do
+    these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
+    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Gui) -lmpfr -lgmp -lpthread -lz &
+done
+wait
+
+mkdir "$work/out"
 as=()
 if [ "$(id -u)" = 0 ]; then
     chmod 755 "$work"
-    chown nobody "$work/home" "$other"
+    chown nobody "$other"
     as=(setpriv --reuid=65534 --regid=65534 --clear-groups)
 fi
-go() {
-    "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$work/home" TMPDIR="$work/home" \
-        ASAN_OPTIONS=detect_leaks=0 timeout 100 "$@"
+go() {   # name, arguments: in a home of its own
+    local home=$work/home-$1
+    mkdir "$home"
+    [ "$(id -u)" != 0 ] || chown nobody "$home"
+    "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
+        ASAN_OPTIONS=detect_leaks=0 timeout 200 "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
-go "$work/logic"
-go "$work/files" "$other"
-go "$work/sheet"
+pids=()
+for name in $names; do
+    if [ "$name" = files ]; then go files "$other" & else go "$name" & fi
+    pids+=($!)
+done
+bad=0 i=0
+for name in $names; do
+    if wait "${pids[$i]}"; then state=passed; else state=FAILED bad=1; fi
+    cat "$work/out/$name"
+    echo "== $name $state"
+    i=$((i + 1))
+done
+exit $bad

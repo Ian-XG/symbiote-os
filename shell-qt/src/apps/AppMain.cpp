@@ -3,6 +3,7 @@
 #include "../office/Deck.h"
 #include "../office/Paper.h"
 #include "../office/SheetGrid.h"
+#include "../office/PaperView.h"
 #include "AppMain.h"
 
 #include "../Lens.h"
@@ -125,6 +126,8 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
     qmlRegisterType<Paper>("Symbiote.Parts", 1, 0, "Paper");
+    qmlRegisterType<PaperView>("Symbiote.Parts", 1, 0, "PaperView");
+    qmlRegisterType<PaperThumb>("Symbiote.Parts", 1, 0, "PaperThumb");
     qmlRegisterType<Book>("Symbiote.Parts", 1, 0, "Book");
     qmlRegisterType<SheetGrid>("Symbiote.Parts", 1, 0, "SheetGrid");
     qmlRegisterType<Deck>("Symbiote.Parts", 1, 0, "Deck");
@@ -177,7 +180,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     // As in main.cpp: lines of "<ms> <js>".
     for (const QString &line : QString::fromUtf8(qgetenv("SYMBIOTE_STEPS")).split('\n', Qt::SkipEmptyParts)) {
         const QString js = line.section(' ', 1);
-        QTimer::singleShot(line.section(' ', 0, 0).toInt(), &app, [w, js] {
+        QTimer::singleShot(line.section(' ', 0, 0).toInt(), Qt::PreciseTimer, &app, [w, js] {
             if (js.startsWith(QLatin1String("shot "))) {
                 w->grabWindow().save(js.mid(5));
                 return;
