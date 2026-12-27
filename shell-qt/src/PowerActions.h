@@ -31,6 +31,18 @@ public:
     {
         QProcess::startDetached(QStringLiteral("symbiote-shot"), {mode});
     }
+    /** What can be done with a picture that was just taken. */
+    Q_INVOKABLE void withPicture(const QString &what, const QString &path)
+    {
+        if (what == QLatin1String("edit"))
+            QProcess::startDetached(QStringLiteral("symbiote-app"), {QStringLiteral("capture"), path});
+        else if (what == QLatin1String("show"))
+            QProcess::startDetached(QStringLiteral("symbiote-app"), {QStringLiteral("files"), QStringLiteral("--select"), path});
+        else if (what == QLatin1String("send"))
+            QProcess::startDetached(QStringLiteral("symbiote-drop"), {path});
+        else if (what == QLatin1String("delete"))
+            QProcess::startDetached(QStringLiteral("gio"), {QStringLiteral("trash"), path});
+    }
 
     Q_INVOKABLE void powerOff() { run(QStringLiteral("poweroff")); }
     Q_INVOKABLE void restart()  { run(QStringLiteral("reboot")); }

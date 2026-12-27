@@ -1,0 +1,18 @@
+Icons of the security tools
+
+These are other people's work and are NOT under this project's dual licence.
+
+They come from Kali Linux's "kali-menu" package, menu-icons/scalable/apps,
+rendered to 128 pixels and otherwise unchanged:
+
+  https://gitlab.com/kalilinux/packages/kali-menu
+  commit 1d4128e645969aa22f6561b7cd63776795a0d4b0
+  Copyright (c) 2012 Kali
+  Licence: GPL-3.0-or-later (/usr/share/common-licenses/GPL-3)
+
+The SVG drawings they were rendered from are at that address. Some tools share
+a drawing: airodump-ng, aireplay-ng and airmon-ng use the one of aircrack-ng,
+mdk4 the one of mdk3, tshark the one of wireshark, and nc the one of netcat.
+
+Names and logos belong to the projects they stand for. Here they mark those
+projects' own programs and nothing else.

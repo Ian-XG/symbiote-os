@@ -150,7 +150,7 @@ Item {
 
             MouseArea { anchors.fill: parent }
 
-            Glass { moves: true; radius: 14; clarity: 0.12 }
+            Glass { moves: true; fleeting: false; radius: 14; clarity: 0.12 }
 
             opacity: dd.open ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Prefs.dur(Theme.durFast) } }

@@ -1,7 +1,12 @@
 #include "ToplevelManager.h"
 
+#include <QAbstractEventDispatcher>
+#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QtGui/qguiapplication_platform.h>
+
+#include <algorithm>
+#include <utility>
 
 #include <wayland-client.h>
 #include "wlr-foreign-toplevel-management-client-protocol.h"
@@ -36,13 +41,15 @@ ToplevelManager::ToplevelManager(QObject *parent) : QObject(parent)
        and at startup only; the periodic pump below never blocks. */
     wl_display_roundtrip_queue(m_display, m_queue);
 
-    connect(&m_pump, &QTimer::timeout, this, [this] {
-        if (m_display && m_queue)
-            wl_display_dispatch_queue_pending(m_display, m_queue);
-    });
-    // Window titles change when a tab changes; four times a second is plenty
-    // and costs nothing when nothing has happened.
-    m_pump.start(250);
+    /* Qt's reader has already sorted our events into the queue by the time it
+       wakes this thread, so they are picked up on the way back to sleep. That
+       is at once; the timer is only a net under it. */
+    connect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
+            this, &ToplevelManager::drain);
+    QDBusConnection::sessionBus().registerObject(QStringLiteral("/windows"), this,
+                                                 QDBusConnection::ExportScriptableSlots);
+    connect(&m_pump, &QTimer::timeout, this, &ToplevelManager::drain);
+    m_pump.start(1000);
 }
 
 ToplevelManager::~ToplevelManager()
@@ -55,6 +62,12 @@ ToplevelManager::~ToplevelManager()
         wl_registry_destroy(m_registry);
     if (m_queue)
         wl_event_queue_destroy(m_queue);
+}
+
+void ToplevelManager::drain()
+{
+    if (m_display && m_queue)
+        wl_display_dispatch_queue_pending(m_display, m_queue);
 }
 
 // ── registry ───────────────────────────────────────────────────────────────
@@ -98,7 +111,10 @@ void ToplevelManager::onToplevel(void *data, zwlr_foreign_toplevel_manager_v1 *,
         ToplevelManager::hClosed,     ToplevelManager::hParent
     };
 
-    self->m_entries.insert(handle, Entry{handle, QString(), QString(), false, false, false});
+    Entry e;
+    e.handle = handle;
+    e.opened = ++self->m_count;
+    self->m_entries.insert(handle, e);
     zwlr_foreign_toplevel_handle_v1_add_listener(handle, &listener, self);
 }
 
@@ -106,6 +122,7 @@ void ToplevelManager::onFinished(void *data, zwlr_foreign_toplevel_manager_v1 *)
 {
     auto *self = static_cast<ToplevelManager *>(data);
     self->m_manager = nullptr;
+    self->m_front = nullptr;
     self->m_entries.clear();
     self->rebuild();
 }
@@ -131,6 +148,7 @@ void ToplevelManager::hState(void *data, zwlr_foreign_toplevel_handle_v1 *h, wl_
     if (it == self->m_entries.end())
         return;
 
+    const bool was = it->activated;
     it->activated = it->minimized = it->maximized = false;
     // The state arrives as a flat array of uint32 enum values.
     const auto *begin = static_cast<const uint32_t *>(state->data);
@@ -143,20 +161,57 @@ void ToplevelManager::hState(void *data, zwlr_foreign_toplevel_handle_v1 *h, wl_
         default: break;
         }
     }
+    if (it->activated && !was)
+        it->arrived = true;
+    if (it->minimized && self->m_front == h)
+        self->m_front = nullptr;
+}
+
+void ToplevelManager::hParent(void *data, zwlr_foreign_toplevel_handle_v1 *h,
+                              zwlr_foreign_toplevel_handle_v1 *parent)
+{
+    auto *self = static_cast<ToplevelManager *>(data);
+    if (auto it = self->m_entries.find(h); it != self->m_entries.end())
+        it->parent = parent;
 }
 
 /* `done` is the compositor saying "that batch of property changes is
    complete". Rebuilding on every individual title or state event instead would
    show the list mid-update. */
-void ToplevelManager::hDone(void *data, zwlr_foreign_toplevel_handle_v1 *)
+void ToplevelManager::hDone(void *data, zwlr_foreign_toplevel_handle_v1 *h)
 {
-    static_cast<ToplevelManager *>(data)->rebuild();
+    auto *self = static_cast<ToplevelManager *>(data);
+    if (auto it = self->m_entries.find(h); it != self->m_entries.end() && it->arrived) {
+        it->arrived = false;
+        /* Our own menus open in a window too when there are others about.
+           What was in front before them still is. */
+        if (nameable(*it)) {
+            it->fronted = ++self->m_count;
+            // A dialogue in front is its window in front.
+            self->m_front = it->parent && self->m_entries.contains(it->parent) ? it->parent : h;
+            self->m_entries[self->m_front].fronted = it->fronted;
+        }
+    }
+    self->rebuild();
+}
+
+bool ToplevelManager::nameable(const Entry &e)
+{
+    // A window with neither a title nor an app id has not finished
+    // announcing itself; showing a blank button helps nobody.
+    return !(e.title.isEmpty() && e.appId.isEmpty())
+           && e.appId != QGuiApplication::desktopFileName();
 }
 
 void ToplevelManager::hClosed(void *data, zwlr_foreign_toplevel_handle_v1 *h)
 {
     auto *self = static_cast<ToplevelManager *>(data);
     self->m_entries.remove(h);
+    if (self->m_front == h)
+        self->m_front = nullptr;
+    for (Entry &e : self->m_entries)
+        if (e.parent == h)
+            e.parent = nullptr;
     zwlr_foreign_toplevel_handle_v1_destroy(h);
     self->rebuild();
 }
@@ -165,12 +220,17 @@ void ToplevelManager::hClosed(void *data, zwlr_foreign_toplevel_handle_v1 *h)
 
 void ToplevelManager::rebuild()
 {
+    QList<Entry> order = m_entries.values();
+    /* As they were opened. Sorted by title, every tab changed in a browser and
+       every command typed in a terminal moved the buttons about. */
+    std::sort(order.begin(), order.end(),
+              [](const Entry &a, const Entry &b) { return a.opened < b.opened; });
+
     QVariantList out;
-    for (auto it = m_entries.constBegin(); it != m_entries.constEnd(); ++it) {
-        const Entry &e = it.value();
-        // A window with neither a title nor an app id has not finished
-        // announcing itself; showing a blank button helps nobody.
-        if (e.title.isEmpty() && e.appId.isEmpty())
+    for (const Entry &e : std::as_const(order)) {
+        if (!nameable(e))
+            continue;
+        if (e.parent && m_entries.contains(e.parent))
             continue;
 
         QVariantMap m;
@@ -179,15 +239,12 @@ void ToplevelManager::rebuild()
         m["key"] = QString::number(reinterpret_cast<quintptr>(e.handle), 16);
         m["title"] = e.title.isEmpty() ? e.appId : e.title;
         m["appId"] = e.appId;
-        m["activated"] = e.activated;
+        m["activated"] = e.handle == m_front;
         m["minimized"] = e.minimized;
+        m["maximized"] = e.maximized;
+        m["fronted"] = e.fronted;
         out.append(m);
     }
-
-    std::sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap()["title"].toString().localeAwareCompare(
-                   b.toMap()["title"].toString()) < 0;
-    });
 
     if (out == m_windows)
         return;
@@ -195,11 +252,18 @@ void ToplevelManager::rebuild()
     emit changed();
 }
 
-void ToplevelManager::activate(const QString &key)
+zwlr_foreign_toplevel_handle_v1 *ToplevelManager::handleOf(const QString &key) const
 {
     bool ok = false;
     auto *h = reinterpret_cast<zwlr_foreign_toplevel_handle_v1 *>(key.toULongLong(&ok, 16));
-    if (!ok || !m_entries.contains(h) || !m_seat)
+    // Looked up, never trusted: the window may have gone since the list was drawn.
+    return ok && m_entries.contains(h) ? h : nullptr;
+}
+
+void ToplevelManager::activate(const QString &key)
+{
+    auto *h = handleOf(key);
+    if (!h || !m_seat)
         return;
     /* Unminimise first: activating a minimised window on labwc raises it
        without restoring it, which looks like the click did nothing. */
@@ -211,9 +275,8 @@ void ToplevelManager::activate(const QString &key)
 
 void ToplevelManager::closeWindow(const QString &key)
 {
-    bool ok = false;
-    auto *h = reinterpret_cast<zwlr_foreign_toplevel_handle_v1 *>(key.toULongLong(&ok, 16));
-    if (!ok || !m_entries.contains(h))
+    auto *h = handleOf(key);
+    if (!h)
         return;
     zwlr_foreign_toplevel_handle_v1_close(h);
     wl_display_flush(m_display);
@@ -221,10 +284,61 @@ void ToplevelManager::closeWindow(const QString &key)
 
 void ToplevelManager::minimize(const QString &key)
 {
-    bool ok = false;
-    auto *h = reinterpret_cast<zwlr_foreign_toplevel_handle_v1 *>(key.toULongLong(&ok, 16));
-    if (!ok || !m_entries.contains(h))
+    auto *h = handleOf(key);
+    if (!h)
         return;
     zwlr_foreign_toplevel_handle_v1_set_minimized(h);
+    wl_display_flush(m_display);
+}
+
+void ToplevelManager::toggleMaximized(const QString &key)
+{
+    auto *h = handleOf(key);
+    if (!h)
+        return;
+    if (m_entries[h].maximized)
+        zwlr_foreign_toplevel_handle_v1_unset_maximized(h);
+    else
+        zwlr_foreign_toplevel_handle_v1_set_maximized(h);
+    activate(key);
+}
+
+void ToplevelManager::leaveFront()
+{
+    if (!m_front)
+        return;
+    m_front = nullptr;
+    rebuild();
+}
+
+void ToplevelManager::Press(int number)
+{
+    emit numberPressed(number);
+}
+
+void ToplevelManager::Open(const QString &what)
+{
+    emit asked(what);
+}
+
+void ToplevelManager::ShowDesktop()
+{
+    QList<zwlr_foreign_toplevel_handle_v1 *> up;
+    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it)
+        if (!it->minimized && !it->parent && nameable(*it))
+            up << it.key();
+    if (up.isEmpty()) {
+        const auto away = std::exchange(m_away, {});
+        for (auto *h : away)
+            if (m_entries.contains(h))      // or it has been closed since
+                activate(QString::number(quintptr(h), 16));
+        return;
+    }
+    std::sort(up.begin(), up.end(), [this](auto *a, auto *b) {
+        return m_entries[a].fronted < m_entries[b].fronted;
+    });
+    m_away = up;
+    for (auto *h : std::as_const(up))
+        zwlr_foreign_toplevel_handle_v1_set_minimized(h);
     wl_display_flush(m_display);
 }

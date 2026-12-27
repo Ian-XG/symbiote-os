@@ -16,7 +16,11 @@ Item {
     Item {
         id: scene
         anchors.fill: parent
-        visible: !Fx.rich
+
+        // What stands still, and what is photographed for the glass.
+        Item {
+        id: still
+        anchors.fill: parent
 
         Rectangle { anchors.fill: parent; color: Fx.rich ? "#ffffff" : Theme.bgVoid }
 
@@ -63,6 +67,13 @@ Item {
                 function onCentreYChanged() { lines.requestPaint() }
             }
         }
+
+        Spider {
+            id: spider
+            anchors.fill: parent
+            shown: Prefs.spider
+        }
+        }
         Image {
             visible: !Fx.rich && Prefs.scanline && Prefs.grain > 0
             source: "qrc:/assets/static" + Theme.night + ".png"
@@ -94,17 +105,14 @@ Item {
                 color: "#000000"
             }
         }
-
-        Spider {
-            id: spider
-            anchors.fill: parent
-            visible: Prefs.spider
-        }
     }
 
     ShaderEffectSource {
         id: sceneTexture
         sourceItem: Fx.rich ? scene : null
+        /* Kept off the screen this way and not with `visible: false`, which
+           everything inside the scene would inherit. */
+        hideSource: true
         live: true
         mipmap: true
         smooth: true
@@ -143,6 +151,29 @@ Item {
         visible: false
         width: 1; height: 1
         Component.onCompleted: Fx.ground = groundTexture
+    }
+
+    /* Without shaders the glass bends a photograph of this. Taken again when the
+       picture is another; the spider's breathing is not worth one. */
+    Timer {
+        id: photograph
+        interval: 350
+        running: !Fx.rich
+        onTriggered: still.grabToImage(function (shot) { Photos.setDesk(shot.image) },
+                                       Qt.size(root.width, root.height))
+    }
+    Connections {
+        target: Prefs
+        enabled: !Fx.rich
+        function onDarkChanged() { photograph.restart() }
+        function onTextureChanged() { photograph.restart() }
+        function onScanlineChanged() { photograph.restart() }
+        function onSpiderChanged() { photograph.restart() }
+    }
+    Connections {
+        target: Fx
+        enabled: !Fx.rich
+        function onAreaChanged() { photograph.restart() }
     }
 
     Connections {

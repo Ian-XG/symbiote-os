@@ -52,6 +52,13 @@ jobs:
               fi
               echo "QT SHELL OK: $(du -h /tmp/build/symbiote-shell-qt | cut -f1)"'
 
+      # What the apps do to files, and the sums they do. Real files in a
+      # temporary folder, as an ordinary user, with the sanitizers on.
+      - name: Test the apps
+        run: |
+          docker run --rm -v "$PWD":/build -w /build symbiote-build \
+            bash -euo pipefail -c 'bash shell-qt/tests/run.sh'
+
       # The screenshots in the README are generated, not drawn. Rendering them
       # on every change is how a layout bug gets noticed by a person looking at
       # a picture rather than by somebody booting a VM.
@@ -71,6 +78,17 @@ jobs:
                 SYMBIOTE_SHOT_DELAY=2500 \
                   timeout 60 /tmp/build/symbiote-shell-qt >/dev/null 2>&1 || true
                 test -f "/build/shots/$name.png" || { echo "no shot for ${open:-desktop}"; exit 1; }
+              done
+              for app in files editor writer sheet slides pictures monitor calculator scan; do
+                QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+                SYMBIOTE_SCALE=1 SYMBIOTE_SHOT="/build/shots/app-$app.png" \
+                SYMBIOTE_SHOT_DELAY=3000 \
+                  timeout 60 /tmp/build/symbiote-shell-qt --app $app >/tmp/app.log 2>&1 || true
+                cat /tmp/app.log
+                if grep -qE "failed to load|is not a type|Cannot assign|unavailable|ReferenceError|TypeError|is not defined" /tmp/app.log; then
+                  echo "APP $app: QML ERRORS"; exit 1
+                fi
+                test -f "/build/shots/app-$app.png" || { echo "no shot for $app"; exit 1; }
               done
               ls -la /build/shots'
 

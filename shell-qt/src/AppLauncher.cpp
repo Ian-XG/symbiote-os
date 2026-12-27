@@ -8,6 +8,11 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QSet>
+#include <QUrl>
+
+#include <csignal>
+#include <fcntl.h>
+#include <unistd.h>
 
 /* How long an application may take to put something on screen before the shell
    stops claiming it is still starting. Generous on purpose: reporting
@@ -20,19 +25,26 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
     m_catalog = {
         // Built into the shell: no binary, so nothing to look for on PATH.
         {"settings", {"", {}}},
-        {"files",    {"nautilus", {"--new-window"}}},
+        {"files",    {"symbiote-app", {"files"}}},
         /* Our own launcher, not Debian's. Theirs calls xhost, which is not
            installed, then pkexec, which strips the Wayland environment
            Calamares needs -- it opened no window at all. */
         {"install",  {"symbiote-install", {}}},
         {"terminal", {"foot", {}}},
         {"browser",  {"firefox", {}}},
-        {"trash",    {"nautilus", {"trash:///"}}},
+        {"trash",    {"symbiote-app", {"files", "trash:"}}},
         // CLI tools open inside a terminal that stays after the command exits,
         // rather than flashing a window and vanishing.
-        {"nmap",     {"foot", {"-T", "Network Scan", "sh", "-c", "nmap --help; exec ${SHELL:-sh}"}}},
-        {"vuln",     {"foot", {"-T", "Vuln Scanner", "sh", "-c", "lynis show help 2>&1 | head -20; exec ${SHELL:-sh}"}}},
-        {"monitor",  {"foot", {"-T", "Monitor", "sh", "-c", "exec top"}}},
+        {"nmap",     {"foot", {"-T", "nmap", "sh", "-c", "nmap --help; exec ${SHELL:-sh}"}}},
+        {"vuln",     {"foot", {"-T", "Lynis", "sh", "-c", "lynis show help 2>&1 | head -20; exec ${SHELL:-sh}"}}},
+        {"monitor",  {"symbiote-app", {"monitor"}}},
+        {"editor",     {"symbiote-app", {"editor"}}},
+        {"pictures",   {"symbiote-app", {"pictures"}}},
+        {"calculator", {"symbiote-app", {"calculator"}}},
+        {"scan",       {"symbiote-app", {"scan"}}},
+        {"writer", {"symbiote-app", {"writer"}}},
+        {"sheet", {"symbiote-app", {"sheet"}}},
+        {"slides", {"symbiote-app", {"slides"}}},
         /* Ollama has no interface of its own; the terminal client is the
            interface. Listing the models first turns an empty prompt into
            something you can act on. */
@@ -47,11 +59,37 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
            flash past and the window would vanish. */
         {"pentai",   {"foot", {"-T", "PentAI", "sh", "-c",
                                "pentai; echo; echo '[PentAI exited]'; exec ${SHELL:-sh}"}}},
+        {"hermes",   {"foot", {"-T", "Hermes", "sh", "-c",
+                               "hermes; echo; echo '[Hermes exited]'; exec ${SHELL:-sh}"}}},
         {"firewall", {"foot", {"-T", "Firewall", "sh", "-c", "nft list ruleset 2>&1 | head -40; exec ${SHELL:-sh}"}}},
     };
 
+    // A window's own name, for the programs with a tile of the shell's own.
+    for (const auto &[window, id] : std::initializer_list<std::pair<const char *, const char *>>{
+             {"foot", "terminal"}, {"footclient", "terminal"},
+             {"org.codeberg.dnkl.foot", "terminal"},
+             {"firefox", "browser"}, {"firefox-esr", "browser"}, {"navigator", "browser"},
+             {"calamares", "install"}, {"io.calamares.calamares", "install"},
+             {"symbiote.files", "files"}, {"symbiote.editor", "editor"},
+             {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
+             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"},
+             {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"}})
+        m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
+
     scanDesktopEntries();
     scanCommandLineTools();
+
+    /* What programs print goes to files in memory. One that never stops
+       talking must not fill it. */
+    auto *sweep = new QTimer(this);
+    connect(sweep, &QTimer::timeout, this, [this] {
+        for (const QString &id : m_open.uniqueKeys()) {
+            const QString log = logFor(id);
+            if (QFileInfo(log).size() > 1024 * 1024)
+                QFile::resize(log, 0);
+        }
+    });
+    sweep->start(60000);
 }
 
 /* ── how the launcher decides what something is ────────────────────────────
@@ -60,15 +98,14 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
  *
  * `kind` is "app" or "tool": is this something you use, or something you point
  * at a target? A launcher that mixes a text editor in with a password cracker
- * on one alphabetical wall makes both harder to find, which is why Kali splits
- * its menu the same way.
+ * on one alphabetical wall makes both harder to find.
  *
  * `category` is where a tool sits within that: what job it does, not what it is
  * called. An operator looking for a way to see traffic on the wire does not
  * know in advance whether this machine has tcpdump, tshark or both.
  *
  * The categories are the phases of an attack, in the order one happens, with
- * the names MITRE ATT&CK gives them. Kali moved its own menu to the same names.
+ * the names MITRE ATT&CK gives them.
  * Filing by kind of program ("web", "database") asks the operator to know what
  * a tool is before they can find it; filing by phase only asks what they are
  * trying to do next.
@@ -193,10 +230,9 @@ QString toolCategory(const QString &bin, const QString &categories, const QStrin
 
 /* Find a real icon file for an application.
  *
- * The shell's own furniture — settings, trash, power, the session — stays
- * drawn on the shell's own pixel grid. Third-party applications get their own
- * icon, because a wall of identical outlines tells you nothing about which one
- * is Firefox.
+ * What the system brings itself — files, terminal, settings, power — is drawn
+ * on the shell's own pixel grid. Everybody else's program keeps the icon it is
+ * known by, in its own colours: nobody has to learn a new sign for Wireshark.
  *
  * A deliberately small XDG icon lookup: the themes in preference order, then
  * the sizes, then the legacy pixmaps directory. PNG before SVG, since PNG
@@ -248,6 +284,12 @@ QString AppLauncher::findIcon(const QString &name) const
         if (QFile::exists(path))
             return path;
     }
+
+    /* The hacking tools. Hardly any of them installs an icon, so these come
+       with the system; see the README beside them for whose they are. */
+    const QString ours = QStringLiteral("/usr/share/symbiote/tool-icons/%1.png").arg(name);
+    if (QFile::exists(ours))
+        return ours;
 
     return QString();
 }
@@ -337,6 +379,7 @@ void AppLauncher::scanDesktopEntries()
         QStringLiteral("nautilus --new-window"), QStringLiteral("nautilus"),
         QStringLiteral("foot"), QStringLiteral("firefox"), QStringLiteral("firefox-esr"),
         QStringLiteral("symbiote-install"), QStringLiteral("foot -T PentAI pentai"),
+        QStringLiteral("foot -T Hermes hermes"),
     };
 
     QSet<QString> seen;
@@ -348,7 +391,7 @@ void AppLauncher::scanDesktopEntries()
             if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
                 continue;
 
-            QString name, exec, categories, iconName, keywords, generic;
+            QString name, exec, categories, iconName, keywords, generic, wmClass;
             bool hidden = false, inDesktopEntry = false;
 
             /* The desktop-entry ID, which is what precedence and de-duplication
@@ -385,6 +428,8 @@ void AppLauncher::scanDesktopEntries()
                     keywords = line.mid(9);
                 else if (line.startsWith(QLatin1String("GenericName=")) && generic.isEmpty())
                     generic = line.mid(12);
+                else if (line.startsWith(QLatin1String("StartupWMClass=")))
+                    wmClass = line.mid(15);
                 else if (line == QLatin1String("NoDisplay=true")
                          || line == QLatin1String("Hidden=true"))
                     hidden = true;
@@ -393,7 +438,20 @@ void AppLauncher::scanDesktopEntries()
                     hidden = true;
             }
 
+            /* Its windows are its own whether or not it is listed. The first
+               to claim a name keeps it, so an override wins here too. */
+            const auto claim = [this](const QString &window, const QVariantMap &row) {
+                if (!window.isEmpty() && !m_byWindow.contains(window.toLower()))
+                    m_byWindow.insert(window.toLower(), row);
+            };
+
             if (hidden) {
+                if (!name.isEmpty()) {
+                    const QVariantMap row{{"id", QStringLiteral("window:") + id}, {"title", name},
+                                          {"icon", findIcon(iconName)}, {"glyph", QStringLiteral("app")}};
+                    claim(wmClass, row);
+                    claim(id, row);
+                }
                 /* Claim the ID anyway. An override whose entire content is
                    NoDisplay=true exists to bury the system entry, and letting
                    the system copy through afterwards would defeat it. */
@@ -417,7 +475,7 @@ void AppLauncher::scanDesktopEntries()
                 continue;
 
             seen.insert(id);
-            if (builtIn.contains(exec.section(QLatin1Char('/'), -1)))
+            if (builtIn.contains(exec.section(QLatin1Char('/'), -1)) || bin == QLatin1String("symbiote-app"))
                 continue;
 
             QVariantMap row;
@@ -429,7 +487,7 @@ void AppLauncher::scanDesktopEntries()
             /* Everything the filter may match on besides the name, flattened
                into one string. Semicolons are separators in a desktop entry;
                spaces here so a search for one word does not have to know it. */
-            row["search"] = (keywords + QLatin1Char(';') + generic + QLatin1Char(';') + bin)
+            row["search"] = QString(keywords + QLatin1Char(';') + generic + QLatin1Char(';') + bin)
                                 .replace(QLatin1Char(';'), QLatin1Char(' ')).simplified();
             row["glyph"] = glyphFor(bin, categories, name);
             // Empty when the theme has nothing: QML falls back to the glyph.
@@ -441,6 +499,9 @@ void AppLauncher::scanDesktopEntries()
             row["category"] = cat;
 
             m_discovered.append(row);
+            claim(wmClass, row);
+            claim(id, row);
+            claim(bin.section(QLatin1Char('/'), -1), row);
         }
     }
 
@@ -664,84 +725,52 @@ QStringList AppLauncher::categoryOrder() const
     return out;
 }
 
+/* The name a terminal opened for a tool gives its window, so that the taskbar
+   shows sqlmap and not one more terminal. "cli:sqlmap" -> "symbiote.cli.sqlmap". */
+static QString windowNameFor(const QString &id)
+{
+    QString n = id;
+    n.replace(QLatin1Char(':'), QLatin1Char('.'));
+    return QStringLiteral("symbiote.") + n;
+}
+
 void AppLauncher::launchInTerminal(const QString &id, const QString &title,
                                    const QString &probe)
 {
-    if (!m_forceNew && m_open.contains(id))
-        return;
-
     /* The shell stays after the command exits. A tool that prints its usage
        and vanishes is worse than useless: the window flashes and the operator
        is left wondering whether anything ran at all. */
     const QString script = probe.isEmpty()
         ? QStringLiteral("exec ${SHELL:-sh}")
         : QStringLiteral("%1; echo; exec ${SHELL:-sh}").arg(probe);
-
-    auto *p = new QProcess(this);
-    auto env = QProcessEnvironment::systemEnvironment();
-    env.insert("GDK_BACKEND", "wayland");
-    env.insert("QT_QPA_PLATFORM", "wayland");
-    p->setProcessEnvironment(env);
-    p->setProcessChannelMode(QProcess::SeparateChannels);
-
-    connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this, id, p](int, QProcess::ExitStatus) {
-        m_open.remove(id, p);
-        if (!m_open.contains(id))
-            m_starting.remove(id);
-        p->deleteLater();
-        emit openChanged();
-    });
-
-    p->start(QStringLiteral("foot"),
-             {QStringLiteral("-T"), title, QStringLiteral("sh"),
-              QStringLiteral("-c"), script});
-    m_open.insert(id, p);
-
-    m_starting.insert(id);
-    QTimer::singleShot(STARTING_GRACE_MS, this, [this, id] {
-        if (m_starting.remove(id))
-            emit openChanged();
-    });
-    emit openChanged();
+    start(id, title, QStringLiteral("foot"),
+          {QStringLiteral("-a"), windowNameFor(id), QStringLiteral("-T"), title,
+           QStringLiteral("sh"), QStringLiteral("-c"), script});
 }
 
 void AppLauncher::launchCommand(const QString &id, const QString &exec)
 {
-    const QStringList parts = exec.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    /* Split as the desktop entry specification says: a quoted argument is one
+       argument. Splitting at every space broke any entry with a path or a
+       title in quotation marks. */
+    QStringList parts = QProcess::splitCommand(exec);
     if (parts.isEmpty())
         return;
-    if (!m_forceNew && m_open.contains(id))
-        return;
-
-    auto *p = new QProcess(this);
-    auto env = QProcessEnvironment::systemEnvironment();
-    env.insert("GDK_BACKEND", "wayland");
-    env.insert("QT_QPA_PLATFORM", "wayland");
-    p->setProcessEnvironment(env);
-    p->setProcessChannelMode(QProcess::SeparateChannels);
-
-    connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this, id, p](int, QProcess::ExitStatus) {
-        m_open.remove(id, p);
-        if (!m_open.contains(id))
-            m_starting.remove(id);
-        p->deleteLater();
-        emit openChanged();
-    });
-
-    p->start(parts.first(), parts.mid(1));
-    m_open.insert(id, p);
-
-    m_starting.insert(id);
-    QTimer::singleShot(STARTING_GRACE_MS, this, [this, id] {
-        if (m_starting.remove(id))
-            emit openChanged();
-    });
-    emit openChanged();
+    const QString name = entry(id).value("title", id.section(QLatin1Char(':'), -1)).toString();
+    const QString program = parts.takeFirst();
+    if (program == QLatin1String("foot") && !parts.contains(QLatin1String("-a")))
+        parts = QStringList{QStringLiteral("-a"), windowNameFor(id)} + parts;
+    start(id, name, program, parts);
 }
 
-
+QVariantMap AppLauncher::entry(const QString &id) const
+{
+    for (const QVariantList *list : {&m_tools, &m_discovered})
+        for (const QVariant &row : *list)
+            if (row.toMap().value("id") == id)
+                return row.toMap();
+    return {};
+}
 
 bool AppLauncher::isInstalled(const QString &id) const
 {
@@ -756,17 +785,45 @@ bool AppLauncher::isInstalled(const QString &id) const
 void AppLauncher::launch(const QString &id)
 {
     if (!m_catalog.contains(id)) {
-        m_lastError = QStringLiteral("Unknown app: %1").arg(id);
-        emit errorChanged();
+        complain(QStringLiteral("Unknown app: %1").arg(id));
         return;
     }
+    const Entry &e = m_catalog[id];
+    QStringList args = e.args;
+    if (e.cmd == QLatin1String("foot") && id != QLatin1String("terminal"))
+        args = QStringList{QStringLiteral("-a"), windowNameFor(id)} + args;
+    QString name = id;
+    name[0] = name[0].toUpper();
+    start(id, name, e.cmd, args);
+}
+
+// ── starting, and what happens afterwards ──────────────────────────────────
+
+QString AppLauncher::logFor(const QString &id)
+{
+    QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (dir.isEmpty())
+        dir = QDir::tempPath();
+    dir += QStringLiteral("/symbiote-apps");
+    QDir().mkpath(dir);
+    QString safe = id;
+    safe.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.-]")), QStringLiteral("_"));
+    return dir + QLatin1Char('/') + safe + QStringLiteral(".log");
+}
+
+void AppLauncher::complain(const QString &why)
+{
+    m_lastError = why;
+    emit errorChanged();
+}
+
+void AppLauncher::start(const QString &id, const QString &name, const QString &program,
+                        const QStringList &args)
+{
     if (!m_forceNew && m_open.contains(id))
         return;
-
-    const Entry &e = m_catalog[id];
-    if (QStandardPaths::findExecutable(e.cmd).isEmpty()) {
-        m_lastError = QStringLiteral("%1 is not installed").arg(e.cmd);
-        emit errorChanged();
+    if (QStandardPaths::findExecutable(program).isEmpty()) {
+        complain(QStringLiteral("%1 is not installed").arg(program));
         return;
     }
 
@@ -775,74 +832,166 @@ void AppLauncher::launch(const QString &id)
     env.insert("GDK_BACKEND", "wayland");
     env.insert("QT_QPA_PLATFORM", "wayland");
     p->setProcessEnvironment(env);
-    p->setProcessChannelMode(QProcess::SeparateChannels);
 
-    connect(p, &QProcess::errorOccurred, this, [this, id, p](QProcess::ProcessError) {
+    /* To a file; see the top of AppLauncher.h. Added to and not begun again
+       while another copy is writing to it. */
+    const QString log = logFor(id);
+    p->setStandardInputFile(QProcess::nullDevice());
+    p->setStandardOutputFile(log, m_open.contains(id) ? QIODevice::Append : QIODevice::Truncate);
+    p->setStandardErrorFile(log, QIODevice::Append);
+
+    p->setChildProcessModifier([] {
+        ::setsid();
+        /* When memory runs out the kernel picks something to kill. It should
+           be one program, never the desktop with everything on it. */
+        const int fd = ::open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            if (::write(fd, "300", 3) < 0) { /* not allowed: as before, then */ }
+            ::close(fd);
+        }
+    });
+
+    connect(p, &QProcess::errorOccurred, this, [this, id, name, p](QProcess::ProcessError e) {
+        // Every other kind also arrives as finished(), which knows more.
+        if (e != QProcess::FailedToStart)
+            return;
         /* "execve: Input/output error" means the kernel could not read the
            program off the disk. On a live image that is the medium failing,
            not the application — the desktop keeps running because it is
            already in memory, and only new launches die. Saying so is the
            difference between a diagnosis and a riddle. */
         const QString why = p->errorString();
-        m_lastError = why.contains(QLatin1String("Input/output error"))
-            ? QStringLiteral("%1 could not be read from the boot medium. "
-                             "The USB stick is failing or was flashed "
-                             "incompletely — reflash it, ideally on another "
-                             "stick.").arg(id)
-            : QStringLiteral("%1: %2").arg(id, why);
-        m_open.remove(id, p);
-        if (!m_open.contains(id))
-            m_starting.remove(id);
-        emit errorChanged();
-        emit openChanged();
-    });
-
-    connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this, id, p](int code, QProcess::ExitStatus) {
-        // Dying immediately means it never really started; a later exit is the
-        // user closing the window, which is not a failure.
-        if (code != 0 && p->property("startedAt").toLongLong()
-                + 5000 > QDateTime::currentMSecsSinceEpoch()) {
-            /* Warnings are not failures. foot writes "compositor does not
-               implement the XDG toplevel icon protocol" and "slave exited with
-               signal 1 (Hangup)" on an ordinary close, and both were being
-               raised as a red banner across the desktop. Keep only lines that
-               are not self-declared warnings; if nothing is left, the process
-               had nothing to complain about worth showing. */
-            const QString raw = QString::fromUtf8(p->readAllStandardError()).trimmed();
-            QStringList real;
-            const QStringList lines = raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-            for (const QString &line : lines) {
-                const QString l = line.trimmed();
-                if (l.contains(QLatin1String("warn:"), Qt::CaseInsensitive)
-                    || l.startsWith(QLatin1String("Warning"), Qt::CaseInsensitive)
-                    || l.startsWith(QLatin1String("WARNING"))) {
-                    continue;
-                }
-                real << l;
-            }
-            if (!real.isEmpty()) {
-                m_lastError = QStringLiteral("%1: %2").arg(id, real.last());
-                emit errorChanged();
-            }
-        }
         m_open.remove(id, p);
         if (!m_open.contains(id))
             m_starting.remove(id);
         p->deleteLater();
+        complain(why.contains(QLatin1String("Input/output error"))
+            ? QStringLiteral("%1 could not be read from the boot medium. "
+                             "The USB stick is failing or was flashed "
+                             "incompletely — reflash it, ideally on another "
+                             "stick.").arg(name)
+            : QStringLiteral("%1: %2").arg(name, why));
         emit openChanged();
+    });
+    connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, id, name, p](int code, QProcess::ExitStatus how) {
+        ended(p, id, name, code, how == QProcess::CrashExit);
     });
 
     p->setProperty("startedAt", QDateTime::currentMSecsSinceEpoch());
-    p->start(e.cmd, e.args);
     m_open.insert(id, p);
-
     m_starting.insert(id);
-    QTimer::singleShot(STARTING_GRACE_MS, this, [this, id] {
-        if (m_starting.remove(id))
-            emit openChanged();
-    });
+    p->start(program, args);
+
+    QTimer::singleShot(STARTING_GRACE_MS, this, [this, id] { appeared(id); });
     emit openChanged();
+}
+
+void AppLauncher::appeared(const QString &id)
+{
+    if (m_starting.remove(id))
+        emit openChanged();
+}
+
+static bool memoryIsShort()
+{
+    QFile f(QStringLiteral("/proc/meminfo"));
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    double total = 0, left = 0;
+    for (const QByteArray &line : f.readAll().split('\n')) {
+        const double v = line.simplified().split(' ').value(1).toDouble();
+        if (line.startsWith("MemTotal:")) total = v;
+        if (line.startsWith("MemAvailable:")) left = v;
+    }
+    return total > 0 && left / total < 0.12;
+}
+
+void AppLauncher::ended(QProcess *p, const QString &id, const QString &name, int code,
+                        bool killed)
+{
+    const bool asked = p->property("closing").toBool();
+    m_open.remove(id, p);
+    if (!m_open.contains(id))
+        m_starting.remove(id);
+    p->deleteLater();
+    emit openChanged();
+    if (asked)
+        return;             // closed from the taskbar, which is not a crash
+
+    if (killed) {
+        // For a program stopped by a signal, `code` is the signal.
+        if (code == SIGKILL || code == SIGTERM) {
+            if (memoryIsShort())
+                complain(QStringLiteral("%1 was closed because the memory ran out").arg(name));
+        } else if (code != SIGHUP && code != SIGINT) {
+            complain(QStringLiteral("%1 stopped unexpectedly. Open it again to carry on.").arg(name));
+        }
+        return;
+    }
+
+    // Dying immediately means it never really started; a later exit is the
+    // user closing the window, which is not a failure.
+    if (code == 0 || p->property("startedAt").toLongLong() + 5000
+                         <= QDateTime::currentMSecsSinceEpoch())
+        return;
+    /* Warnings are not failures. foot writes "compositor does not
+       implement the XDG toplevel icon protocol" and "slave exited with
+       signal 1 (Hangup)" on an ordinary close, and both were being
+       raised as a red banner across the desktop. Keep only lines that
+       are not self-declared warnings; if nothing is left, the process
+       had nothing to complain about worth showing. */
+    QFile f(logFor(id));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    f.seek(qMax<qint64>(0, f.size() - 8192));
+    QString last;
+    for (const QByteArray &line : f.readAll().split('\n')) {
+        const QString l = QString::fromUtf8(line).trimmed();
+        if (!l.isEmpty() && !l.contains(QLatin1String("warn"), Qt::CaseInsensitive)
+            && !l.contains(QLatin1String("info:")))
+            last = l.left(200);
+    }
+    if (!last.isEmpty())
+        complain(QStringLiteral("%1: %2").arg(name, last));
+}
+
+AppLauncher::~AppLauncher()
+{
+    /* Let go of them. The destructor of a QProcess kills what it started, and
+       the shell going away is no reason for a browser to. */
+    for (QProcess *p : std::as_const(m_open)) {
+        p->disconnect(this);
+        p->setParent(nullptr);
+    }
+}
+
+QVariantMap AppLauncher::describeWindow(const QString &appId) const
+{
+    const QString key = appId.toLower();
+    if (key.startsWith(QLatin1String("symbiote."))) {
+        QString id = appId.mid(9);
+        if (id.startsWith(QLatin1String("cli.")) || id.startsWith(QLatin1String("xdg.")))
+            id[3] = QLatin1Char(':');
+        const QVariantMap row = entry(id);
+        if (!row.isEmpty())
+            return row;
+        if (m_catalog.contains(id))
+            return {{"id", id}};
+    }
+    if (const auto it = m_byWindow.constFind(key); it != m_byWindow.constEnd())
+        return *it;
+    /* "org.example.Something" is mostly filed under its last part, and a
+       program that never set a name goes by that of its binary. */
+    if (const auto it = m_byWindow.constFind(key.section(QLatin1Char('.'), -1));
+        it != m_byWindow.constEnd())
+        return *it;
+    QString name = appId.section(QLatin1Char('.'), -1);
+    if (!name.isEmpty())
+        name[0] = name[0].toUpper();
+    QString icon = findIcon(appId);
+    return {{"id", QStringLiteral("window:") + appId}, {"title", name},
+            {"icon", icon.isEmpty() ? findIcon(key) : icon}, {"glyph", QStringLiteral("app")}};
 }
 
 QStringList AppLauncher::openIds() const
@@ -871,6 +1020,24 @@ void AppLauncher::launchNew(const QString &id)
     m_forceNew = false;
 }
 
+void AppLauncher::launchEntry(const QString &id)
+{
+    /* Whoever asks has already looked for a window to raise. A process without
+       one is a program still closing down, or one that hands its windows to an
+       older copy, and neither is a reason to do nothing. */
+    m_forceNew = true;
+    launchCommand(id, entry(id).value("exec").toString());
+    m_forceNew = false;
+}
+
+void AppLauncher::launchTool(const QString &id)
+{
+    const QVariantMap row = entry(id);
+    m_forceNew = true;
+    launchInTerminal(id, row.value("title").toString(), row.value("probe").toString());
+    m_forceNew = false;
+}
+
 void AppLauncher::close(const QString &id)
 {
     if (!m_open.contains(id))
@@ -879,6 +1046,7 @@ void AppLauncher::close(const QString &id)
        for a key, which is the window the operator most likely just opened and
        meant to close. */
     QProcess *p = m_open.value(id);
+    p->setProperty("closing", true);
     p->terminate();                 // SIGTERM so the app can save
     QTimer::singleShot(3000, p, [p] {
         if (p->state() != QProcess::NotRunning)

@@ -1,0 +1,19 @@
+#!/bin/sh
+# One of the desktop's own apps, in a window of its own:
+#
+#   symbiote-app files [--select] [PATH...]
+#   symbiote-app editor|pictures [FILE...]
+#   symbiote-app monitor|calculator
+#   symbiote-app scan [TARGET]
+#   symbiote-app capture [PICTURE]
+#   symbiote-app writer|sheet|slides [FILE]
+#
+# The same program as the desktop, in a process of its own: if one falls over,
+# neither the desktop nor the others notice.
+BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
+
+# Drawn the way the desktop is: with the GPU where it works, and without where
+# the session has found that it does not. symbiote-session decides that, and
+# leaves it in the environment.
+unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS
+exec "$BIN" --app "$@"

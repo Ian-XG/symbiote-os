@@ -28,5 +28,14 @@ unchanged from the wlroots 0.17.1 source. sha256 begins `27eb8803b65cfa75`.
 
 Night shift and the blue light filter are set with it. See `src/NightLight.h`.
 
+## wlr-data-control-unstable-v1.xml
+
+Same project, MIT-style licence in the file (© 2018 Simon Ser, © 2019 Ivan
+Molodetskikh), taken unchanged from the wl-clipboard 2.2.1 source. sha256
+begins `5ac39552975b28d0`.
+
+What has been copied is read and offered again with it. See
+`src/ClipboardService.h`.
+
 Not hand-written. A protocol XML with a wrong opcode does not fail to build,
 it fails at runtime by killing the client with a protocol error.

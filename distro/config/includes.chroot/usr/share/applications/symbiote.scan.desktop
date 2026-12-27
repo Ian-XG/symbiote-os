@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Scan
+Comment=Find machines and open ports with nmap
+Exec=symbiote-app scan
+Icon=network-workgroup
+Terminal=false
+Categories=Network;Security;
+StartupWMClass=symbiote.scan

@@ -34,9 +34,6 @@ reimplemented here.
 you own or have written permission to test. The software does not and cannot
 know what you are authorised to touch.
 
-The visual design originates in a Claude Design project (`../symbiote-os-design`);
-this repository turns it into an operating system that boots.
-
 ## What it looks like
 
 Black on white from the boot menu to the lock screen. No colour carries a
@@ -45,16 +42,16 @@ meaning anywhere: what needs attention is printed white on black.
 | | |
 | --- | --- |
 | ![Applications](docs/img/launcher.png) | ![Tools](docs/img/tools.png) |
-| Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack, as Kali's menu is. |
+| Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack. |
 | ![Settings](docs/img/settings.png) | ![Taskbar](docs/img/taskbar.png) |
-| Twelve sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
+| Thirteen sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
 | ![Windows](docs/img/windows.png) | ![Dock](docs/img/dock.png) |
 | Every window has the same title bar and the same three buttons. | On the side it is a slim dock — a strip of icons, not a sideways taskbar. |
 
-The first screenshot is drawn with shaders: the glass bends the scan lines
-behind it and the static moves. The rest are what a machine without a GPU
-draws — the same layout, with translucent panels and a still picture. The shell
-picks by itself, and Settings → Appearance → Effects overrules it.
+Drawn with shaders: the glass bends the scan lines behind it and the static
+moves. The picture with the two windows is what a machine without a GPU draws:
+the same layout, with translucent panels and a still picture. The shell picks by
+itself, and Settings → Appearance → Effects overrules it.
 
 The screenshots are taken in a build container, so the applications listed are
 the container's, and the tools drawer is shown as it is with the image's
@@ -66,8 +63,8 @@ A launcher that puts a text editor and a password cracker on the same
 alphabetical wall makes both harder to find. **Applications** is what you use;
 **Tools** is what you point at a target, divided into Reconnaissance, Initial
 access, Credential access, Discovery, Wireless, Command and control, Reversing,
-Forensics, Defense and Local AI — the phases Kali's menu follows, because that
-is the vocabulary anyone doing this work already has. Search crosses both, since
+Forensics, Defense and Local AI — the phases of an
+attack, in the order they happen. Search crosses both, since
 knowing the name is the one case where categories are in the way.
 
 Most of the security kit ships no desktop entry — nmap, sqlmap, hydra and
@@ -78,8 +75,7 @@ have is simply absent rather than advertised.
 ### The taskbar goes where you want it
 
 Bottom, top, left or right, from Settings → Taskbar or by right-clicking the
-desktop. Bottom is the default, because that is where a taskbar has been on
-every system most people have used. On a 16:9 laptop panel the vertical pixels
+desktop. Bottom is the default. On a 16:9 laptop panel the vertical pixels
 are the scarce ones, and a bar down the side gives back sixty of them.
 
 The bar is three zones — the mark and what is pinned, programs first and hacking
@@ -103,10 +99,57 @@ The filter adjusts the screen's own colour curves. Where a graphics driver does
 not allow that, as in most virtual machines, a tinted layer stands in for it
 and Settings says so.
 
+### Its own programs
+
+Drawn with the same glass as the desktop, each in a process of its own.
+
+- **Files**: search, archives, drives and checksums; moving, renaming and the
+  trash can be undone.
+- **Editor**: highlighting, find and replace, and a copy kept aside of what is
+  not saved yet.
+- **Calculator**: basic, scientific, programmer and conversions, exact to
+  hundreds of digits.
+- **Scan**: nmap with a face, and the command it runs always in sight.
+- **Pictures** and **Monitor**, for looking at images and at processes.
+
+### Documents, tables and slides
+
+Three programs for everyday papers. Their files are the usual ones, so they go
+to and come from anybody, and what a file has that cannot be written back is
+said before it is saved over.
+
+| | |
+| --- | --- |
+| ![Writer](docs/img/writer.png) | ![Sheet](docs/img/sheet.png) |
+| **Writer**: pages, styles, tables, footnotes and contents, with a report to begin with. `.docx`, Markdown, HTML and text; reads `.odt` and `.rtf`. | **Sheet**: three hundred functions, charts, filters and colours that depend on the value. `.xlsx`, `.csv` and `.tsv`. |
+| ![Slides](docs/img/slides.png) | ![The findings of a scan](docs/img/sheet-dark.png) |
+| **Slides**: eight themes, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`. | All three in the dark as well, and all three export PDF. |
+
+### Copy, paste and pictures of the screen
+
+What is copied stays when the program it came from is closed. Super+V shows
+what was copied before, to search and paste again; it is kept in memory only,
+and what a password manager marks as a secret is not read.
+
+| Key | |
+| --- | --- |
+| Print | The whole screen, at once |
+| Super+Shift+S | A part of it, with arrows, boxes, words, numbers and black bars to draw on it |
+| Super+Shift+R | Record the screen, and stop |
+
+A small card over the windows then leads on: draw on it, show it, send it, or
+throw it away.
+
+### For programming
+
+Python 3 with pip, venv, pipx and IPython; gcc, make, gdb and git. Local
+models with Ollama, and two assistants for the terminal, `pentai` and `hermes`.
+None of them starts by itself.
+
 ### Drop
 
 Files to and from the phone on the table: the arrows in the tray, or right-click
-in Files → Scripts → Send with Drop.
+in Files → Send with Drop.
 
 - **Nothing to install:** the phone's camera reads the code on the screen and
   opens a page that sends and receives. That page is plain HTTP, so use it on a
@@ -116,11 +159,6 @@ in Files → Scripts → Send with Drop.
 
 Nothing arrives without a yes on this machine. The port is closed until Drop is
 switched on, opens to local addresses only, and closes again after ten minutes.
-
-It does not speak AirDrop. That runs over a radio protocol of Apple's which
-needs a Wi-Fi card that can listen and inject at the same time, and the open
-implementation of it cannot tell who is sending. An iPhone uses either of the
-two ways above.
 
 ## Architecture
 
@@ -272,11 +310,8 @@ quietly evaporate are worse than settings that tell you they will.
 ## Known gaps
 
 - APFS-formatted drives cannot be read. exFAT and NTFS work.
-- Bluetooth on a Mac needs a Broadcom firmware blob that Debian cannot
+- Some built-in Bluetooth radios need a firmware blob that Debian cannot
   redistribute; a USB dongle works without it.
-- Bluetooth audio needs `libspa-0.2-bluetooth` for PipeWire to offer a profile.
-  Without it a headset pairs, connects and plays nothing — the panel says so
-  rather than reporting a bare `br-connection-profile-unavailable`.
 - Wi-Fi profiles live in `/etc/NetworkManager/system-connections`, which on a
   live boot is RAM. Networks joined are remembered for the session and lost on
   reboot unless there is a persistence partition. The panel states this rather

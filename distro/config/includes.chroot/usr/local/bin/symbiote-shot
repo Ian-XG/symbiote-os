@@ -1,34 +1,30 @@
 #!/bin/bash
-# Screenshots.
+# Pictures of the screen.
 #
-#   symbiote-shot            whole screen
-#   symbiote-shot region     drag a rectangle
-#   symbiote-shot window     the focused window
+#   symbiote-shot            all of it, at once
+#   symbiote-shot region     choose a part, and draw on it
 #
 # Saved under ~/Pictures and copied to the clipboard, because a screenshot you
 # then have to go and find is half a feature.
 set -euo pipefail
 
-DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}"
-mkdir -p "$DIR"
-OUT="$DIR/symbiote-$(date +%Y%m%d-%H%M%S).png"
+shell() { timeout 2 busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s "$1" >/dev/null 2>&1 || true; }
+
+# The message about the last one should not be in this one.
+shell hush
 
 case "${1:-full}" in
-region)
-	# slurp writes the geometry; cancelling it must not leave a stray file.
-	geom=$(slurp 2>/dev/null) || { echo "cancelled" >&2; exit 1; }
-	grim -g "$geom" "$OUT"
-	;;
-window)
-	# labwc has no "focused window geometry" query, so this is the same
-	# drag as region rather than a promise it cannot keep.
-	geom=$(slurp 2>/dev/null) || { echo "cancelled" >&2; exit 1; }
-	grim -g "$geom" "$OUT"
-	;;
-*)
-	grim "$OUT"
-	;;
+region | window) exec symbiote-app capture ;;
 esac
 
+DIR=$(xdg-user-dir PICTURES 2>/dev/null || true)
+[ -n "$DIR" ] && [ "$DIR" != "$HOME" ] || DIR="$HOME/Pictures"
+mkdir -p "$DIR"
+OUT="$DIR/symbiote-$(date +%Y%m%d-%H%M%S).png"
+if ! grim "$OUT"; then
+	shell "fail:The screen could not be captured"
+	exit 1
+fi
 wl-copy --type image/png < "$OUT" 2>/dev/null || true
+shell "shot:$OUT"
 echo "$OUT"

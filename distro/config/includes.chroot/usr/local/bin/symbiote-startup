@@ -12,6 +12,12 @@
 
 # The idle watchdog runs alongside the shell rather than inside it, so it keeps
 # working while the shell restarts.
-/usr/local/bin/symbiote-idle &
+# And it is started again should it ever stop: without it nothing locks.
+(
+	while [ -z "$LABWC_PID" ] || kill -0 "$LABWC_PID" 2>/dev/null; do
+		/usr/local/bin/symbiote-idle
+		sleep 3
+	done
+) &
 
 exec /usr/local/bin/symbiote-shell-run

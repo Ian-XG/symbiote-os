@@ -1,0 +1,47 @@
+#!/bin/sh
+# Hermes Agent, by Nous Research (MIT): https://github.com/NousResearch/hermes-agent
+#
+# For the terminal, like PentAI and Ollama: `hermes`. It asks which model to
+# use the first time, and one running on this machine in Ollama will do.
+#
+# From PyPI at a fixed version, wheels only, so that building the image runs
+# nobody's setup script; and in a virtualenv without the system's packages,
+# because it names the exact version of everything it uses.
+set -e
+
+VERSION=0.19.0
+DEST=/opt/hermes
+
+echo "I: installing Hermes Agent $VERSION"
+python3 -m venv "$DEST"
+"$DEST/bin/pip" install --quiet --no-cache-dir --no-compile --only-binary=:all: \
+	"hermes-agent[cli,mcp,anthropic]==$VERSION"
+find "$DEST" -name __pycache__ -type d -prune -exec rm -rf {} +
+
+# Python keeps compiled files next to the source, which here is read-only, and
+# without them every start would compile the lot again. In the account instead.
+cat > /usr/local/bin/hermes <<'WRAPPER'
+#!/bin/sh
+export PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-$HOME/.cache}/hermes/python"
+exec /opt/hermes/bin/hermes "$@"
+WRAPPER
+chmod 755 /usr/local/bin/hermes
+
+# A launcher that fails when it is clicked is worse than a build that does.
+mkdir -p /tmp/hermes-home
+HOME=/tmp/hermes-home HERMES_HOME=/tmp/hermes-home/.hermes hermes --version
+rm -rf /tmp/hermes-home
+
+cat > /usr/share/applications/hermes.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Hermes Agent
+GenericName=Terminal AI agent
+Comment=An agent that learns what you do, in a terminal
+Exec=foot -T Hermes hermes
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Utility;
+DESKTOP
+
+echo "I: Hermes Agent installed at $DEST, $(du -sm "$DEST" | cut -f1) MB"

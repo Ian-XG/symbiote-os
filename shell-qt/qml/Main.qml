@@ -49,6 +49,9 @@ Window {
     property bool mediaOpen: false
     property bool dropOpen: false
     property bool btOpen: false
+    property bool clipOpen: false
+    /** A device wants an answer. It may ask with every panel closed. */
+    readonly property bool btAsks: Bluetooth.question.kind !== undefined
     property string clockText: ""
 
     /* Menus above other people's windows.
@@ -60,7 +63,7 @@ Window {
      * front. On a bare desktop they stay in this window, because the glass can
      * only bend what is drawn in the same one. */
     readonly property bool menuUp: launcherOpen || wifiOpen || powerOpen || mediaOpen || btOpen
-                                   || dropOpen
+                                   || dropOpen || clipOpen || btAsks
                                    || desktopMenu.visible || iconMenu.visible
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
@@ -74,17 +77,29 @@ Window {
         // Shown afresh each time: a new window arrives on top, an old one may
         // be under something by now.
         front.visible = false
+        // What is behind, for the glass to bend: once this one is out of the way.
+        Photos.dropScreen()
         if (lifted) settle.restart()
         else settle.stop()
     }
-    function handKeys() { if (launcherOpen) launcherPanel.takeKeys() }
+    function handKeys() { if (launcherOpen) launcherPanel.takeKeys(); else if (clipOpen) clipPanel.takeKeys() }
     /* The click that opens a menu may be the one that brings the keyboard to
        the desktop. Opened in the same breath, the menu got the keyboard first
        and Qt then asked for it back, and what was typed went nowhere. */
     Timer {
         id: settle
         interval: 40
-        onTriggered: if (win.frontNeeded) front.showFullScreen()
+        onTriggered: if (win.frontNeeded) {
+            if (win.menuUp) { Photos.take(win.screen.name); late.restart() }
+            else front.showFullScreen()
+        }
+    }
+    // A menu does not wait for its picture longer than anybody would notice.
+    Timer { id: late; interval: 250; onTriggered: { Photos.dropScreen(); win.showFront() } }
+    Connections { target: Photos; function onTaken() { if (late.running) win.showFront() } }
+    function showFront() {
+        late.stop()
+        if (frontNeeded && lifted) front.showFullScreen()
     }
     function openSettings() {
         // Asked for again means it could not be seen.
@@ -97,6 +112,7 @@ Window {
     onMediaOpenChanged: if (mediaOpen) lift()
     onBtOpenChanged: if (btOpen) lift()
     onDropOpenChanged: if (dropOpen) lift()
+    onClipOpenChanged: if (clipOpen) lift()
     onSettingsOpenChanged: if (settingsOpen) lift()
     readonly property bool frontNeeded: menuUp || settingsOpen
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
@@ -127,49 +143,70 @@ Window {
         Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
     }
 
-    /* The connected network, worked out once. Both the primary taskbar and the
-       one on every extra monitor need these, and NetworkService exposes the
-       list rather than the answer — so this used to be a loop written inline
-       at the point of use, and the second copy of it reached for
-       Network.connected and Network.ssid, which do not exist. */
-    readonly property bool wifiOn: {
-        for (var i = 0; i < Network.networks.length; i++)
-            if (Network.networks[i].connected) return true
-        return false
-    }
-    readonly property string wifiName: {
-        for (var j = 0; j < Network.networks.length; j++)
-            if (Network.networks[j].connected) return Network.networks[j].ssid
-        return ""
-    }
+    readonly property string wifiName: Network.current.ssid || ""
+    readonly property bool wifiOn: wifiName !== ""
 
-    /* What a click on a dock tile does.
+    /* What asking for a program does, from anywhere: its window if it has one,
+     * otherwise a new one.
      *
-     * It used to close the application. Clicking the tile of something already
-     * running is how everyone raises a window — on Ubuntu, on macOS, on
-     * Windows — and here it killed it, which meant a misplaced click threw
-     * away whatever was in that terminal. Now it raises the window; closing is
-     * an explicit choice in the context menu, and a second window is a middle
-     * click or that same menu.
-     */
-    function activateOrLaunch(id) {
+     * The bar raised it, the desktop and the launcher closed it, and a click
+     * in the wrong place threw away whatever was in that terminal. Closing is
+     * now something you say: a cross, a middle click, or the menu. */
+    function openEntry(id, again) {
         if (id === "settings") { win.openSettings(); return }
-        if (Apps.openIds.indexOf(id) === -1) { Apps.launch(id); return }
-
-        /* Raise it through the compositor. The shell knows it started the
-           process; only the compositor knows which surface belongs to it, so
-           match on the toplevel's app id. */
-        var wins = Windows.windows
-        for (var i = 0; i < wins.length; i++) {
-            var w = wins[i]
-            var app = String(w.appId || "").toLowerCase()
-            if (app.indexOf(id.toLowerCase()) !== -1) {
-                Windows.activate(w.key)
-                return
-            }
+        var wins = taskbar.windowsOf(id)
+        if (wins.length && !again) {
+            // Only the bar puts a window away; anywhere else means "show me".
+            wins.sort(function (a, b) { return b.fronted - a.fronted })
+            Windows.activate(wins[0].key)
+            return
         }
-        /* Running but with no surface the compositor will own up to — a tool
-           still starting, or one that never draws. Nothing to raise. */
+        // A second click while the first is still on its way is not a second copy.
+        if (!again && Apps.startingIds.indexOf(id) !== -1) return
+        var e = Apps.entry(id)
+        if (e.bin !== undefined) Apps.launchTool(id)
+        else if (e.exec !== undefined) Apps.launchEntry(id)
+        else Apps.launchNew(id)
+    }
+    readonly property var shownIds: Windows.available
+        ? taskbar.windows.map(function (w) { return w.app }) : Apps.openIds
+    function pressPinned(id) {
+        var wins = taskbar.windowsOf(id)
+        if (id !== "settings" && wins.length) taskbar.press(wins)
+        else openEntry(id)
+    }
+
+    // ── the menu of a window on the bar ────────────────────────
+    property string menuKeys: ""
+    function openWindowMenu(app, keys, gx, gy) {
+        desktopMenu.dismiss()
+        win.menuTargetPid = 0
+        win.menuTargetId = app
+        win.menuKeys = keys
+        var wins = taskbar.windowsIn(keys)
+        if (!wins.length) return
+        var rows = []
+        if (wins.length > 1) {
+            for (var i = 0; i < wins.length; i++)
+                rows.push({ label: wins[i].title, action: "raise " + wins[i].key })
+            rows.push({ separator: true })
+        } else {
+            var w = wins[0]
+            rows.push({ label: w.minimized ? "Restore" : "Minimise",
+                        action: (w.minimized ? "raise " : "lower ") + w.key })
+            rows.push({ label: w.maximized ? "Unmaximise" : "Maximise", action: "maximise " + w.key })
+            rows.push({ separator: true })
+        }
+        if (Prefs.appById(app)) {
+            rows.push({ label: "New window", action: "another" })
+            rows.push({ label: Prefs.taskbarIds.indexOf(app) !== -1 ? "Unpin from taskbar" : "Pin to taskbar",
+                        action: "pinbar" })
+            rows.push({ separator: true })
+        }
+        rows.push({ label: wins.length > 1 ? "Close all " + wins.length : "Close",
+                    action: "shut", danger: true })
+        iconMenu.entries = rows
+        iconMenu.popup(gx, gy)
     }
 
     property string menuTargetId: ""
@@ -191,8 +228,11 @@ Window {
             { label: "Taskbar: " + Prefs.taskbarEdge, action: "taskbar" },
             { label: "Settings", action: "settings" },
             { separator: true },
-            { label: "Screenshot", action: "shot" },
-            { label: "Screenshot — region", action: "shotregion" },
+            { label: "Capture the screen", action: "shot" },
+            { label: "Capture a part of it", action: "shotregion" },
+            { label: Recorder.on ? "Stop recording" : "Record the screen", action: "record" },
+            { label: "Clipboard", action: "clipboard" },
+            { separator: true },
             { label: "Lock screen", action: "lock" },
             { label: "Session / power", action: "power" }
         ]
@@ -221,15 +261,19 @@ Window {
         var onDesktop = Prefs.desktopIds.indexOf(id) !== -1
         var onTaskbar = Prefs.taskbarIds.indexOf(id) !== -1
         desktopMenu.dismiss()
-        var running = Apps.openIds.indexOf(id) !== -1
-        var copies = Apps.instanceCount(id)
+        var wins = taskbar.windowsOf(id)
+        win.menuKeys = wins.map(function (w) { return w.key }).join(" ")
+        var rows = []
+        for (var i = 0; wins.length > 1 && i < wins.length; i++)
+            rows.push({ label: wins[i].title, action: "raise " + wins[i].key })
+        if (rows.length) rows.push({ separator: true })
         /* A new window appears only once something is running — offering it on a
            closed application would just be Open under a second name. */
-        var rows = [{ label: running ? "Open another window" : "Open", action: "open" }]
-        if (running) {
-            rows.push({ label: copies > 1 ? "Close newest of " + copies : "Close",
-                        action: "close", danger: true })
-        }
+        rows.push(wins.length ? { label: "New window", action: "another" }
+                              : { label: "Open", action: "open" })
+        if (wins.length)
+            rows.push({ label: wins.length > 1 ? "Close all " + wins.length : "Close",
+                        action: "shut", danger: true })
         rows.push({ separator: true })
         rows.push({ label: onTaskbar ? "Unpin from taskbar" : "Pin to taskbar", action: "pinbar" })
         rows.push({ label: onDesktop ? "Remove from desktop" : "Add to desktop",
@@ -262,6 +306,8 @@ Window {
             btOpen = true
         } else if (parts[0] === "media") {
             mediaOpen = true
+        } else if (parts[0] === "clip") {
+            clipOpen = true
         } else if (parts[0] === "drop") {
             dropOpen = true
         } else if (parts[0] === "edge") {
@@ -291,20 +337,23 @@ Window {
      *
      * The shell had exactly one key binding — Escape, inside the launcher's
      * search box — so every panel could only be dismissed with the mouse, and
-     * nothing could be opened without one. These are the bindings people
-     * already have in their fingers from other desktops.
+     * nothing could be opened without one.
      */
     function closeTopmost() {
         // Innermost first, so Escape peels one layer at a time rather than
         // clearing the screen in one press.
         if (desktopMenu.visible || iconMenu.visible) {
             desktopMenu.dismiss(); iconMenu.dismiss()
+        } else if (btAsks) {
+            Bluetooth.answer(false)
         } else if (powerOpen) {
             powerOpen = false
         } else if (mediaOpen) {
             mediaOpen = false
         } else if (dropOpen) {
             dropOpen = false
+        } else if (clipOpen) {
+            clipOpen = false
         } else if (wifiOpen) {
             wifiOpen = false
         } else if (btOpen) {
@@ -320,15 +369,41 @@ Window {
 
     Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
 
-    // Super on its own is what most desktops use for "show me everything".
-    Shortcut { sequences: ["Meta", "Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
-    Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: Apps.launch("terminal") }
-    Shortcut { sequences: ["Meta+E"]; onActivated: Apps.launch("files") }
+    /* All of these are in rc.xml as well, and come in through here when some
+       program has the keyboard. As shortcuts of this window alone they did
+       nothing as soon as anything was open. */
+    Connections {
+        target: Windows
+        function onAsked(what) {
+            // From the programs that take pictures: symbiote-shot and Capture.
+            if (what.indexOf("shot:") === 0) { win.pictured(what.slice(5)); return }
+            if (what.indexOf("say:") === 0) { win.notify(what.slice(4)); return }
+            if (what.indexOf("fail:") === 0) { win.notify(what.slice(5), true); return }
+            switch (what) {
+            case "hush":      Above.hush(); break
+            case "clipboard": win.clipOpen = !win.clipOpen; break
+            case "record":    Recorder.toggle(win.screen.name); break
+            case "applications": win.launcherOpen = !win.launcherOpen; break
+            case "terminal":  win.openEntry("terminal", true); break
+            case "files":     win.openEntry("files", true); break
+            case "settings":  win.openSettings(); break
+            case "session":   win.powerOpen = !win.powerOpen; break
+            case "wireless":  win.wifiOpen = !win.wifiOpen; break
+            case "bluetooth": win.btOpen = !win.btOpen; break
+            }
+        }
+    }
+    Shortcut { sequences: ["Meta+Space"]; onActivated: win.launcherOpen = !win.launcherOpen }
+    Shortcut { sequences: ["Ctrl+Alt+T"]; onActivated: win.openEntry("terminal", true) }
+    Shortcut { sequences: ["Meta+E"]; onActivated: win.openEntry("files", true) }
     Shortcut { sequences: ["Meta+I"]; onActivated: win.openSettings() }
     Shortcut { sequences: ["Meta+L"]; onActivated: win.powerOpen = true }
     // The tray's Wi-Fi menu, without hunting for an 18px icon.
     Shortcut { sequences: ["Meta+W"]; onActivated: win.wifiOpen = !win.wifiOpen }
     Shortcut { sequences: ["Meta+B"]; onActivated: win.btOpen = !win.btOpen }
+    Shortcut { sequences: ["Meta+V"]; onActivated: win.clipOpen = !win.clipOpen }
+    Shortcut { sequences: ["Meta+Shift+S"]; onActivated: PowerActions.screenshot("region") }
+    Shortcut { sequences: ["Meta+Shift+R"]; onActivated: Recorder.toggle(win.screen.name) }
     /* Lock and capture are also bound in the compositor, so they work even
        when the shell is busy or restarting. These are the same actions from
        inside it. */
@@ -541,16 +616,11 @@ Window {
            would sit on top and swallow every click on an icon. */
         z: 2
         width: win.iconColWidth
-        openIds: Apps.openIds
+        openIds: win.shownIds
         startingIds: Apps.startingIds
         onContextRequested: function (id, sx, sy) { win.openIconMenu(id, sx, sy) }
         onActivated: function (id) {
-            if (id === "settings")
-                win.settingsOpen = !win.settingsOpen
-            else if (Apps.openIds.indexOf(id) !== -1)
-                Apps.close(id)
-            else
-                Apps.launch(id)
+            win.openEntry(id)
         }
     }
 
@@ -575,6 +645,7 @@ Window {
             }
             desktopMenu.dismiss()
             iconMenu.dismiss()
+            Windows.leaveFront()
             ox = mouse.x; oy = mouse.y
             marquee.x = mouse.x; marquee.y = mouse.y
             marquee.width = 0; marquee.height = 0
@@ -614,20 +685,24 @@ Window {
        honest failure — the panel is short, not empty. */
     Flickable {
         id: rail
-        contentHeight: Math.max(height, railCol.height + 10 * win.s + procPanel.height)
+        /* Around the panels, inside what is clipped: their shadows fall here.
+           Without it they end in a straight line, and show as a grey strip. */
+        readonly property real edge: 12 * win.s
+        contentHeight: Math.max(height, edge + railCol.height + 10 * win.s + procPanel.height)
         boundsBehavior: Flickable.StopAtBounds
-        width: win.railWidth
+        width: win.railWidth + 2 * edge
         anchors {
-            right: content.right; rightMargin: 12 * win.s
-            top: content.top; topMargin: 12 * win.s
+            right: content.right
+            top: content.top
             bottom: content.bottom; bottomMargin: 6 * win.s
         }
         clip: true
 
         Column {
             id: railCol
-            width: rail.width
-            anchors.top: parent.top
+            x: rail.edge
+            width: win.railWidth
+            anchors { top: parent.top; topMargin: rail.edge }
             spacing: 10 * win.s
 
             Panel {
@@ -794,11 +869,11 @@ Window {
         Panel {
             id: procPanel
             anchors {
-                left: parent.left; right: parent.right
+                left: railCol.left; right: railCol.right
                 top: railCol.bottom; topMargin: 10 * win.s
             }
             height: Math.max(140 * win.s,
-                             rail.height - railCol.height - 10 * win.s)
+                             rail.height - rail.edge - railCol.height - 10 * win.s)
             stretch: true
             title: "Processes"
             code: procList.shown + " of " + Processes.top.length
@@ -824,7 +899,9 @@ Window {
      * continuing. */
     Rectangle {
         anchors {
-            left: rail.left; right: rail.right; bottom: rail.bottom
+            left: rail.left; leftMargin: rail.edge
+            right: rail.right; rightMargin: rail.edge
+            bottom: rail.bottom
         }
         height: 28 * win.s
         visible: rail.contentHeight > rail.height + 1
@@ -839,6 +916,7 @@ Window {
     // ── app launcher ───────────────────────────────────────────
     AppLauncher {
         id: launcherPanel
+        openIds: win.shownIds
         parent: win.deck
         anchors.fill: parent
         edge: Prefs.taskbarEdge
@@ -847,19 +925,15 @@ Window {
         z: 55
         onLaunched: function (id, exec) {
             win.launcherOpen = false
-            if (id === "settings") win.openSettings()
-            // Discovered entries carry their own command; curated ones do not.
-            else if (exec) Apps.launchCommand(id, exec)
-            else if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
-            else Apps.launch(id)
+            win.openEntry(id)
         }
         /* A command-line tool has no window of its own, so the shell gives it
            one that stays open after the command exits. */
         onLaunchedTool: function (id, title, probe) {
             win.launcherOpen = false
-            if (Apps.openIds.indexOf(id) !== -1) Apps.close(id)
-            else Apps.launchInTerminal(id, title, probe)
+            win.openEntry(id)
         }
+        onContextRequested: function (id, sx, sy) { win.openIconMenu(id, sx, sy) }
         onDismissed: win.launcherOpen = false
     }
 
@@ -888,6 +962,13 @@ Window {
         visible: win.btOpen
         z: 60
         onDismissed: win.btOpen = false
+    }
+
+    BluetoothQuestion {
+        parent: win.deck
+        anchors.fill: parent
+        visible: win.btAsks
+        z: 70
     }
 
     MediaPopup {
@@ -919,6 +1000,32 @@ Window {
         function onFailed(message) { win.notify(message, true) }
     }
 
+    ClipboardPopup {
+        id: clipPanel
+        parent: win.deck
+        anchors.fill: parent
+        edge: Prefs.taskbarEdge
+        inset: win.barSize
+        visible: win.clipOpen
+        z: 61
+        onDismissed: win.clipOpen = false
+        onChosen: function (id) {
+            var to = Windows.windows.filter(function (w) { return w.activated && !w.minimized })[0]
+            win.clipOpen = false
+            if (to) Clipboard.paste(id, /foot|term/i.test(to.appId))
+            else { Clipboard.use(id); win.notify("Copied") }
+        }
+    }
+    Binding { target: Above; property: "dark"; value: Prefs.dark }
+    Binding { target: Above; property: "family"; value: Theme.face }
+    Connections { target: Above; function onWanted(what, path) { PowerActions.withPicture(what, path) } }
+    Connections {
+        target: Recorder
+        function onSaved(path) { win.notify("Recorded, in Videos: " + path.replace(/.*\//, "")) }
+        function onFailed(why) { win.notify(why, true) }
+    }
+    function pictured(path) { if (Above.available) Above.picture(path); else notify("Saved in Pictures: " + path.replace(/.*\//, "")) }
+
     PowerMenu {
         parent: win.deck
         anchors.fill: parent
@@ -936,7 +1043,7 @@ Window {
         z: 70
         onPicked: function (action) {
             switch (action) {
-            case "terminal":  Apps.launch("terminal"); break
+            case "terminal":  win.openEntry("terminal", true); break
             case "launcher":  win.launcherOpen = true; break
             case "dark":      Prefs.setDark(!Prefs.dark); break
             case "scanline":  Prefs.scanline = !Prefs.scanline; break
@@ -954,6 +1061,8 @@ Window {
             case "power":     win.powerOpen = true; break
             case "shot":       PowerActions.screenshot("full"); break
             case "shotregion": PowerActions.screenshot("region"); break
+            case "record":     Recorder.toggle(win.screen.name); break
+            case "clipboard":  win.clipOpen = true; break
             case "lock":       PowerActions.lockScreen(); break
             }
         }
@@ -975,15 +1084,21 @@ Window {
                            : why, why !== "")
                 return
             }
+            var words = action.split(" ")
+            if (words.length > 1) {
+                if (words[0] === "raise") Windows.activate(words[1])
+                else if (words[0] === "lower") Windows.minimize(words[1])
+                else if (words[0] === "maximise") Windows.toggleMaximized(words[1])
+                return
+            }
             var id = win.menuTargetId
             if (!id) return
             switch (action) {
-            case "open":
-                if (id === "settings") win.openSettings()
-                else if (Apps.openIds.indexOf(id) !== -1) Apps.launchNew(id)
-                else Apps.launch(id)
+            case "open": win.launcherOpen = false; win.openEntry(id); break
+            case "another": win.launcherOpen = false; win.openEntry(id, true); break
+            case "shut":
+                String(win.menuKeys).split(" ").forEach(function (k) { Windows.closeWindow(k) })
                 break
-            case "close": Apps.close(id); break
             case "pinbar":  Prefs.toggleIn("taskbar", id); break
             case "pindesk": Prefs.toggleIn("desktop", id); break
             }
@@ -1007,20 +1122,8 @@ Window {
     }
 
     // ── notifications ──────────────────────────────────────────
-    /* Inside the desktop window, which means underneath any application that
-       covers this corner. That is a real limitation and it is the better of
-       the two options available.
-     *
-     * The alternative was tried: a second top-level window with an always-on-
-     * top rule. It does float above other applications, and it arrives as an
-     * application window — server-side titlebar, minimise and close buttons,
-     * centred on the display, and holding the keyboard focus you were typing
-     * into. None of that is fixable from here. Wayland gives a client no way
-     * to position its own toplevel, and a surface that floats without stealing
-     * focus or decoration is what wlr-layer-shell exists for, which Qt does
-     * not speak. A decorated window called "Symbiote Notifications" landing in
-     * the middle of the screen and taking focus is worse than a message that
-     * is sometimes covered. */
+    /* Inside the desktop window, where the glass can be drawn, for as long as
+       nothing covers it. With windows open they go over them; see Above.h. */
     Notifications {
         id: toasts
         anchors.fill: parent
@@ -1040,11 +1143,15 @@ Window {
             var text = summary
             if (body) text = text ? text + " — " + body : body
             if (!text) text = appName
-            toasts.push(text, error)
+            win.notify(text, error)
         }
     }
 
-    function notify(text, isError) { toasts.push(text, isError === true) }
+    function notify(text, isError) {
+        // Seen from under a window it would not be seen at all.
+        if (Above.available && Windows.windows.some(function (w) { return !w.minimized })) Above.message(text, isError === true)
+        else toasts.push(text, isError === true)
+    }
 
     /* Everything that used to happen silently now says so. A launch that fails
        is one of these, not the only one. */
@@ -1061,37 +1168,39 @@ Window {
     Connections {
         target: Network
         property string wasOn: ""
+        property string told: ""
+        readonly property bool seen: win.wifiOpen
+                                     || (win.settingsOpen && settingsPanel.section === "NETWORK")
+        // What there is a panel open to show is not said a second time.
         function onChanged() {
-            var now = ""
-            for (var i = 0; i < Network.networks.length; i++)
-                if (Network.networks[i].connected) now = Network.networks[i].ssid
+            var now = win.wifiName
             if (now !== wasOn) {
-                if (now) win.notify("Connected to " + now)
-                else if (wasOn) win.notify("Disconnected from " + wasOn)
-                wasOn = now
+                if (seen) {}
+                else if (now) win.notify("Connected to " + now)
+                else if (!Network.joining) win.notify("Disconnected from " + wasOn)
+                if (now || !Network.joining) wasOn = now
             }
-            if (Network.lastError) {
-                win.notify(Network.lastError, true)
-                Network.clearError()
+            if (Network.lastError !== told) {
+                told = Network.lastError
+                if (told && !seen)
+                    win.notify(told, true)
             }
         }
     }
 
     Connections {
         target: Bluetooth
-        property int wasCount: -1
+        readonly property bool seen: win.btOpen
+                                     || (win.settingsOpen && settingsPanel.section === "BLUETOOTH")
+        property string told: ""
+        function onArrived(name) { if (!seen) win.notify("Connected to " + name) }
+        function onDeparted(name) { if (!seen) win.notify(name + " disconnected") }
+        function onBatteryLow(name, percent) { win.notify(name + " is at " + percent + "%", true) }
+        function onQuestionChanged() { if (win.btAsks) win.lift() }
         function onChanged() {
-            var n = 0
-            for (var i = 0; i < Bluetooth.devices.length; i++)
-                if (Bluetooth.devices[i].connected) n++
-            if (wasCount >= 0 && n !== wasCount)
-                win.notify(n > wasCount ? "Bluetooth device connected"
-                                        : "Bluetooth device disconnected")
-            wasCount = n
-            if (Bluetooth.lastError) {
-                win.notify(Bluetooth.lastError, true)
-                Bluetooth.clearError()
-            }
+            if (Bluetooth.lastError === told) return
+            told = Bluetooth.lastError
+            if (told && !seen) win.notify(told, true)
         }
     }
 
@@ -1142,8 +1251,10 @@ Window {
         battery: Power.percent
         batteryPresent: Power.present
         batteryCharging: Power.onAc
-        onLaunched: function (id) { win.activateOrLaunch(id) }
-        onNewWindowRequested: function (id) { Apps.launchNew(id) }
+        onLaunched: function (id) { win.pressPinned(id) }
+        onNewWindowRequested: function (id) { win.openEntry(id, true) }
+        onWindowMenuRequested: function (app, keys, sx, sy) { win.openWindowMenu(app, keys, sx, sy) }
+        launcherOpen: win.launcherOpen
         onMenuToggled: win.launcherOpen = !win.launcherOpen
         onWifiRequested: win.wifiOpen = !win.wifiOpen
         onPowerRequested: win.powerOpen = !win.powerOpen

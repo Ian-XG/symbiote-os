@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Sums, and numbers as a register holds them
+Exec=symbiote-app calculator
+Icon=accessories-calculator
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=symbiote.calculator

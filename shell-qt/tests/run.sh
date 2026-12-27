@@ -1,0 +1,71 @@
+#!/bin/bash
+# Compile and run the tests of the apps. Those of Files delete things, so they
+# are run as nobody, in two folders of their own on two file systems, and never
+# as root or in a home.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+moc=$(command -v moc6 || ls /usr/lib/qt6/libexec/moc)
+work=$(mktemp -d /var/tmp/symbiote-test.XXXXXX)
+other=$(mktemp -d /dev/shm/symbiote-test.XXXXXX)
+trap 'rm -rf -- "$work" "$other"' EXIT
+
+declare -A parts
+all=()
+want() {   # name, headers with signals, sources: compiled once, whoever wants them
+    local name=$1 h s
+    parts[$name]=
+    for h in $2; do
+        s=$work/moc_$(basename "$h" .h).cpp
+        [ -f "$s" ] || "$moc" "src/$h.h" -o "$s"
+        parts[$name]+=" $s"
+    done
+    parts[$name]+=" tests/$name.cpp"
+    for s in $3; do parts[$name]+=" src/$s.cpp"; done
+    for s in ${parts[$name]}; do all+=("$s"); done
+}
+want files "apps/FileWork" "apps/FileJob apps/FileWork"
+want logic "apps/Scan apps/Sums" "apps/Scan apps/Sums apps/Real"
+want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
+want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
+    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
+want slides "office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip})"
+names="files logic sheet paper slides"
+
+object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui)"
+export flags
+for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
+    | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
+for name in $names; do
+    these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
+    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Gui) -lmpfr -lgmp -lpthread -lz &
+done
+wait
+
+mkdir "$work/out"
+as=()
+if [ "$(id -u)" = 0 ]; then
+    chmod 755 "$work"
+    chown nobody "$other"
+    as=(setpriv --reuid=65534 --regid=65534 --clear-groups)
+fi
+go() {   # name, arguments: in a home of its own
+    local home=$work/home-$1
+    mkdir "$home"
+    [ "$(id -u)" != 0 ] || chown nobody "$home"
+    "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
+        ASAN_OPTIONS=detect_leaks=0 timeout 200 "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
+}
+pids=()
+for name in $names; do
+    if [ "$name" = files ]; then go files "$other" & else go "$name" & fi
+    pids+=($!)
+done
+bad=0 i=0
+for name in $names; do
+    if wait "${pids[$i]}"; then state=passed; else state=FAILED bad=1; fi
+    cat "$work/out/$name"
+    echo "== $name $state"
+    i=$((i + 1))
+done
+exit $bad

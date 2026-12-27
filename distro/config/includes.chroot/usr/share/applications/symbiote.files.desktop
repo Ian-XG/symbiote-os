@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Folders, drives and the trash
+Exec=symbiote-app files %F
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+StartupWMClass=symbiote.files
+MimeType=inode/directory;

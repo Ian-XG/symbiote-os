@@ -17,7 +17,9 @@ QtObject {
      * default. */
     property bool loaded: false
 
-    Component.onCompleted: {
+    Component.onCompleted: { load(); loaded = true }
+    /* An app reads this again whenever the desktop has written it. */
+    function load() {
         scanline   = Store.value("appearance/scanline",  scanline)
         spin       = Store.value("appearance/spin",      spin)
         scaleMode  = Store.value("appearance/scaleMode", scaleMode)
@@ -44,8 +46,6 @@ QtObject {
         if (d) desktopIds = String(d).split(",")
         var t = Store.value("layout/taskbarIds", "")
         if (t) taskbarIds = String(t).split(",")
-
-        loaded = true
     }
 
     onScanlineChanged:   if (loaded) Store.setValue("appearance/scanline", scanline)
@@ -214,26 +214,27 @@ QtObject {
      * the attack phases in AppLauncher.cpp, so that a tool found here and a tool found on PATH land in the
      * same drawer. */
     readonly property var apps: [
-        /* No iconName. The file manager happens to be Nautilus, but what the
-           operator is clicking is this desktop's Files — a system concept, so
-           it stays in the line vocabulary like Settings and Trash.
-           It carried iconName: "org.gnome.Nautilus" and appeared to be drawn,
-           which was an accident: Qt could not decode the SVG and fell through
-           to the glyph. Installing the SVG plugin fixed the decoding and the
-           blue GNOME icon appeared in the dock, looking like a regression
-           because it was one. Firefox is drawn too: one logo in a row of
-           drawings was a different size and weight from all the rest. */
-        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "nautilus folder" },
+        /* Without an iconName it is the system's own and is drawn. With one it
+           is somebody else's program, and wears the icon it is known by. */
+        { id: "files",    glyph: "files",    title: "File manager", short: "Files",    code: "FS_00",  kind: "app",  category: "", search: "folder browse disk" },
         { id: "terminal", glyph: "terminal", title: "Terminal",     short: "Terminal", code: "TTY_04", kind: "app",  category: "", search: "foot console shell" },
-        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet" },
+        { id: "browser",  glyph: "browser",  title: "Firefox",      short: "Firefox",  code: "NET_01", kind: "app",  category: "", search: "web internet", iconName: "firefox-esr" },
         { id: "settings", glyph: "settings", title: "Settings",     short: "Settings", code: "SYS_02", kind: "app",  category: "" },
         { id: "trash",    glyph: "trash",    title: "Trash",        short: "Trash",    code: "BIN_03", kind: "app",  category: "" },
-        { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "" },
+        { id: "monitor",  glyph: "pulse",    title: "Monitor",      short: "Monitor",  code: "DEF_21", kind: "app",  category: "", search: "task manager processes cpu memory" },
+        { id: "editor",   glyph: "edit",     title: "Text editor",  short: "Editor",   code: "TXT_05", kind: "app",  category: "", search: "notepad code write" },
+        { id: "pictures", glyph: "picture",  title: "Pictures",     short: "Pictures", code: "IMG_06", kind: "app",  category: "", search: "photo image viewer" },
+        { id: "calculator", glyph: "calc",   title: "Calculator",   short: "Calculator", code: "SUM_07", kind: "app", category: "", search: "hex binary bits math" },
+        { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },
+        { id: "sheet", glyph: "sheet", title: "Sheet", short: "Sheet", code: "CAL_31", kind: "app", category: "", search: "spreadsheet table excel xlsx csv office" },
+        { id: "slides", glyph: "slides", title: "Slides", short: "Slides", code: "PRS_32", kind: "app", category: "", search: "presentation powerpoint pptx keynote office" },
         { id: "install",  glyph: "install",  title: "Install system", short: "Install", code: "SYS_09", kind: "app", category: "", search: "calamares disk" },
-        { id: "nmap",     glyph: "radar",    title: "Network scan", short: "Scan",     code: "REC_10", kind: "tool", category: "Reconnaissance" },
-        { id: "vuln",     glyph: "bug",      title: "Vuln scanner", short: "Vuln",     code: "REC_11", kind: "tool", category: "Reconnaissance" },
+        { id: "nmap",     glyph: "radar",    title: "nmap",         short: "nmap",     code: "REC_10", kind: "tool", category: "Reconnaissance", iconName: "nmap", search: "network scan ports" },
+        { id: "scan",     glyph: "scan",     title: "Scan",         short: "Scan",     code: "REC_12", kind: "tool", category: "Reconnaissance", search: "nmap network ports zenmap" },
+        { id: "vuln",     glyph: "bug",      title: "Lynis",        short: "Lynis",    code: "REC_11", kind: "tool", category: "Defense", iconName: "lynis", search: "vulnerability audit harden" },
         { id: "firewall", glyph: "shield",   title: "Firewall",     short: "Firewall", code: "DEF_20", kind: "tool", category: "Defense" },
-        { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" }
+        { id: "pentai",   glyph: "agent",    title: "PentAI",       short: "PentAI",   code: "AI_30",  kind: "tool", category: "Local AI" },
+        { id: "hermes",   glyph: "agent",    title: "Hermes Agent", short: "Hermes",   code: "AI_31",  kind: "tool", category: "Local AI", search: "nous agent ai terminal" }
     ]
 
     /* Resolved once. Entries without an iconName, or whose icon the theme does
@@ -250,7 +251,11 @@ QtObject {
     function appById(id) {
         for (var i = 0; i < apps.length; i++)
             if (apps[i].id === id) return apps[i]
-        return null
+        /* Anything in the launcher can be pinned, not only what is above. A
+           program that has been removed since is simply not there. */
+        if (String(id).indexOf(":") === -1) return null
+        var e = Apps.entry(id)
+        return e.id ? e : null
     }
 
     // What the operator has chosen to keep where. Both are editable.

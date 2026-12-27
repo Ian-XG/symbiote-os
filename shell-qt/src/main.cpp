@@ -1,6 +1,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#ifdef SYMBIOTE_TESTING
+#include <QQmlExpression>
+#endif
 #include <QFont>
 #include <QScreen>
 #include <QSurfaceFormat>
@@ -11,11 +14,16 @@
 #include <QTimer>
 #include <memory>
 
+#include "Above.h"
+#include "ClipboardService.h"
+#include "Recorder.h"
 #include "SystemMonitor.h"
 #include "SecurityMonitor.h"
 #include "ProcessMonitor.h"
 #include "NetworkService.h"
 #include "BluetoothService.h"
+#include "apps/AppMain.h"
+#include "Lens.h"
 #include "DisplayService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
@@ -33,6 +41,7 @@
 #include "LiveMedium.h"
 #include "NightLight.h"
 #include "DropService.h"
+#include "FileManagerService.h"
 #include "ThemeService.h"
 
 /*
@@ -87,6 +96,10 @@ int main(int argc, char *argv[])
     face.setWeight(QFont::Light);
     app.setFont(face);
 
+    const QString asked = appWanted(argc, argv);
+    if (!asked.isEmpty())
+        return runApp(app, asked, app.arguments().mid(app.arguments().indexOf(asked) + 1));
+
     const qreal scale = chooseScale(app.primaryScreen());
 
     /* Software rendering has no vsync, so animations and repaints run flat out
@@ -109,6 +122,8 @@ int main(int argc, char *argv[])
     ProcessMonitor processes;
     NetworkService network;
     BluetoothService bluetooth;
+    Photos photos;
+    qmlRegisterType<Lens>("Symbiote.Parts", 1, 0, "Lens");
     DisplayService displays;
     TimeService timeService;
     NotificationService notifications;
@@ -125,10 +140,14 @@ int main(int argc, char *argv[])
     NightLight nightLight;
     ThemeService themeService;
     DropService drop;
+    FileManagerService fileManager;
+    ClipboardService clipboard;
+    Above above;
+    Recorder recorder;
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
-    engine.addImageProvider(QStringLiteral("ink"), new InkProvider);
+    engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("System"), &system);
     ctx->setContextProperty(QStringLiteral("Security"), &security);
@@ -145,11 +164,16 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Store"), &prefsStore);
     ctx->setContextProperty(QStringLiteral("Windows"), &toplevels);
     ctx->setContextProperty(QStringLiteral("Media"), &media);
+    ctx->setContextProperty(QStringLiteral("Photos"), &photos);
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
     ctx->setContextProperty(QStringLiteral("NightLight"), &nightLight);
     ctx->setContextProperty(QStringLiteral("Drop"), &drop);
+    engine.addImageProvider(QStringLiteral("clip"), new ClipProvider(&clipboard));
+    ctx->setContextProperty(QStringLiteral("Clipboard"), &clipboard);
+    ctx->setContextProperty(QStringLiteral("Above"), &above);
+    ctx->setContextProperty(QStringLiteral("Recorder"), &recorder);
     ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
     /* Whether there are shaders at all. The software renderer has none, and the
@@ -239,6 +263,29 @@ int main(int argc, char *argv[])
             });
         }
     }
+
+#ifdef SYMBIOTE_TESTING
+    /* "900 Prefs.spider = false\n1500 win.openSettings()": lines of the
+       interface's own language run at a moment after start. How a sequence of
+       clicks is checked without a person to click. Never in the shipped build. */
+    if (!engine.rootObjects().isEmpty()) {
+        QObject *top = engine.rootObjects().first();
+        const QStringList steps = QString::fromUtf8(qgetenv("SYMBIOTE_STEPS")).split('\n', Qt::SkipEmptyParts);
+        for (const QString &line : steps) {
+            const QString js = line.section(' ', 1);
+            QTimer::singleShot(line.section(' ', 0, 0).toInt(), &app, [&engine, top, js] {
+                if (js.startsWith(QLatin1String("shot "))) {
+                    qobject_cast<QQuickWindow *>(top)->grabWindow().save(js.mid(5));
+                    return;
+                }
+                QQmlExpression e(qmlContext(top), top, js);
+                const QVariant v = e.evaluate();
+                qInfo().noquote() << "step:" << js << "->"
+                                  << (e.hasError() ? e.error().toString() : v.toString());
+            });
+        }
+    }
+#endif
 
     return app.exec();
 }

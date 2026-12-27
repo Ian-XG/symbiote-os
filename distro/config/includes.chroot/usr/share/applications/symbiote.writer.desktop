@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Writer
+Comment=Write letters and documents
+Exec=symbiote-app writer %F
+Icon=x-office-document
+Terminal=false
+Categories=Office;WordProcessor;
+StartupWMClass=symbiote.writer
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;

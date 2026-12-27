@@ -1,6 +1,6 @@
 # Security tooling available in Debian main.
-# Note: Metasploit and Burp Suite are NOT in Debian — they need either the Kali
-# repo or a vendor installer. See distro/README-tools.md before adding them.
+# Note: Metasploit and Burp Suite are NOT in Debian — they come from
+# their vendors. See distro/README-tools.md before adding them.
 
 nmap
 ncat
@@ -26,6 +26,14 @@ git
 python3
 python3-pip
 python3-venv
+# `python` as well as `python3`, a prompt worth working in, and the way to
+# install somebody else's program without touching the system's Python.
+python-is-python3
+ipython3
+pipx
+python3-requests
+# What Hermes searches files with.
+ripgrep
 build-essential
 
 # The shell reads the firewall with nft and falls back to iptables-save, and
@@ -64,7 +72,7 @@ curl
 ca-certificates
 
 # ── information gathering ───────────────────────────────────────────────────
-# theHarvester is not in trixie — it lives in Kali, and pip/pipx is the way to
+# theHarvester is not in trixie, and pip/pipx is the way to
 # get it here. Left out rather than named, so the build does not fail for it.
 dnsrecon
 dnsenum
@@ -103,7 +111,7 @@ macchanger
 iw
 
 # ── sniffing and spoofing ───────────────────────────────────────────────────
-# Responder is not packaged in Debian; it is a Kali/GitHub tool. Left out
+# Responder is not packaged in Debian; it is on GitHub. Left out
 # rather than named so the build does not fail for it.
 # mitmproxy has no installation candidate in trixie; `pipx install mitmproxy`
 # is the way to get it. bettercap and dsniff cover the interception need here.

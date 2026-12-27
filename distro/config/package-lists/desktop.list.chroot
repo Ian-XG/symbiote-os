@@ -19,6 +19,9 @@ libinput10
 pipewire
 pipewire-pulse
 wireplumber
+# Without this one headphones pair, connect and stay silent: it is what gives
+# PipeWire the Bluetooth audio profiles, and nothing above pulls it in.
+libspa-0.2-bluetooth
 
 # The system services the shell drives over D-Bus. These are what actually
 # provide wifi and bluetooth; the shell is only their client.
@@ -41,6 +44,9 @@ dbus-user-session
 libqt6quick6
 libqt6qml6
 libqt6gui6
+# The arithmetic of the calculator.
+libmpfr6
+zlib1g
 libqt6dbus6
 qml6-module-qtquick
 qml6-module-qtquick-window
@@ -116,8 +122,13 @@ libasound2
 libgbm1
 
 fonts-jetbrains-mono
-# The interface face: Helvetica Neue cannot be redistributed, Inter can.
+# The interface face.
 fonts-inter
+# Letters as wide as those most documents are written in, so that a page from
+# somebody else breaks its lines where it did for them.
+fonts-liberation
+fonts-crosextra-carlito
+fonts-crosextra-caladea
 # Icon themes, so installed applications can show their own icon instead of a
 # drawn placeholder. hicolor is where an application drops its own; adwaita is
 # the fallback for anything that relies on the desktop providing one.
@@ -182,8 +193,12 @@ parted
 swaylock
 swayidle
 grim
+# For the portal, to choose what is shared.
 slurp
 wl-clipboard
+# Records the screen, and types the paste after a choice from the clipboard.
+wf-recorder
+wtype
 # swayidle turns the panel off through this.
 wlopm
 
@@ -194,3 +209,10 @@ xdg-desktop-portal
 
 # Drop: the code a phone scans to reach the page that sends and receives.
 qrencode
+
+# When memory runs out. Compressed swap makes room before that, which on a live
+# system is most of the difference: there is no other swap and the disk is in
+# memory too. And if it does run out, one program ends instead of the whole
+# machine standing still for minutes.
+systemd-zram-generator
+earlyoom

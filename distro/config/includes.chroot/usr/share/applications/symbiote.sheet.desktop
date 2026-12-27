@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sheet
+Comment=Tables that calculate
+Exec=symbiote-app sheet %F
+Icon=x-office-spreadsheet
+Terminal=false
+Categories=Office;Spreadsheet;
+StartupWMClass=symbiote.sheet
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values;

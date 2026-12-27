@@ -1,27 +1,25 @@
 #pragma once
 
-#include <QObject>
 #include <QDBusContext>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QObject>
+
+#include <functional>
 
 /*
  * The BlueZ pairing agent.
  *
  * Pairing is a conversation, not a call. When something asks to pair, BlueZ
- * turns round and asks the *agent* whether to allow it — to confirm a six
- * digit code, to supply a PIN, to authorise a profile. With no agent
- * registered there is nobody to ask, so BlueZ rejects the attempt outright.
- *
- * That is why the shell could list devices and never join one: discovery is
- * unauthenticated and worked, and every Pair() call died with no agent to
- * answer for it. The Electron build had one; the Qt port shipped without.
+ * turns round and asks the *agent* whether to allow it: to compare a six digit
+ * code, to supply a PIN, to let a device in. With no agent registered there is
+ * nobody to ask and every attempt is refused.
  *
  * Registered as KeyboardDisplay, which is the honest description of this
  * machine: it has a screen to show a code on and a keyboard to type one with.
  *
- * Nothing here auto-accepts. A silent yes would let anything in range pair
- * itself while the laptop sat on a desk.
+ * Nobody gets in on silence. The one thing answered without asking is what the
+ * person has just asked for themselves, or a device they already trust.
  */
 class BluetoothAgent : public QObject, protected QDBusContext
 {
@@ -32,32 +30,27 @@ public:
     explicit BluetoothAgent(QObject *parent = nullptr);
     ~BluetoothAgent() override;
 
-    /** True once BlueZ has accepted us as the default agent. */
-    bool registered() const { return m_registered; }
-
-    /* Ask BlueZ to take this agent, without blocking. Call it when a radio is
-       actually present — with none, org.bluez is not running and will not
-       start, and the request only buys a long wait for a certain failure. */
+    /* Ask BlueZ to take this agent, without waiting for it. Only once BlueZ is
+       known to be there: with no radio it is not running and will not start,
+       and the request buys a long wait for a certain failure. */
     void registerWithBluez();
+    /** BlueZ has gone, and what it knew about this agent with it. */
+    void lost();
 
-    /** Answer whatever request is outstanding. */
+    /** Whether this device may come in without anybody being asked. */
+    std::function<bool(const QString &device)> welcome;
+
+    /** Answer the question that is open, a yes or a no. */
     void resolve(bool accept);
-
-    /* Answer a request that wants characters rather than a yes: the PIN or
-       passkey printed on the back of an older device. Empty text rejects. */
+    /** The same for one that wants a code. Empty is a no. */
     void submitInput(const QString &text);
 
 signals:
-    /* Something needs the operator. `code` is the passkey to compare, or empty
-       when the device only wants a yes. */
-    void confirmationRequested(const QString &devicePath, const QString &code);
-    /* A code to read off the screen and type into the other device. */
-    void displayRequested(const QString &devicePath, const QString &code);
-    /* The device wants a PIN or a passkey typed in here. `numeric` is true for
-       a passkey, which BlueZ requires to be a number of at most six digits. */
-    void inputRequested(const QString &devicePath, bool numeric);
-    void requestCleared();
-    void registeredChanged();
+    /* What the person is asked. kind: "compare" (is this the code on the other
+       one?), "allow" (may it connect?), "show" (type this over there), "pin"
+       or "passkey" (type what it says over there; a passkey is digits only). */
+    void asked(const QString &device, const QString &kind, const QString &code);
+    void cleared();
 
 public slots:
     // org.bluez.Agent1
@@ -72,21 +65,15 @@ public slots:
     uint RequestPasskey(const QDBusObjectPath &device);
 
 private:
-    /* Hold BlueZ's call open while the operator decides, then answer it. A
-       plain return would accept or reject before anyone had seen the code. */
-    void holdForAnswer();
-    /** Second leg of registration: claim the default-agent slot. */
-    void requestDefault();
+    enum Wants { Nothing, YesOrNo, Text, Number };
+
+    /** Keep BlueZ's call open until there is an answer. No, if it was sent away. */
+    bool hold(Wants wants, const QString &device);
+    void refuse(const char *error, const QString &why);
 
     bool m_registered = false;
-    /* One registration at a time. The service polls for a radio, so without
-       this a slow bus would collect a fresh RegisterAgent every few seconds. */
     bool m_registering = false;
-    bool m_pending = false;
-    /* True when the held call must be answered with text rather than with a
-       bare yes — the reply signature differs, and sending the wrong one leaves
-       BlueZ waiting until it times out. */
-    bool m_pendingIsInput = false;
-    bool m_pendingIsNumeric = false;
-    QDBusMessage m_pendingCall;
+    int m_turn = 0;
+    Wants m_wants = Nothing;
+    QDBusMessage m_call;
 };

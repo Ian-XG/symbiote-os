@@ -25,3 +25,7 @@ nothing about them.
 shell-qt/protocols/wlr-foreign-toplevel-management-unstable-v1.xml is not our
 work. It is MIT, copyright 2018 Ilia Bozhinov, vendored from wlr-protocols;
 its own notice is in the file.
+
+distro/config/includes.chroot/usr/share/symbiote/tool-icons/ is not our work
+either. Those icons come from Kali Linux's kali-menu, copyright 2012 Kali, and
+are GPL-3.0-or-later only; the README beside them says where from and which.

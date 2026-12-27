@@ -39,7 +39,7 @@ if [ -d "$WORK/distro/cache" ]; then
 fi
 rm -rf "$WORK/shell-qt" "$WORK/build-qt" "$WORK/distro"
 
-# node_modules and dist are host-built (macOS binaries) and must not come along.
+# node_modules and dist are host-built and must not come along.
 rsync -a --exclude build "$SRC/shell-qt/" "$WORK/shell-qt/"
 rsync -a --exclude '.build' --exclude chroot --exclude binary --exclude cache \
 	--exclude '*.iso' "$SRC/distro/" "$WORK/distro/"
@@ -123,6 +123,10 @@ chmod +x auto/config
 ./auto/config
 
 step "Building the ISO (this is the long part)"
+# Larger blocks compress better: about 6% off a sample of the image, against
+# the default of 128K. Larger still saves little more, and makes every small
+# read from a USB stick unpack more than it needs.
+export MKSQUASHFS_OPTIONS="${MKSQUASHFS_OPTIONS:-} -b 512K"
 lb build
 
 step "Copying the ISO back to the host"
