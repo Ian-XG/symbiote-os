@@ -12,6 +12,8 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+RuntimeDirectory=symbiote-country
+RuntimeDirectoryPreserve=yes
 
 [Install]
 WantedBy=multi-user.target

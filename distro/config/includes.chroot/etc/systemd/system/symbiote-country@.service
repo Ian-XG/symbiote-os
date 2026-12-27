@@ -1,0 +1,8 @@
+# Started by Settings with the country chosen, or "auto":
+# symbiote-country@MX.service. polkit lets the operator start these alone.
+[Unit]
+Description=Set the Wi-Fi country to %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-country --set %i

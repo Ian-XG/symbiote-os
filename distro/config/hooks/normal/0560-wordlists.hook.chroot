@@ -1,0 +1,20 @@
+#!/bin/sh
+# One folder with every wordlist on the image, /usr/share/wordlists, which is
+# where guides expect them. Each package keeps its own somewhere else.
+set -e
+
+mkdir -p /usr/share/wordlists
+cd /usr/share/wordlists
+link() {
+	[ -e "$2" ] || { echo "E: no $2: its package has moved it" >&2; exit 1; }
+	ln -sfn "$2" "$1"
+}
+link passwords.txt  /usr/share/dict/wordlist-probable.txt
+link john.lst       /usr/share/john/password.lst
+link web.txt        /usr/lib/python3/dist-packages/dirsearch/db/dicc.txt
+link dirb           /usr/share/dirb/wordlists
+link wfuzz          /usr/share/wfuzz/wordlist
+link dns.txt        /usr/share/dnsenum/dns.txt
+link subdomains.txt /usr/share/dnsrecon/dnsrecon/data/subdomains-top1mil-20000.txt
+
+echo "I: $(ls | wc -l) wordlists in /usr/share/wordlists"

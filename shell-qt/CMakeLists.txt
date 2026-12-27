@@ -122,6 +122,7 @@ qt_add_executable(symbiote-shell-qt
     src/BluetoothService.cpp
     src/DisplayService.cpp
     src/TimeService.cpp
+    src/RegionService.cpp
     src/NotificationService.cpp
     src/VpnService.cpp
     src/BluetoothAgent.cpp

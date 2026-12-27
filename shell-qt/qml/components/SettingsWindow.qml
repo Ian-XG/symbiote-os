@@ -1007,7 +1007,64 @@ Item {
                 shown: root.section === "NETWORK"
                 NetworkPanel {
                     width: parent.width
-                    height: Math.max(340, bodyScroll.height - 20)
+                    // All of it: the page scrolls, not a list inside the page.
+                    height: Math.max(340, wanted)
+                }
+
+                /* Which channels the radio looks at depends on the country.
+                   When the guess is wrong, networks on 5 GHz are missing and
+                   nothing else on the machine says why. */
+                SettingGroup {
+                    title: "Region"
+                    SettingRow {
+                        label: Region.name || "Not known yet"
+                        hint: Region.lastError !== "" ? Region.lastError
+                            : Region.code === "" ? "Networks on 5 GHz may be missing until it is. "
+                                                   + "It is taken from the networks in reach."
+                            : Region.source === "chosen" ? "Chosen here"
+                            : Region.source === "zone" ? "From the time zone"
+                            : "From the networks in reach"
+                        separator: false
+                        stacked: true
+                        Column {
+                            width: parent ? parent.width : 300
+                            spacing: 6
+                            HudField {
+                                id: regionSearch
+                                width: parent.width
+                                placeholder: "Another country: type its name in English"
+                            }
+                            Repeater {
+                                model: Region.search(regionSearch.text)
+                                delegate: Item {
+                                    id: regionRow
+                                    required property var modelData
+                                    readonly property bool inUse: modelData.code === Region.code
+                                                                  && Region.source === "chosen"
+                                    width: parent.width
+                                    height: 26
+                                    Text {
+                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                        text: regionRow.modelData.name
+                                        color: regionRow.inUse ? Theme.accent : Theme.textMuted
+                                        font.family: Theme.face
+                                        font.pixelSize: Theme.size2xs
+                                    }
+                                    HudButton {
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        text: regionRow.inUse ? "Current" : "Use"
+                                        enabled: !regionRow.inUse
+                                        onClicked: { Region.choose(regionRow.modelData.code); regionSearch.text = "" }
+                                    }
+                                }
+                            }
+                            HudButton {
+                                visible: Region.source === "chosen"
+                                text: "Back to automatic"
+                                onClicked: Region.choose("auto")
+                            }
+                        }
+                    }
                 }
             }
 

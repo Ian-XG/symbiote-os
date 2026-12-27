@@ -9,7 +9,7 @@
 # before the system's, GTK and the terminal include one file or the other, and
 # terminals already open are repainted through the terminal itself.
 #
-# GTK 4 programs that are open change at once. GTK 3 ones read their colours when
+# GTK 4 and Qt programs that are open change at once. GTK 3 ones read their colours when
 # they start, and show the change the next time.
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/symbiote/theme"
@@ -31,6 +31,7 @@ echo "$1" > "$STATE"
 # Only the line that names our file. The rest belongs to whoever wrote it.
 sed -i "s|\(/usr/share/symbiote/gtk/gtk-[34].0-\)$not\.css|\1$1.css|" \
 	"$CONFIG/gtk-3.0/gtk.css" "$CONFIG/gtk-4.0/gtk.css" 2>/dev/null
+sed -i "s|\(/usr/share/symbiote/qt/\)$not\.conf|\1$1.conf|" "$CONFIG/qt6ct/qt6ct.conf" 2>/dev/null
 sed -i "s|\(/usr/share/symbiote/foot/\)$not\.ini|\1$1.ini|" "$CONFIG/foot/foot.ini" 2>/dev/null
 
 if [ "$1" = dark ]; then

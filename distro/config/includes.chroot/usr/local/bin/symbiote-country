@@ -12,9 +12,16 @@
 #
 #   symbiote-country                  follow the scans (symbiote-country.service)
 #   symbiote-country --pick NOW ZONE  the country for the scan on standard input
+#   symbiote-country --set XX|auto    choose it, or go back to asking around;
+#                                     Settings does this (symbiote-country@.service)
+#
+# What it settled on is in /run/symbiote-country/now: the country, and where
+# it comes from: chosen, networks or zone.
 
 ZONES=/usr/share/zoneinfo/zone.tab
 CODES=/usr/share/zoneinfo/iso3166.tab
+CHOICE=/etc/default/symbiote-country
+STATE=/run/symbiote-country/now
 
 # NOW is only given up for a country twice as many networks claim: at a border,
 # or beside an access point set up wrong, it would go back and forth.
@@ -27,9 +34,13 @@ pick() {
 			for (c in votes)
 				if (votes[c] > votes[best] || (votes[c] == votes[best] && (c == zone || (best != zone && c < best))))
 					best = c
-			if (best == "") best = now != "" ? now : zone
-			else if (now != "" && votes[best] < 2 * votes[now]) best = now
-			if (best in real) print best
+			if (best == "") {
+				if (now != "") print now
+				else if (zone in real) print zone, "zone"
+				exit
+			}
+			if (now != "" && votes[best] < 2 * votes[now]) best = now
+			print best, "networks"
 		}'
 }
 
@@ -38,18 +49,39 @@ if [ "$1" = --pick ]; then
 	exit
 fi
 
+if [ "$1" = --set ]; then
+	case "$2" in
+		auto)
+			rm -f "$CHOICE" "$STATE"
+			iw reg set 00 ;;
+		[A-Z][A-Z])
+			grep -q "^$2	" "$CODES" || { echo "no such country: $2" >&2; exit 1; }
+			echo "COUNTRY=$2" > "$CHOICE" ;;
+		*) echo "usage: symbiote-country --set XX|auto" >&2; exit 2 ;;
+	esac
+	exec systemctl restart symbiote-country.service
+fi
+
 settle() {
 	now=$(iw reg get 2>/dev/null | sed -n 's/^country \(..\):.*/\1/p' | head -n1)
 	COUNTRY=
-	[ -r /etc/default/symbiote-country ] && . /etc/default/symbiote-country
+	why=chosen
+	[ -r "$CHOICE" ] && . "$CHOICE"
 	if [ -z "$COUNTRY" ]; then
 		place=$(readlink -f /etc/localtime)
 		zone=$(awk -v z="${place#/usr/share/zoneinfo/}" '$3 == z { print $1; exit }' "$ZONES")
 		COUNTRY=$(for card in $(iw dev | awk '$1 == "Interface" { print $2 }'); do
 			iw dev "$card" scan dump 2>/dev/null
 		done | pick "$now" "$zone")
+		# No reason given: nobody said anything new, and the last one stands.
+		why=${COUNTRY#?? }
+		[ "$why" != "$COUNTRY" ] || why=$(cut -d" " -f2 "$STATE" 2>/dev/null)
+		COUNTRY=${COUNTRY%% *}
 	fi
-	[ -n "$COUNTRY" ] && [ "$COUNTRY" != "$now" ] || return 0
+	[ -n "$COUNTRY" ] || return 0
+	[ "$COUNTRY ${why:-networks}" = "$(cat "$STATE" 2>/dev/null)" ] \
+		|| echo "$COUNTRY ${why:-networks}" > "$STATE" 2>/dev/null
+	[ "$COUNTRY" != "$now" ] || return 0
 	echo "country ${now:-unknown} -> $COUNTRY"
 	iw reg set "$COUNTRY" || return 0
 	# Look again, now that there is more to see.

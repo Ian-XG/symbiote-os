@@ -60,5 +60,11 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 
+    /* The country the Wi-Fi radio is in, chosen in Settings. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && /^symbiote-country@([A-Z][A-Z]|auto)\.service$/.test(action.lookup("unit") || "")) {
+        return polkit.Result.YES;
+    }
+
     return undefined;
 });
