@@ -44,14 +44,14 @@ meaning anywhere: what needs attention is printed white on black.
 | ![Applications](docs/img/launcher.png) | ![Tools](docs/img/tools.png) |
 | Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack. |
 | ![Settings](docs/img/settings.png) | ![Taskbar](docs/img/taskbar.png) |
-| Twelve sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
+| Thirteen sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
 | ![Windows](docs/img/windows.png) | ![Dock](docs/img/dock.png) |
 | Every window has the same title bar and the same three buttons. | On the side it is a slim dock — a strip of icons, not a sideways taskbar. |
 
-The first screenshot is drawn with shaders: the glass bends the scan lines
-behind it and the static moves. The rest are what a machine without a GPU
-draws — the same layout, with translucent panels and a still picture. The shell
-picks by itself, and Settings → Appearance → Effects overrules it.
+Drawn with shaders: the glass bends the scan lines behind it and the static
+moves. The picture with the two windows is what a machine without a GPU draws:
+the same layout, with translucent panels and a still picture. The shell picks by
+itself, and Settings → Appearance → Effects overrules it.
 
 The screenshots are taken in a build container, so the applications listed are
 the container's, and the tools drawer is shown as it is with the image's
