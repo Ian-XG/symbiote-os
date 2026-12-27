@@ -685,20 +685,24 @@ Window {
        honest failure — the panel is short, not empty. */
     Flickable {
         id: rail
-        contentHeight: Math.max(height, railCol.height + 10 * win.s + procPanel.height)
+        /* Around the panels, inside what is clipped: their shadows fall here.
+           Without it they end in a straight line, and show as a grey strip. */
+        readonly property real edge: 12 * win.s
+        contentHeight: Math.max(height, edge + railCol.height + 10 * win.s + procPanel.height)
         boundsBehavior: Flickable.StopAtBounds
-        width: win.railWidth
+        width: win.railWidth + 2 * edge
         anchors {
-            right: content.right; rightMargin: 12 * win.s
-            top: content.top; topMargin: 12 * win.s
+            right: content.right
+            top: content.top
             bottom: content.bottom; bottomMargin: 6 * win.s
         }
         clip: true
 
         Column {
             id: railCol
-            width: rail.width
-            anchors.top: parent.top
+            x: rail.edge
+            width: win.railWidth
+            anchors { top: parent.top; topMargin: rail.edge }
             spacing: 10 * win.s
 
             Panel {
@@ -865,11 +869,11 @@ Window {
         Panel {
             id: procPanel
             anchors {
-                left: parent.left; right: parent.right
+                left: railCol.left; right: railCol.right
                 top: railCol.bottom; topMargin: 10 * win.s
             }
             height: Math.max(140 * win.s,
-                             rail.height - railCol.height - 10 * win.s)
+                             rail.height - rail.edge - railCol.height - 10 * win.s)
             stretch: true
             title: "Processes"
             code: procList.shown + " of " + Processes.top.length
@@ -895,7 +899,9 @@ Window {
      * continuing. */
     Rectangle {
         anchors {
-            left: rail.left; right: rail.right; bottom: rail.bottom
+            left: rail.left; leftMargin: rail.edge
+            right: rail.right; rightMargin: rail.edge
+            bottom: rail.bottom
         }
         height: 28 * win.s
         visible: rail.contentHeight > rail.height + 1
