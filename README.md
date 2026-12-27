@@ -112,6 +112,19 @@ Drawn with the same glass as the desktop, each in a process of its own.
 - **Scan**: nmap with a face, and the command it runs always in sight.
 - **Pictures** and **Monitor**, for looking at images and at processes.
 
+### Documents, tables and slides
+
+Three programs for everyday papers. Their files are the usual ones, so they go
+to and come from anybody, and what a file has that cannot be written back is
+said before it is saved over.
+
+| | |
+| --- | --- |
+| ![Writer](docs/img/writer.png) | ![Sheet](docs/img/sheet.png) |
+| **Writer**: pages, styles, tables, footnotes and contents, with a report to begin with. `.docx`, Markdown, HTML and text; reads `.odt` and `.rtf`. | **Sheet**: three hundred functions, charts, filters and colours that depend on the value. `.xlsx`, `.csv` and `.tsv`. |
+| ![Slides](docs/img/slides.png) | ![The findings of a scan](docs/img/sheet-dark.png) |
+| **Slides**: eight themes, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`. | All three in the dark as well, and all three export PDF. |
+
 ### Copy, paste and pictures of the screen
 
 What is copied stays when the program it came from is closed. Super+V shows

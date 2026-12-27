@@ -122,8 +122,13 @@ libasound2
 libgbm1
 
 fonts-jetbrains-mono
-# The interface face: Helvetica Neue cannot be redistributed, Inter can.
+# The interface face.
 fonts-inter
+# Letters as wide as those most documents are written in, so that a page from
+# somebody else breaks its lines where it did for them.
+fonts-liberation
+fonts-crosextra-carlito
+fonts-crosextra-caladea
 # Icon themes, so installed applications can show their own icon instead of a
 # drawn placeholder. hicolor is where an application drops its own; adwaita is
 # the fallback for anything that relies on the desktop providing one.

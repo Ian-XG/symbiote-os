@@ -1,6 +1,7 @@
 #include "Capture.h"
 #include "../office/Book.h"
 #include "../office/Deck.h"
+#include "../office/DeckView.h"
 #include "../office/Paper.h"
 #include "../office/SheetGrid.h"
 #include "../office/PaperView.h"
@@ -131,6 +132,9 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Book>("Symbiote.Parts", 1, 0, "Book");
     qmlRegisterType<SheetGrid>("Symbiote.Parts", 1, 0, "SheetGrid");
     qmlRegisterType<Deck>("Symbiote.Parts", 1, 0, "Deck");
+    qmlRegisterType<DeckSlide>("Symbiote.Parts", 1, 0, "DeckSlide");
+    qmlRegisterType<DeckCanvas>("Symbiote.Parts", 1, 0, "DeckCanvas");
+    qmlRegisterType<DeckShape>("Symbiote.Parts", 1, 0, "DeckShape");
 
     Photos photos;
     NoApps none;
