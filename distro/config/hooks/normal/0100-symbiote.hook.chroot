@@ -72,6 +72,7 @@ chmod 755 /usr/local/bin/symbiote-shell-run
 
 systemctl enable greetd
 systemctl enable NetworkManager
+systemctl enable symbiote-country
 systemctl enable bluetooth
 systemctl enable seatd
 systemctl enable earlyoom

@@ -12,6 +12,22 @@ that caused it. `.github/workflows/packages.yml` resolves every list against the
 real trixie archive on each change, so a name that has been renamed or removed
 is caught in a minute instead of twenty.
 
+## The ones that need root
+
+Wireshark and `tshark` record as the ordinary user, who is in the `wireshark`
+group. The other tools that open the network or a disk directly (`tcpdump`,
+`masscan`, `bettercap`, `airodump-ng`, `nft` and so on) are run through `sudo`
+when typed in a terminal: `/usr/share/symbiote/root-tools.sh` has the list. In a
+script, write the `sudo` yourself.
+
+## Wi-Fi and the country
+
+Which 5 GHz channels a radio looks at depends on the country it is in.
+`symbiote-country.service` takes it from what the access points in reach
+announce, or else from the time zone. To set it by hand, put `COUNTRY=XX`, the
+two letters of the country, in `/etc/default/symbiote-country` and restart that
+service. `iw reg get` shows the one in use.
+
 ## Not packaged by Debian — install by hand
 
 These want a vendor installer, a language package manager, or a `git
