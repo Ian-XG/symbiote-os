@@ -91,7 +91,19 @@ Item {
     ListModel { id: tiles }
 
     /** Every window, with the program it belongs to. */
-    readonly property var windows: Windows.windows.map(function (w) {
+    readonly property var windows: programs.concat(settings.open ? [{
+        key: "settings", title: "Settings", app: "settings", name: "Settings",
+        activated: settings.front, minimized: settings.away, maximized: false,
+        // Last used or not only matters among windows of one program.
+        fronted: 0, glyph: "settings", icon: Prefs.iconPaths["settings"] || "" }] : [])
+    /** Settings is drawn by the shell and the compositor has no window for it. */
+    property var settings: ({ open: false, away: false, front: false })
+    signal settingsAsked(string what)
+    function raise(key) { if (key === "settings") settingsAsked("raise"); else Windows.activate(key) }
+    function lower(key) { if (key === "settings") settingsAsked("lower"); else Windows.minimize(key) }
+    function shut(key) { if (key === "settings") settingsAsked("close"); else Windows.closeWindow(key) }
+
+    readonly property var programs: Windows.windows.map(function (w) {
         var who = Apps.describeWindow(w.appId)
         var own = Prefs.appById(who.id)
         var name = own ? own.short : who.title || w.title
@@ -100,7 +112,7 @@ Item {
         // "Inbox - Mozilla Firefox", next to Firefox's icon, is "Inbox".
         var tail = title.match(/^(.+?)\s+[-–—]\s+([^-–—]+)$/)
         if (tail && (tail[2].indexOf(name) !== -1 || tail[2] === who.title)) title = tail[1]
-        return { key: w.key, title: title, activated: w.activated, minimized: w.minimized,
+        return { key: w.key, title: title, activated: w.activated && !root.settings.front, minimized: w.minimized,
                  maximized: w.maximized, fronted: w.fronted, app: who.id,
                  name: name,
                  glyph: own ? own.glyph : who.glyph || "app",
@@ -207,9 +219,9 @@ Item {
             if (list[i].activated) front = i
             if (list[i].fronted > list[last].fronted) last = i
         }
-        if (front === -1) Windows.activate(list[last].key)
-        else if (list.length === 1) Windows.minimize(list[0].key)
-        else Windows.activate(list[(front + 1) % list.length].key)
+        if (front === -1) root.raise(list[last].key)
+        else if (list.length === 1) root.lower(list[0].key)
+        else root.raise(list[(front + 1) % list.length].key)
     }
 
     /** Right click on a button: `keys` are its windows, `app` its program. */
@@ -287,10 +299,10 @@ Item {
             return q === undefined ? 0 : root.vertical ? c.y : c.x
         }
         onHoveredChanged: if (!hovered) tipGoes.restart(); else tipGoes.stop()
-        onRaise: function (key) { root.hideTip(); Windows.activate(key) }
-        onLower: function (key) { Windows.minimize(key) }
+        onRaise: function (key) { root.hideTip(); root.raise(key) }
+        onLower: function (key) { root.lower(key) }
         onMaximise: function (key) { Windows.toggleMaximized(key) }
-        onShut: function (key) { Windows.closeWindow(key) }
+        onShut: function (key) { root.shut(key) }
     }
 
     // ── zone one: the mark, then what is pinned ────────────────
@@ -874,7 +886,7 @@ Item {
                     var list = root.windowsIn(keys)
                     if (!list.length) return
                     list.sort(function (a, b) { return b.activated - a.activated || b.fronted - a.fronted })
-                    Windows.closeWindow(list[0].key)
+                    root.shut(list[0].key)
                 }
 
                 // A hairline between two that are both at rest, as between tabs.
