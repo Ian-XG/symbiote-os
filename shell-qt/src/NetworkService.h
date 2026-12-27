@@ -163,6 +163,8 @@ private:
     int m_watching = 0;
     bool m_scanning = false;
     QStringList m_order;
+    QSet<QString> m_justOn;     // turned up while the list was being looked at
+    bool m_settled = false;     // the first look around is done
     QTimer m_rescan;
     QTimer m_scanEnds;
     qlonglong m_scanSeen = 0;

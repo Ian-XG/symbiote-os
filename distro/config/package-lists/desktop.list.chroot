@@ -30,6 +30,11 @@ libspa-0.2-bluetooth
 # upower          -> org.freedesktop.UPower
 network-manager
 wpasupplicant
+# Which channels each country allows. Without it the kernel only knows the few
+# that are allowed everywhere.
+wireless-regdb
+# The internet of an iPhone through its cable. An Android one needs nothing.
+usbmuxd
 bluez
 # bluez-firmware was dropped in trixie — the Bluetooth adapter firmware it
 # carried is now shipped by the firmware-* packages below, so naming it here
