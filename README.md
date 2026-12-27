@@ -283,7 +283,13 @@ If the desktop does not appear, Ctrl+Alt+F2 gives a terminal. The logs are
 ## Persistence
 
 A live image forgets everything on reboot. To keep settings and files, give it
-a partition:
+the space that is left on the USB stick it runs from, and restart:
+
+```sh
+sudo symbiote-persist auto
+```
+
+Or a partition of your choosing:
 
 ```sh
 sudo symbiote-persist list
