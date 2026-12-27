@@ -30,6 +30,11 @@ libspa-0.2-bluetooth
 # upower          -> org.freedesktop.UPower
 network-manager
 wpasupplicant
+# Which channels each country allows. Without it the kernel only knows the few
+# that are allowed everywhere.
+wireless-regdb
+# The internet of an iPhone through its cable. An Android one needs nothing.
+usbmuxd
 bluez
 # bluez-firmware was dropped in trixie — the Bluetooth adapter firmware it
 # carried is now shipped by the firmware-* packages below, so naming it here
@@ -190,7 +195,7 @@ parted
 # Screen lock, idle handling and screenshots. A laptop you carry, with no lock
 # screen, is not a secure system whatever the firewall says; and a machine for
 # security work with no way to capture the screen cannot document anything.
-swaylock
+gtklock
 swayidle
 grim
 # For the portal, to choose what is shared.

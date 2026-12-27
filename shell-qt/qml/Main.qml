@@ -68,7 +68,8 @@ Window {
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
     function lift() {
-        var up = Windows.windows.some(function (w) { return !w.minimized })
+        // Settings may be in a window too, with every other one put away.
+        var up = Windows.windows.some(function (w) { return !w.minimized }) || settingsShown && settingsLifted
         if (up !== lifted) {
             Fx.crossing = true
             lifted = up
@@ -90,8 +91,8 @@ Window {
         id: settle
         interval: 40
         onTriggered: if (win.frontNeeded) {
-            if (win.menuUp) { Photos.take(win.screen.name); late.restart() }
-            else front.showFullScreen()
+            Photos.take(win.screen.name)
+            late.restart()
         }
     }
     // A menu does not wait for its picture longer than anybody would notice.
@@ -101,10 +102,73 @@ Window {
         late.stop()
         if (frontNeeded && lifted) front.showFullScreen()
     }
+
+    /* Settings, which goes about like a window.
+     *
+     * On a bare desktop it is drawn in the desktop, where its glass can bend
+     * what is behind. That also put it behind every program opened after it,
+     * and there it stayed: a click on it did what it said and brought nothing
+     * forward, and with no button on the bar there was no way back to it. So it
+     * has a button like the rest, and coming back to it moves it into a window
+     * of its own, over the others. */
+    property bool settingsAway: false
+    property bool settingsFront: false
+    property bool settingsLifted: false
     function openSettings() {
-        // Asked for again means it could not be seen.
-        settingsOpen = false
+        var up = Windows.windows.some(function (w) { return !w.minimized })
+        var seen = settingsOpen && !settingsAway && settingsFront && (settingsLifted || !up)
         settingsOpen = true
+        settingsAway = false
+        settingsFront = true
+        if (seen) return
+        // Shown afresh, as the menus are: that is what brings it to the front.
+        over.visible = false
+        if (up !== settingsLifted) {
+            Fx.crossing = true
+            settingsLifted = up
+            Fx.crossing = false
+        }
+        if (up) raiseOver.restart()
+        else raiseOver.stop()
+    }
+    function settingsDo(what) {
+        if (what === "raise") openSettings()
+        else if (what === "lower") { settingsAway = true; settingsFront = false }
+        else if (what === "close") settingsOpen = false
+    }
+    readonly property bool settingsShown: settingsOpen && !settingsAway
+    onSettingsShownChanged: if (!settingsShown) { raiseOver.stop(); over.visible = false }
+    onSettingsOpenChanged: if (!settingsOpen) { settingsAway = false; settingsFront = false }
+    // As with the menus: not in the same breath as the click that asked.
+    Timer { id: raiseOver; interval: 40; onTriggered: if (win.settingsShown && win.settingsLifted) over.showFullScreen() }
+    /** Goes up each time any window comes to the front. */
+    readonly property real lastFront: Windows.windows.reduce(function (m, w) { return Math.max(m, w.fronted) }, 0)
+    property real seenFront: 0
+    onLastFrontChanged: {
+        // It goes down when the last one used is closed; nothing came forward then.
+        if (lastFront > seenFront) settingsFront = false
+        seenFront = lastFront
+    }
+
+    Window {
+        id: over
+        // The same name as the menus, for the same rule in rc.xml.
+        title: "Symbiote Menus"
+        transientParent: null
+        visible: false
+        screen: win.screen
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        readonly property bool overWindows: true
+        // It stays open while you work, and takes only what lands on it.
+        readonly property rect catches: Qt.rect(settingsPanel.x + settingsPanel.dragX,
+                                                settingsPanel.y + settingsPanel.dragY,
+                                                settingsPanel.width, settingsPanel.height)
+        onCatchesChanged: WorkArea.catchInside(over, catches)
+        onVisibleChanged: if (visible) WorkArea.catchInside(over, catches)
+        onActiveChanged: if (active && win.settingsShown) win.settingsFront = true
+
+        Shortcut { sequences: ["Escape"]; onActivated: win.settingsOpen = false }
     }
     onLauncherOpenChanged: if (launcherOpen) lift()
     onWifiOpenChanged: if (wifiOpen) lift()
@@ -113,8 +177,7 @@ Window {
     onBtOpenChanged: if (btOpen) lift()
     onDropOpenChanged: if (dropOpen) lift()
     onClipOpenChanged: if (clipOpen) lift()
-    onSettingsOpenChanged: if (settingsOpen) lift()
-    readonly property bool frontNeeded: menuUp || settingsOpen
+    readonly property bool frontNeeded: menuUp
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
 
     Window {
@@ -130,14 +193,6 @@ Window {
         /** Read by Glass: there is no ground in here to look at. */
         readonly property bool overWindows: true
 
-        /* A menu closes on a click anywhere else, so it wants them all. Settings
-           stays open while you work, and takes only what lands on it. */
-        readonly property rect catches: win.menuUp || !win.settingsOpen
-            ? Qt.rect(0, 0, 0, 0)
-            : Qt.rect(settingsPanel.x + settingsPanel.dragX, settingsPanel.y + settingsPanel.dragY,
-                      settingsPanel.width, settingsPanel.height)
-        onCatchesChanged: WorkArea.catchInside(front, catches)
-        onVisibleChanged: if (visible) WorkArea.catchInside(front, catches)
         onActiveChanged: if (active) win.handKeys()
 
         Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
@@ -153,12 +208,12 @@ Window {
      * in the wrong place threw away whatever was in that terminal. Closing is
      * now something you say: a cross, a middle click, or the menu. */
     function openEntry(id, again) {
-        if (id === "settings") { win.openSettings(); return }
+        if (id === "settings") { win.openSettings(); return }    // there is only ever one
         var wins = taskbar.windowsOf(id)
         if (wins.length && !again) {
             // Only the bar puts a window away; anywhere else means "show me".
             wins.sort(function (a, b) { return b.fronted - a.fronted })
-            Windows.activate(wins[0].key)
+            taskbar.raise(wins[0].key)
             return
         }
         // A second click while the first is still on its way is not a second copy.
@@ -172,7 +227,7 @@ Window {
         ? taskbar.windows.map(function (w) { return w.app }) : Apps.openIds
     function pressPinned(id) {
         var wins = taskbar.windowsOf(id)
-        if (id !== "settings" && wins.length) taskbar.press(wins)
+        if (wins.length) taskbar.press(wins)
         else openEntry(id)
     }
 
@@ -194,11 +249,12 @@ Window {
             var w = wins[0]
             rows.push({ label: w.minimized ? "Restore" : "Minimise",
                         action: (w.minimized ? "raise " : "lower ") + w.key })
-            rows.push({ label: w.maximized ? "Unmaximise" : "Maximise", action: "maximise " + w.key })
+            if (w.key !== "settings")
+                rows.push({ label: w.maximized ? "Unmaximise" : "Maximise", action: "maximise " + w.key })
             rows.push({ separator: true })
         }
         if (Prefs.appById(app)) {
-            rows.push({ label: "New window", action: "another" })
+            if (app !== "settings") rows.push({ label: "New window", action: "another" })
             rows.push({ label: Prefs.taskbarIds.indexOf(app) !== -1 ? "Unpin from taskbar" : "Pin to taskbar",
                         action: "pinbar" })
             rows.push({ separator: true })
@@ -290,7 +346,7 @@ Window {
         // "settings", "settings:BLUETOOTH", "launcher:tools", "wifi", "media"…
         var parts = String(openAtStart).split(":")
         if (parts[0] === "settings") {
-            settingsOpen = true
+            openSettings()
             if (parts.length > 1) settingsPanel.section = parts[1]
         } else if (parts[0] === "launcher") {
             launcherOpen = true
@@ -360,7 +416,7 @@ Window {
             btOpen = false
         } else if (launcherOpen) {
             launcherOpen = false
-        } else if (settingsOpen) {
+        } else if (settingsShown) {
             settingsOpen = false
         } else {
             icons.selectedIds = []
@@ -423,7 +479,7 @@ Window {
         spider.load: (System.cpu.usage || 0) / 100
         spider.memory: (System.memory.usage || 0) / 100
         // Stops when asked to, or when something is actually covering it.
-        spider.paused: !Prefs.spin || !Prefs.motionMoves || win.settingsOpen
+        spider.paused: !Prefs.spin || !Prefs.motionMoves || win.settingsShown
     }
     Binding { target: Fx; property: "traffic"
               value: netTrace.series.length ? netTrace.series[netTrace.series.length - 1] : 0 }
@@ -431,7 +487,7 @@ Window {
     /* What it is showing, once, in words. An animation that means something
        and does not say what is only decoration that costs more. */
     Text {
-        visible: Prefs.spider && !win.settingsOpen && !win.launcherOpen
+        visible: Prefs.spider && !win.settingsShown && !win.launcherOpen
         x: Math.round(ground.spider.centreX - width / 2)
         y: Math.round(ground.spider.centreY + ground.spider.unit * 1.22)
         text: win.inTrouble ? "Security needs a look"
@@ -1086,8 +1142,8 @@ Window {
             }
             var words = action.split(" ")
             if (words.length > 1) {
-                if (words[0] === "raise") Windows.activate(words[1])
-                else if (words[0] === "lower") Windows.minimize(words[1])
+                if (words[0] === "raise") taskbar.raise(words[1])
+                else if (words[0] === "lower") taskbar.lower(words[1])
                 else if (words[0] === "maximise") Windows.toggleMaximized(words[1])
                 return
             }
@@ -1097,7 +1153,7 @@ Window {
             case "open": win.launcherOpen = false; win.openEntry(id); break
             case "another": win.launcherOpen = false; win.openEntry(id, true); break
             case "shut":
-                String(win.menuKeys).split(" ").forEach(function (k) { Windows.closeWindow(k) })
+                String(win.menuKeys).split(" ").forEach(function (k) { taskbar.shut(k) })
                 break
             case "pinbar":  Prefs.toggleIn("taskbar", id); break
             case "pindesk": Prefs.toggleIn("desktop", id); break
@@ -1108,8 +1164,8 @@ Window {
     // ── settings ───────────────────────────────────────────────
     SettingsWindow {
         id: settingsPanel
-        parent: win.deck
-        visible: win.settingsOpen
+        parent: win.settingsLifted ? over.contentItem : win.contentItem
+        visible: win.settingsShown
         // A tap on a menu was also felt by whatever row was right behind it.
         enabled: !win.menuUp
         // The middle of `content`, spelled out: it may be in the other window.
@@ -1119,6 +1175,21 @@ Window {
         height: Math.min(624 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
+    }
+    /* Pressed anywhere, it comes forward: once the hand is off it, or the
+       button under the pointer would be moved to another window half pressed. */
+    Item {
+        parent: settingsPanel
+        anchors.fill: parent
+        z: 100
+        PointHandler {
+            // In a window of its own, coming forward is the compositor's part.
+            property bool behind: false
+            onActiveChanged: {
+                if (active) behind = !win.settingsLifted && !win.settingsFront
+                else if (behind) { behind = false; Qt.callLater(win.openSettings) }
+            }
+        }
     }
 
     // ── notifications ──────────────────────────────────────────
@@ -1170,7 +1241,7 @@ Window {
         property string wasOn: ""
         property string told: ""
         readonly property bool seen: win.wifiOpen
-                                     || (win.settingsOpen && settingsPanel.section === "NETWORK")
+                                     || (win.settingsShown && settingsPanel.section === "NETWORK")
         // What there is a panel open to show is not said a second time.
         function onChanged() {
             var now = win.wifiName
@@ -1191,7 +1262,7 @@ Window {
     Connections {
         target: Bluetooth
         readonly property bool seen: win.btOpen
-                                     || (win.settingsOpen && settingsPanel.section === "BLUETOOTH")
+                                     || (win.settingsShown && settingsPanel.section === "BLUETOOTH")
         property string told: ""
         function onArrived(name) { if (!seen) win.notify("Connected to " + name) }
         function onDeparted(name) { if (!seen) win.notify(name + " disconnected") }
@@ -1234,6 +1305,8 @@ Window {
         x: Prefs.taskbarEdge === "right"  ? win.width  - win.barSize : 0
         y: Prefs.taskbarEdge === "bottom" ? win.height - win.barSize : 0
         z: 30
+        settings: ({ open: win.settingsOpen, away: win.settingsAway, front: win.settingsFront })
+        onSettingsAsked: function (what) { win.settingsDo(what) }
         openIds: Apps.openIds
         startingIds: Apps.startingIds
         clock: win.clockText

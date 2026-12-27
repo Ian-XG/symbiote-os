@@ -262,8 +262,9 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 Flash the ISO to a USB stick (Balena Etcher works; the image is isohybrid).
-User and password are both `symbiote` — the documented default of a live
-image, as with any live distribution. Change it if the stick leaves your desk.
+The desktop opens by itself. The user is `symbiote` and has no password, so the
+lock screen opens on Enter. Set one with `passwd` and it asks for it from then
+on; it lasts past a restart if the stick has storage of its own.
 
 Kernel command line options, for when the defaults guess wrong:
 
@@ -282,7 +283,13 @@ If the desktop does not appear, Ctrl+Alt+F2 gives a terminal. The logs are
 ## Persistence
 
 A live image forgets everything on reboot. To keep settings and files, give it
-a partition:
+the space that is left on the USB stick it runs from, and restart:
+
+```sh
+sudo symbiote-persist auto
+```
+
+Or a partition of your choosing:
 
 ```sh
 sudo symbiote-persist list
@@ -304,8 +311,8 @@ quietly evaporate are worse than settings that tell you they will.
   scoped to those, not a blanket yes. Without it the desktop could scan for
   Wi-Fi networks and never join one, because greetd starts the session through
   seatd rather than logind and polkit saw no active session.
-- Autologin is on and the password is a published default. This is a live
-  image for a laptop you carry, not a server.
+- Autologin is on and the live user has no password until you set one. This is
+  a live image for a laptop you carry, not a server.
 
 ## Known gaps
 

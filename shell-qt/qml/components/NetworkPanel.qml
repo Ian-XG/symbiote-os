@@ -362,15 +362,27 @@ Item {
 
         footer: Item {
             width: list.width
-            height: Network.available && Network.enabled && !Network.profilesPersist() ? once.height + 22 : 0
+            height: Network.available && Network.enabled ? notes.height + 22 : 0
             visible: height > 0
-            Words {
-                id: once
+            Column {
+                id: notes
                 x: 8; y: 14
                 width: parent.width - 16
-                font.pixelSize: Theme.size2xs
-                text: "Networks joined here are remembered until you restart: this is a live "
-                    + "system without storage of its own."
+                spacing: 8
+                // What a phone does that no list can show.
+                Words {
+                    width: parent.width
+                    font.pixelSize: Theme.size2xs
+                    text: "Your phone's hotspot is not here? Keep its hotspot screen open while you look. "
+                        + "On an iPhone, turn on Maximize Compatibility there too."
+                }
+                Words {
+                    visible: !Network.profilesPersist()
+                    width: parent.width
+                    font.pixelSize: Theme.size2xs
+                    text: "Networks joined here are remembered until you restart: this is a live "
+                        + "system without storage of its own."
+                }
             }
         }
     }
@@ -427,6 +439,7 @@ Item {
                     font.pixelSize: Theme.size2xs
                     text: row.joining ? Network.stage
                         : row.failed && !row.open ? Network.lastError
+                        : row.net.justOn === true && !row.net.connected ? "Just turned on"
                         : row.net.security === "wep" || (row.net.security === "open" && row.net.saved !== true
                                                          && over.hovered) ? row.net.label : ""
                 }

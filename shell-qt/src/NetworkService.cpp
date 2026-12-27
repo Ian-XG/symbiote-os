@@ -74,7 +74,11 @@ NetworkService::NetworkService(QObject *parent)
     connect(&m_rescan, &QTimer::timeout, this, &NetworkService::scan);
     m_scanEnds.setSingleShot(true);
     m_scanEnds.setInterval(9000);
-    connect(&m_scanEnds, &QTimer::timeout, this, [this] { m_scanning = false; emit changed(); });
+    connect(&m_scanEnds, &QTimer::timeout, this, [this] {
+        m_scanning = false;
+        m_settled = m_watching;     // refused, as it had just looked: this is what there is
+        emit changed();
+    });
     m_patience.setSingleShot(true);
     m_patience.setInterval(50000);
     connect(&m_patience, &QTimer::timeout, this, [this] {
@@ -289,7 +293,10 @@ void NetworkService::rebuild()
     }
 
     /* Known ones first and then the strongest, decided once: while somebody is
-       looking, what turns up goes to the end and nothing changes places. */
+       looking, nothing changes places and what turns up goes to the end. All but
+       a strong one that was not there when the list was opened: that is a phone
+       beside the machine with its hotspot just turned on, and at the end, below
+       everybody else's, it looked as if it had not been found. */
     QStringList fresh = rows.keys();
     if (m_watching)
         fresh.erase(std::remove_if(fresh.begin(), fresh.end(),
@@ -304,7 +311,22 @@ void NetworkService::rebuild()
             return x["bars"].toInt() > y["bars"].toInt();
         return a.localeAwareCompare(b) < 0;
     });
+    if (m_watching && !m_order.isEmpty()) {
+        QStringList near;
+        for (const QString &s : std::as_const(fresh))
+            if (rows[s]["bars"].toInt() >= 3)
+                near << s;
+        for (const QString &s : std::as_const(near)) {
+            fresh.removeAll(s);
+            if (m_settled)
+                m_justOn.insert(s);
+        }
+        m_order = near + m_order;
+    }
     m_order += fresh;
+    for (const QString &s : std::as_const(m_justOn))
+        if (rows.contains(s))
+            rows[s]["justOn"] = true;
     m_networks.clear();
     for (const QString &s : std::as_const(m_order))
         if (rows.contains(s))
@@ -339,6 +361,9 @@ void NetworkService::rebuild()
     const qlonglong scanned = m_nm.value(m_device, WIFI, "LastScan").toLongLong();
     if (scanned != m_scanSeen) {
         m_scanSeen = scanned;
+        // The list as it was found: from here on, a new name is new.
+        if (m_watching)
+            m_settled = true;
         m_scanning = false;
         m_scanEnds.stop();
     }
@@ -350,6 +375,8 @@ void NetworkService::watch(bool looking)
     m_watching = qMax(0, m_watching + (looking ? 1 : -1));
     if (looking && m_watching == 1) {
         m_order.clear();
+        m_justOn.clear();
+        m_settled = false;
         rebuild();
         scan();
         m_rescan.start();

@@ -1,0 +1,10 @@
+# What gtklock says, in the words of the rest of the system.
+# After a change:  msgfmt -o distro/config/includes.chroot/usr/share/locale/en@symbiote/LC_MESSAGES/gtklock.mo branding/lock.po
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Login failed"
+msgstr "Wrong password. Try again."
+
+msgid "Caps Lock is on"
+msgstr "Caps Lock is on."

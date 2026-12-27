@@ -147,7 +147,7 @@ push)
 
 unlock)
   # The idle watchdog locks at ten minutes, so any wait longer than that ends
-  # with swaylock over a black screen and every screenshot after it showing
+  # with the lock over a black screen and every screenshot after it showing
   # nothing at all. Two captures were lost to this before it was recognised:
   # a blanked panel and a locked one look identical from out here.
   #

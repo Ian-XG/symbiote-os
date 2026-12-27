@@ -143,47 +143,73 @@ auto)
 		exit 0
 	fi
 
+	# One that an earlier run made and could not format, because the kernel only
+	# shows it after a restart. That run says to come back; coming back used to
+	# ask for a second partition, in space that was no longer free.
+	LEFT=""
+	for p in $(lsblk -lno NAME,TYPE "$DEV" | awk '$2=="part"{print $1}'); do
+		case "$(lsblk -dno PARTTYPE "/dev/$p" | tr 'A-F' 'a-f')" in
+			0x83|0fc63daf-8483-4772-8e79-3d69d8477de4) ;;
+			*) continue ;;
+		esac
+		# Nothing of any kind on it: not a file system, a volume or a table.
+		# blkid cannot tell: it also prints what the partition table says.
+		found=$(wipefs --parsable "/dev/$p" 2>/dev/null) || continue
+		[ -z "$(printf '%s\n' "$found" | grep -v '^#')" ] || continue
+		findmnt -S "/dev/$p" >/dev/null 2>&1 && continue
+		LEFT="$p"
+	done
+
 	FREE=$(sfdisk --list-free "$DEV" 2>/dev/null | awk '/^ /{print $NF}' | tail -1)
 	echo "Boot medium : $DEV"
-	echo "Free space  : ${FREE:-unknown}"
-	echo
-	echo "This creates a new partition in the unallocated space at the end of"
-	echo "$DEV and formats it. The existing partitions, including the one this"
-	echo "system is running from, are not touched - but partitioning the disk"
-	echo "you booted from is not risk-free, and there is no undo."
+	if [ -n "$LEFT" ]; then
+		echo "Partition   : /dev/$LEFT, $(lsblk -dno SIZE "/dev/$LEFT" | tr -d ' '), empty"
+		echo
+		echo "That one is already there with nothing on it. This formats it, and"
+		echo "touches no other."
+	else
+		echo "Free space  : ${FREE:-unknown}"
+		echo
+		echo "This creates a new partition in the unallocated space at the end of"
+		echo "$DEV and formats it. The existing partitions, including the one this"
+		echo "system is running from, are not touched - but partitioning the disk"
+		echo "you booted from is not risk-free, and there is no undo."
+	fi
 	read -r -p "Type ERASE to continue: " confirm
 	[ "$confirm" = "ERASE" ] || { echo "Cancelled."; exit 1; }
 
-	# What was already there, so the new partition can be identified by
-	# difference rather than by position.
-	# Space-separated, deliberately: the membership test below is a glob on
-	# " $BEFORE ", and a newline-separated list never matches " sdaN " because
-	# what follows each name is a newline rather than a space. That mistake made
-	# the very first partition look new; the "refusing to format a mounted
-	# partition" guard below is what caught it, on a disk the system had booted
-	# from.
-	BEFORE=$(lsblk -lno NAME,TYPE "$DEV" | awk '$2=="part"{print $1}' | sort | tr '\n' ' ')
+	NEW="$LEFT"
+	if [ -z "$NEW" ]; then
+		# What was already there, so the new partition can be identified by
+		# difference rather than by position.
+		# Space-separated, deliberately: the membership test below is a glob on
+		# " $BEFORE ", and a newline-separated list never matches " sdaN " because
+		# what follows each name is a newline rather than a space. That mistake made
+		# the very first partition look new; the "refusing to format a mounted
+		# partition" guard below is what caught it, on a disk the system had booted
+		# from.
+		BEFORE=$(lsblk -lno NAME,TYPE "$DEV" | awk '$2=="part"{print $1}' | sort | tr '\n' ' ')
 
-	# ",," means: start after the last partition, use everything left.
-	echo ',,L' | sfdisk --append --no-reread "$DEV" || {
-		echo "Could not add a partition. Is there unallocated space?" >&2
-		exit 1
-	}
+		# ",," means: start after the last partition, use everything left.
+		echo ',,L' | sfdisk --append --no-reread "$DEV" || {
+			echo "Could not add a partition. Is there unallocated space?" >&2
+			exit 1
+		}
 
-	# partprobe cannot re-read a table on a disk that is in use; partx can
-	# add the new entry to a live kernel, so try it when partprobe fails.
-	partprobe "$DEV" 2>/dev/null || partx -a "$DEV" 2>/dev/null || true
-	sleep 2
+		# partprobe cannot re-read a table on a disk that is in use; partx can
+		# add the new entry to a live kernel, so try it when partprobe fails.
+		partprobe "$DEV" 2>/dev/null || partx -a "$DEV" 2>/dev/null || true
+		sleep 2
 
-	AFTER=$(lsblk -lno NAME,TYPE "$DEV" | awk '$2=="part"{print $1}' | sort)
+		AFTER=$(lsblk -lno NAME,TYPE "$DEV" | awk '$2=="part"{print $1}' | sort)
 
-	NEW=""
-	for p in $AFTER; do
-		case " $BEFORE " in
-			*" $p "*) ;;          # was already there
-			*) NEW="$p"; break ;; # appeared just now
-		esac
-	done
+		for p in $AFTER; do
+			case " $BEFORE " in
+				*" $p "*) ;;          # was already there
+				*) NEW="$p"; break ;; # appeared just now
+			esac
+		done
+	fi
 
 	# The partition the kernel has, not the last one it happens to list.
 	#

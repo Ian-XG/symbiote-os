@@ -226,7 +226,8 @@ Window {
         }
         WindowButton {
             kind: does.of && does.of.maximized ? "restore" : "maximise"
-            visible: !(does.of && does.of.minimized)
+            // Settings has the one size.
+            visible: !(does.of && (does.of.minimized || does.of.key === "settings"))
             onClicked: strip.maximise(does.of.key)
         }
         WindowButton { kind: "close"; onClicked: strip.shut(does.of.key) }
