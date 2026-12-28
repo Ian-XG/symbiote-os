@@ -46,18 +46,14 @@ public:
 
     Q_INVOKABLE void powerOff() { run(QStringLiteral("poweroff")); }
     Q_INVOKABLE void restart()  { run(QStringLiteral("reboot")); }
-    /* Ends the session; greetd starts a fresh one, which is the closest thing
-       to logging out on an image with a single autologin user. */
-    Q_INVOKABLE void logOut()   { run(QStringLiteral("--user"), QStringLiteral("exit")); }
+    /* Ends the compositor, and everything on the screen with it. greetd is told
+       that the session is over and shows the sign-in screen; on the live image,
+       where there is one operator and nobody to ask, it starts a fresh one. */
+    Q_INVOKABLE void logOut()   { QProcess::startDetached(QStringLiteral("labwc"), {QStringLiteral("--exit")}); }
 
 private:
-    void run(const QString &verb, const QString &extra = QString())
+    void run(const QString &verb)
     {
-        QStringList args;
-        if (!extra.isEmpty())
-            args << verb << extra;
-        else
-            args << verb;
-        QProcess::startDetached(QStringLiteral("systemctl"), args);
+        QProcess::startDetached(QStringLiteral("systemctl"), {verb});
     }
 };

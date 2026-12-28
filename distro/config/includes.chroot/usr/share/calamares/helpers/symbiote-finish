@@ -29,9 +29,13 @@ vt = 1
 $auto
 
 [default_session]
-command = "/usr/sbin/agreety --cmd /usr/local/bin/symbiote-session"
+command = "/usr/local/bin/symbiote-signin"
 user = "_greetd"
 TOML
+# The sign-in screen draws, so it needs the card as well.
+for g in video render input; do
+	chroot "$TARGET" usermod -aG "$g" _greetd
+done
 printf '\n  symbiote os\n\n' > "$TARGET/etc/issue"
 
 if [ -f "$TARGET/etc/systemd/system/ollama.service" ]; then

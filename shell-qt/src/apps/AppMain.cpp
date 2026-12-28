@@ -7,6 +7,7 @@
 #include "../office/PaperView.h"
 #include "AppMain.h"
 
+#include "../Greeter.h"
 #include "../Lens.h"
 #include "../PacedAnimationDriver.h"
 #include "../PixelIcons.h"
@@ -47,6 +48,8 @@ const Known APPS[] = {
     {"calculator", "CalculatorApp", "Calculator"}, {"scan", "ScanApp", "Scan"},
     {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
+    // Before there is a desktop: run by symbiote-signin, for greetd.
+    {"signin", "SignIn", "Sign in"},
 };
 
 /** Prefs asks the shell's launcher for icons. In here nobody else has one. */
@@ -144,6 +147,9 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     std::unique_ptr<SystemMonitor> system;
     if (name == QLatin1String("monitor"))
         system = std::make_unique<SystemMonitor>();
+    std::unique_ptr<Greeter> greeter;
+    if (name == QLatin1String("signin"))
+        greeter = std::make_unique<Greeter>();
     Host host;
     host.title = QString::fromLatin1(which->title);
     host.args = args;
@@ -160,6 +166,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     ctx->setContextProperty(QStringLiteral("Work"), &work);
     ctx->setContextProperty(QStringLiteral("Host"), &host);
     ctx->setContextProperty(QStringLiteral("System"), system.get());
+    ctx->setContextProperty(QStringLiteral("Door"), greeter.get());
     ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);
     ctx->setContextProperty(QStringLiteral("softwareRender"), software);
 

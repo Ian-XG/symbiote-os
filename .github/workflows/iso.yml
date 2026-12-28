@@ -80,6 +80,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 2.6 was published saying it was 2.5, in About and in the installer: the
+      # marker names the release and VERSION names the image, and nobody
+      # compared the two.
+      - name: The release and the image agree on the version
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          has=$(tr -d ' \n' < VERSION)
+          asked=$(printf '%s' "$COMMIT_MSG" | sed -nE 's/.*\[release:([0-9.]+)\].*/\1/p' | head -1)
+          for v in "$asked" "${TAG#v}"; do
+            case "$v" in
+              ""|build-*|uild-*) ;;
+              "$has") ;;
+              *) echo "::error::The release is $v and VERSION says $has"; exit 1 ;;
+            esac
+          done
+          echo "version $has"
+
       # The runner ships ~25 GB free and the build wants most of it: the chroot
       # is unpacked, then squashed, so both exist at once. Dropping the toolchains
       # this build does not use buys back about 10 GB.

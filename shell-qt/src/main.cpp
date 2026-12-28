@@ -243,7 +243,7 @@ int main(int argc, char *argv[])
             static bool once = false;
             if (once) return;
             once = true;
-            QFile f(QStringLiteral("/tmp/symbiote-shell-ready"));
+            QFile f(qEnvironmentVariable("SYMBIOTE_READY", QStringLiteral("/tmp/symbiote-shell-ready")));
             f.open(QIODevice::WriteOnly);
             f.close();
         });

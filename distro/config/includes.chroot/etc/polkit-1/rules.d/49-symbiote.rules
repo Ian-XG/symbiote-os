@@ -13,6 +13,13 @@
  * a blanket yes.
  */
 polkit.addRule(function (action, subject) {
+    /* The sign-in screen can turn the machine off, as the button on the case
+       can, and nothing else. */
+    if (subject.user === "_greetd")
+        return action.id === "org.freedesktop.login1.power-off"
+            || action.id === "org.freedesktop.login1.reboot"
+             ? polkit.Result.YES : undefined;
+
     if (!subject.isInGroup("sudo"))
         return undefined;
 

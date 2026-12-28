@@ -65,14 +65,15 @@ void KeyboardService::setLayout(const QString &code)
     const QString path = configPath();
     QDir().mkpath(QFileInfo(path).absolutePath());
 
-    /* Rewrite only our own line. The file is the compositor's environment and
+    /* Rewrite only our own lines. The file is the compositor's environment and
        may hold anything else the session needs. */
     QStringList lines;
     QFile in(path);
     if (in.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QString all = QString::fromUtf8(in.readAll());
         for (const QString &l : all.split(QLatin1Char('\n'))) {
-            if (!l.startsWith(QLatin1String("XKB_DEFAULT_LAYOUT=")))
+            if (!l.startsWith(QLatin1String("XKB_DEFAULT_LAYOUT="))
+                && !l.startsWith(QLatin1String("XKB_DEFAULT_VARIANT=")))
                 lines << l;
         }
         in.close();
@@ -80,6 +81,9 @@ void KeyboardService::setLayout(const QString &code)
     while (!lines.isEmpty() && lines.last().trimmed().isEmpty())
         lines.removeLast();
     lines << QStringLiteral("XKB_DEFAULT_LAYOUT=%1").arg(code);
+    /* The installer may have chosen a variant, which belongs to the layout it
+       was chosen with. On another one it would mean something else, or nothing. */
+    lines << QStringLiteral("XKB_DEFAULT_VARIANT=");
 
     QFile out(path);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Text))

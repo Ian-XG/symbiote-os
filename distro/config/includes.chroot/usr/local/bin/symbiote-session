@@ -5,7 +5,11 @@
 #
 # Starts the Wayland session: labwc as the compositor, the shell as its
 # permanent bottom window, apps floating above.
-# greetd runs this as the `symbiote` user after autologin.
+# greetd runs this as whoever signed in, or as `symbiote` on the live image.
+#
+# With --signin it starts the sign-in screen in place of the desktop, for
+# symbiote-signin: the same choice of graphics card, scale and keyboard, and a
+# compositor in which nothing else can be opened.
 
 # Deliberately no `set -e`: a failure here must still reach the fallback that
 # reports it, not kill the session and leave a blank screen.
@@ -29,9 +33,33 @@ esac
 
 mkdir -p "$XDG_RUNTIME_DIR"
 
+# The first to come in owns the file, and nobody else may write to it.
 SESSION_LOG=/tmp/symbiote-session.log
+if [ "$1" = --signin ]; then
+	SESSION_LOG="$XDG_RUNTIME_DIR/session.log"
+elif [ -e "$SESSION_LOG" ] && [ ! -O "$SESSION_LOG" ]; then
+	SESSION_LOG="/tmp/symbiote-session-$(id -un).log"
+fi
 exec > >(tee -a "$SESSION_LOG") 2>&1
 echo "=== symbiote session $(date) ==="
+
+# The keyboard the installer was told about. The compositor asks its own
+# environment and nothing else, so without this an installed system had the
+# letters of an American one whatever had been chosen, and the password typed at
+# the installer could not be typed here. What is chosen in Settings is read by
+# the compositor later, from ~/.config/labwc/environment, and goes before this.
+if [ -z "$XKB_DEFAULT_LAYOUT" ]; then
+	keyboard() {
+		sed -n "s/^[[:space:]]*XKB$1=\"\{0,1\}\([A-Za-z0-9_,:-]*\)\"\{0,1\}[[:space:]]*\$/\1/p" \
+			/etc/default/keyboard 2>/dev/null | tail -n1
+	}
+	layout=$(keyboard LAYOUT)
+	if [ -n "$layout" ]; then
+		export XKB_DEFAULT_LAYOUT="$layout"
+		variant=$(keyboard VARIANT)
+		[ -z "$variant" ] || export XKB_DEFAULT_VARIANT="$variant"
+	fi
+fi
 
 # Kernel command line overrides, so a machine that will not start can be
 # rescued at the boot menu instead of needing a new ISO:
@@ -178,6 +206,11 @@ if [ "$use_software" = "1" ]; then
 	export LIBGL_ALWAYS_SOFTWARE=1
 else
 	echo "using hardware rendering via $gpu"
+fi
+
+if [ "$1" = --signin ]; then
+	exec labwc -C /usr/share/symbiote/signin \
+		-S "/opt/symbiote/shell-qt/symbiote-shell-qt --app signin"
 fi
 
 # labwc starts the wrapper, which reports any failure on screen rather than

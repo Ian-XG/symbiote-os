@@ -69,6 +69,7 @@ python3 -I /usr/share/symbiote/gray-icons.py
 
 chmod 755 /usr/local/bin/symbiote-session
 chmod 755 /usr/local/bin/symbiote-shell-run
+chmod 755 /usr/local/bin/symbiote-signin
 
 systemctl enable greetd
 systemctl enable NetworkManager
