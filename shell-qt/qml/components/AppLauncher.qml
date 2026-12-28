@@ -229,7 +229,7 @@ Item {
             Text {
                 anchors { right: parent.right; top: parent.top; topMargin: 8 }
                 text: root.pool.length + " of " + root.catalog.length
-                    + (root.searching ? " matching" : " indexed")
+                    + (root.searching ? " matching" : " installed")
                 color: Theme.textMuted
                 font.family: Theme.face
                 font.pixelSize: Theme.size2xs

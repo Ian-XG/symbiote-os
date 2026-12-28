@@ -105,7 +105,10 @@ Item {
 
     Text {
         visible: input.text === ""
-        anchors { left: input.left; verticalCenter: parent.verticalCenter }
+        // Clear of the caret, which stood on its first letter.
+        anchors { left: input.left; leftMargin: input.activeFocus ? 4 : 0
+                  right: input.right; verticalCenter: parent.verticalCenter }
+        elide: Text.ElideRight
         text: field.placeholder
         color: Theme.textMuted
         font.family: Theme.face

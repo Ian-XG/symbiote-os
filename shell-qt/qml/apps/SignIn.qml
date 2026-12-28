@@ -61,9 +61,16 @@ Window {
         onPointChanged: Fx.pointer = point.position
         onHoveredChanged: Fx.pointerInside = hovered
     }
+    // Thirty times a second is plenty for a spider that breathes, as on the desktop.
     FrameAnimation {
+        property real since: 0
         running: Prefs.motionOn
-        onTriggered: Fx.advance(Math.min(0.1, frameTime))
+        onTriggered: {
+            since += Math.min(0.1, frameTime)
+            if (since < (Fx.sparks.busy ? 0 : 0.03)) return
+            Fx.advance(since)
+            since = 0
+        }
     }
     // Out of the static, and back into it on the way in.
     NumberAnimation {

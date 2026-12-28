@@ -223,6 +223,16 @@ Item {
                         onToggled: Network.setAutoJoin(root.current.ssid, !on)
                     }
                 }
+                Item {
+                    width: parent.width
+                    height: 34
+                    Words { anchors.verticalCenter: parent.verticalCenter; text: "Private address, for this network alone" }
+                    HudToggle {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        on: root.current.ownAddress === true
+                        onToggled: Network.setOwnAddress(root.current.ssid, !on)
+                    }
+                }
                 Row {
                     anchors.right: parent.right
                     spacing: Theme.space3
@@ -520,6 +530,17 @@ Item {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         on: row.net.autoJoin === true
                         onToggled: Network.setAutoJoin(row.ssid, !on)
+                    }
+                }
+                Item {
+                    visible: row.net.saved === true
+                    width: parent.width
+                    height: 28
+                    Words { anchors.verticalCenter: parent.verticalCenter; text: "Private address, for this network alone" }
+                    HudToggle {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        on: row.net.ownAddress === true
+                        onToggled: Network.setOwnAddress(row.ssid, !on)
                     }
                 }
                 Row {

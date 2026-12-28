@@ -31,8 +31,13 @@ polkit.addRule(function (action, subject) {
 
     /* Mounting removable media. The drive was being detected and listed, and
        then refused to open: udisks2 authorises through polkit exactly as
-       NetworkManager does, and hit the same missing-session wall. */
-    if (action.id.indexOf("org.freedesktop.udisks2.") === 0)
+       NetworkManager does, and hit the same missing-session wall.
+
+       Opening and closing, by name. All of udisks was allowed here once, and
+       all of it includes writing /etc/fstab and opening the system's own disk
+       raw: on an installed system, everything sudo asks a password for. What
+       it mounts for somebody has no setuid programs and no devices. */
+    if (/^org\.freedesktop\.udisks2\.(filesystem-(mount|mount-other-seat|mount-system|unmount-others)|encrypted-(unlock|unlock-other-seat|unlock-system|lock-others)|eject-media|eject-media-other-seat|eject-media-system|power-off-drive|power-off-drive-other-seat)$/.test(action.id))
         return polkit.Result.YES;
 
     /* Shutdown and restart, for the power menu. Without these the only way

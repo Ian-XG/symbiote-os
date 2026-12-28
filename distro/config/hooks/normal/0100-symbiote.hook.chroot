@@ -71,6 +71,7 @@ chmod 755 /usr/local/bin/symbiote-session
 chmod 755 /usr/local/bin/symbiote-shell-run
 chmod 755 /usr/local/bin/symbiote-signin
 chmod 755 /usr/local/bin/symbiote-update
+chmod 755 /usr/local/bin/symbiote-consoles
 
 systemctl enable greetd
 systemctl enable NetworkManager

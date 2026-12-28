@@ -34,6 +34,10 @@ AccountService::AccountService(QObject *parent)
         m_error = m_saved ? QString() : plain(said);
         emit changed();
         look();
+        // On the live system the consoles open by themselves, which was fine
+        // while there was no password. It does nothing on an installed one.
+        if (m_saved)
+            QProcess::startDetached(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("/usr/local/bin/symbiote-consoles")});
     });
     connect(&m_change, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)

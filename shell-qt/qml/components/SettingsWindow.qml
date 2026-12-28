@@ -51,7 +51,7 @@ Item {
     /** Where a row starts. The ones marked `first` open a group: the look, the
         connections, the keys, the machine. */
     function rowTop(index) {
-        var y = 10
+        var y = 8
         for (var i = 0; i <= index; i++)
             y += (i < index ? Theme.navRow : 0) + (sections[i].first ? 11 : 0)
         return y
@@ -307,7 +307,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             function reach() {
                 var y = root.rowTop(root.indexOfSection(root.section))
-                if (y < contentY) contentY = y
+                if (contentHeight <= height) contentY = 0
+                else if (y < contentY) contentY = Math.max(0, y - 8)
                 else if (y + Theme.navRow > contentY + height) contentY = y + Theme.navRow - height
             }
             onHeightChanged: reach()
@@ -482,9 +483,8 @@ Item {
                     title: "Motion"
                     SettingRow {
                         label: "Interface animation"
-                        hint: "Reduced keeps the fades and drops the movement. Off is instant — "
-                            + "worth it on a machine with no GPU, where every transition is "
-                            + "rasterised by the processor."
+                        hint: "Reduced keeps the fades and drops the movement. Off is instant, "
+                            + "which helps on an old or slow machine."
                         HudDropdown {
                             options: [{ v: "full", t: "Full" }, { v: "reduced", t: "Reduced" },
                                       { v: "off", t: "Off" }]
@@ -495,9 +495,9 @@ Item {
                     SettingRow {
                         label: "Effects"
                         hint: softwareRender
-                            ? "This machine draws without a GPU, so the glass does not refract and "
+                            ? "No graphics card is in use, so the glass does not bend light and "
                               + "the signal stands still."
-                            : "Light swaps the refracting glass for plain translucent panels and "
+                            : "Light swaps the glass that bends light for plain translucent panels and "
                               + "stops the signal moving."
                         enabled: !softwareRender
                         HudDropdown {
@@ -841,7 +841,7 @@ Item {
                         label: "Arrangement"
                         hint: Displays.manageable
                               ? "Side by side puts them in the order listed above, tops aligned."
-                              : "wlr-randr is not installed, so the layout can only be read, not changed."
+                              : "A program is missing (wlr-randr), so the layout can be read but not changed."
                         separator: false
                         enabled: Displays.manageable && Displays.count > 1
 
@@ -1022,8 +1022,8 @@ Item {
                     title: "Layout"
                     SettingRow {
                         label: "Keyboard layout"
-                        hint: "Where the symbols are. On the wrong layout a Wi-Fi password fails "
-                            + "as though it were wrong, because the characters are masked."
+                        hint: "If a password you know is refused, look here first: on the wrong "
+                            + "layout some of its letters come out as others."
                         HudDropdown {
                             options: {
                                 var out = []
@@ -1055,19 +1055,7 @@ Item {
 
                 SettingGroup {
                     title: "Keys"
-                    note: "13 bindings"
-
-                    Text {
-                        width: parent.width
-                        topPadding: 4
-                        bottomPadding: 10
-                        text: "Nothing in the interface announced these, so until now they only "
-                            + "existed if somebody told you."
-                        color: Theme.textMuted
-                        font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
-                        wrapMode: Text.WordWrap
-                    }
+                    note: "Super is the key with the logo"
 
                     Repeater {
                         /* Written out by hand, and it has to match Main.qml's
