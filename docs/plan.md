@@ -41,7 +41,8 @@ where. Being written is not enough.
       something is lost — build container
 - [x] Copies on a drive, encrypted, and getting one file or all of them back —
       build container, with the real restic
-- [ ] The same on a stick as it comes from the shop (FAT)
+- [x] The same from a live session onto a stick as it comes from the shop
+      (FAT) — virtual machine
 - [x] The button on the machine opens the session menu — virtual machine
 - [ ] Sleep and wake with the lid, on a real machine
 - [ ] Two screens, plugged in and out while working
