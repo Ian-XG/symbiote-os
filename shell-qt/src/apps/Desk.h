@@ -33,6 +33,8 @@ public:
     /** Look for drives coming and going. Only Files has a use for it. */
     Q_INVOKABLE void watchDrives();
     Q_INVOKABLE void mount(const QString &device);
+    /** Opens an encrypted drive and mounts what is in it; `locked` when not. */
+    Q_INVOKABLE void unlock(const QString &device, const QString &passphrase);
     Q_INVOKABLE void eject(const QString &device);
 
     Q_INVOKABLE void putFiles(const QStringList &paths, bool cut);
@@ -82,6 +84,7 @@ signals:
     void drivesChanged();
     void clipboardChanged();
     void mounted(const QString &path);
+    void locked(const QString &device, const QString &why);
     void trouble(const QString &why);
     void said(const QString &what);
     void handlers(const QString &path, const QVariantList &apps);
@@ -93,6 +96,7 @@ private:
              const std::function<void(int, const QByteArray &, const QByteArray &)> &then);
     void start(const QString &program, const QStringList &args, const QString &in = {});
     void lookForDrives();
+    void powerOff(const QString &device);
 
     QVariantList m_drives;
     QByteArray m_seen;

@@ -203,6 +203,19 @@ AppWindow {
     property var about: []
     property var aboutRows: []
 
+    // The password goes to the disk service and nowhere else.
+    function unlock(device, name, why) {
+        win.ask({ title: "Unlock " + name, text: why || "It is encrypted.", field: "Password", secret: true,
+            buttons: [{ t: "Unlock", a: "yes", solid: true }],
+            then: function (a, text) {
+                if (a === "") return ""
+                if (text === "") return "It has one."
+                win.say("Unlocking…")
+                Desk.unlock(device, text)
+                return ""
+            } })
+    }
+
     Connections {
         target: Desk
         function onWeighed(bytes, items, finished) {
@@ -219,6 +232,10 @@ AppWindow {
             win.tell(win.aboutRows)
         }
         function onMounted(path) { win.go(path) }
+        function onLocked(device, why) {
+            var d = Desk.drives.filter(function (x) { return x.device === device })
+            if (d.length) win.unlock(device, d[0].t, why)
+        }
         function onTrouble(why) { win.say(why) }
         function onSaid(what) { win.say(what) }
         function onHandlers(path, apps) {
@@ -879,7 +896,7 @@ AppWindow {
                 TapHandler {
                     onTapped: {
                         if (place.it.path) win.go(place.it.path)
-                        else if (place.it.locked) win.say("It is encrypted. In a terminal: udisksctl unlock -b " + place.it.device)
+                        else if (place.it.locked) win.unlock(place.it.device, place.it.t, "")
                         else Desk.mount(place.it.device)
                     }
                 }
