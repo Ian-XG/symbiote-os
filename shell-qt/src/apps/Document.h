@@ -52,7 +52,10 @@ public:
     /** Both return why not, or nothing. */
     Q_INVOKABLE QString load(const QString &path);
     Q_INVOKABLE QString save(const QString &path, bool evenIfChanged);
-    Q_INVOKABLE void takeDraft();
+    /** `file`: a certain one, that was left behind; otherwise the one offered. */
+    Q_INVOKABLE void takeDraft(const QString &file = {});
+    /** Keep it aside now. False if that could not be done either. */
+    Q_INVOKABLE bool keepDraft();
     Q_INVOKABLE void dropDraft();
     /** Not saving after all: forget what was kept aside. */
     Q_INVOKABLE void forget();
@@ -89,14 +92,14 @@ private:
     QByteArray bytes() const;
     QString text() const;
     QString draftPath() const;
-    void keepDraft();
     void look();
 
     QPointer<QQuickTextDocument> m_target;
     QPointer<Ink> m_ink;
-    QString m_path, m_readOnly, m_outside, m_draft, m_kind, m_untitled;
+    QString m_path, m_readOnly, m_outside, m_draft, m_kind;
     bool m_binary = false, m_crlf = false, m_bom = false, m_mixed = false, m_loading = false;
     Stamp m_stamp;
+    int m_kept = -1;
     QFileSystemWatcher m_watch;
     QTimer m_aside, m_soon;
     QColor m_strong, m_quiet;

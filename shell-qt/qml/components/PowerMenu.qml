@@ -64,7 +64,8 @@ Item {
             }
             Text {
                 width: parent.width
-                text: "Hold to log out, restart or shut down."
+                text: "Hold to log out, restart or shut down. What is not saved is asked about first."
+                wrapMode: Text.Wrap
                 color: Theme.textMuted
                 font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
@@ -96,19 +97,19 @@ Item {
             HudButton {
                 fill: true; hold: true
                 text: "Log out"
-                onClicked: { root.dismissed(); PowerActions.logOut() }
+                onClicked: { root.dismissed(); Leaving.begin("out") }
             }
             HudButton {
                 fill: true; hold: true
                 text: "Restart"
                 enabled: Updates.state !== "installing"
-                onClicked: { root.dismissed(); PowerActions.restart() }
+                onClicked: { root.dismissed(); Leaving.begin("restart") }
             }
             HudButton {
                 fill: true; hold: true
                 text: "Shut down"
                 enabled: Updates.state !== "installing"
-                onClicked: { root.dismissed(); PowerActions.powerOff() }
+                onClicked: { root.dismissed(); Leaving.begin("off") }
             }
             HudButton {
                 fill: true

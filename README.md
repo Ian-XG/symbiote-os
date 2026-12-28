@@ -101,12 +101,13 @@ and Settings says so.
 
 ### Its own programs
 
-Drawn with the same glass as the desktop, each in a process of its own.
+Drawn with the same glass as the desktop, each in a process of its own. What is
+not saved yet is kept aside every few seconds and offered back if the machine, or
+the program, ends before it was; shutting down asks about it first.
 
 - **Files**: search, archives, drives and checksums; moving, renaming and the
   trash can be undone.
-- **Editor**: highlighting, find and replace, and a copy kept aside of what is
-  not saved yet.
+- **Editor**: highlighting, find and replace.
 - **Calculator**: basic, scientific, programmer and conversions, exact to
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.

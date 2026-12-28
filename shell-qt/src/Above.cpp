@@ -83,7 +83,7 @@ struct AboveEvents
         for (const Above::Card &c : std::as_const(s->m_cards))
             for (const auto &p : c.parts)
                 if (p.second.contains(s->m_at))
-                    lit = p.first + c.path;
+                    lit = p.first + c.path + c.id;
         if (lit != s->m_lit) {
             s->m_lit = lit;
             s->refresh();
@@ -179,13 +179,29 @@ void Above::picture(const QString &path)
     push(c);
 }
 
+void Above::ask(const QString &id, const QString &text, const QStringList &words)
+{
+    m_cards.removeIf([&id](const Card &c) { return c.id == id; });
+    Card c;
+    c.id = id;
+    c.text = text.simplified();
+    c.words = words;
+    push(c);
+}
+
+void Above::withdraw(const QString &id)
+{
+    if (m_cards.removeIf([&id](const Card &c) { return c.id == id; }))
+        refresh();
+}
+
 void Above::push(Card c)
 {
     if (!available())
         return;
     m_cards << std::move(c);
-    while (m_cards.size() > 4)
-        m_cards.removeFirst();
+    for (int i = 0; m_cards.size() > 4 && i < m_cards.size();)
+        m_cards[i].id.isEmpty() ? m_cards.removeAt(i) : void(++i);
     m_clock.start();
     refresh();
 }
@@ -197,7 +213,7 @@ void Above::tick()
     const auto before = m_cards.size();
     for (Card &c : m_cards)
         c.left -= STEP;
-    m_cards.removeIf([](const Card &c) { return c.left <= 0; });
+    m_cards.removeIf([](const Card &c) { return c.id.isEmpty() && c.left <= 0; });
     if (m_cards.size() != before)
         refresh();
 }
@@ -212,9 +228,13 @@ void Above::press()
         for (const auto &p : c.parts)
             if (p.second.contains(m_at))
                 what = p.first;
+        if (!c.id.isEmpty() && what.isEmpty())
+            return;                 // it wants an answer, and that was none
         m_cards.removeAt(i);
         refresh();
-        if (!what.isEmpty() && what != QLatin1String("close"))
+        if (!c.id.isEmpty())
+            emit answered(c.id, int(c.words.indexOf(what)));
+        else if (!what.isEmpty() && what != QLatin1String("close"))
             emit wanted(what, c.path);
         return;
     }
@@ -242,12 +262,22 @@ QSize Above::layout()
             const QRectF t = m.boundingRect(QRectF(0, 0, WIDE - 32, 54), Qt::TextWordWrap, c.text);
             w = qMin<qreal>(WIDE, t.width() + 34);
             h = qMin<qreal>(54, t.height()) + 20;
+            if (!c.words.isEmpty()) {
+                w = WIDE;
+                h += 36;
+            }
         } else {
             w = SHOT;
             h = EDGE + qreal(SHOT - 2 * EDGE) * c.thumb.height() / qMax(1, c.thumb.width());
             h = qMin<qreal>(h, 190) + 38;
         }
         c.box = QRectF(wide - w + 12, y, w, h);
+        qreal right = c.box.right() - 10;
+        for (int i = int(c.words.size()) - 1; i >= 0; --i) {
+            const qreal wide_ = QFontMetricsF(face(m_family, 11, QFont::Medium)).horizontalAdvance(c.words[i]) + 26;
+            c.parts << qMakePair(c.words[i], QRectF(right - wide_, c.box.bottom() - 36, wide_, 26));
+            right -= wide_ + 6;
+        }
         if (!c.path.isEmpty()) {
             const char *const all[] = {"edit", "show", "send", "delete", "close"};
             for (int i = 0; i < 5; ++i)
@@ -339,7 +369,16 @@ void Above::draw()
             if (c.path.isEmpty()) {
                 p.setPen(c.error ? paper : ink);
                 p.setFont(face(m_family, 12));
-                p.drawText(c.box.adjusted(17, 9, -15, -9), Qt::TextWordWrap | Qt::AlignVCenter, c.text);
+                p.drawText(c.box.adjusted(17, 9, -15, c.words.isEmpty() ? -9 : -42), Qt::TextWordWrap | Qt::AlignVCenter, c.text);
+                for (const auto &part : c.parts) {
+                    const bool lit = m_lit == part.first + c.id;
+                    p.setPen(QPen(lit ? ink : line, 1));
+                    p.setBrush(lit ? QBrush(ink) : QBrush(Qt::NoBrush));
+                    p.drawRoundedRect(part.second.adjusted(0.5, 0.5, -0.5, -0.5), 12.5, 12.5);
+                    p.setPen(lit ? paper : ink);
+                    p.setFont(face(m_family, 11, QFont::Medium));
+                    p.drawText(part.second, Qt::AlignCenter, part.first);
+                }
                 continue;
             }
             const QRectF at(c.box.x() + EDGE, c.box.y() + EDGE, c.box.width() - 2 * EDGE, c.box.height() - EDGE - 38);

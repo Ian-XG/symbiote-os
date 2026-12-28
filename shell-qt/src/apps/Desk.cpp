@@ -131,9 +131,10 @@ void Desk::lookForDrives()
     if (now == m_seen)
         return;
     m_seen = now;
+    // Without NAME among them lsblk forgets what is inside what.
     run(QStringLiteral("lsblk"),
         {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"),
-         QStringLiteral("PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,MODEL")},
+         QStringLiteral("NAME,PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,MODEL")},
         [this](int code, const QByteArray &out, const QByteArray &) {
             if (code != 0)
                 return;

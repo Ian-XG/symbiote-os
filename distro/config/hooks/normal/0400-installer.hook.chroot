@@ -19,6 +19,10 @@ else
 	echo "W: no branding: line in $SETTINGS — leaving it alone" >&2
 fi
 
+# Nothing is written to a disk without being asked once more.
+sed -i 's/^prompt-install:.*/prompt-install: true/' "$SETTINGS"
+grep -q '^prompt-install: true$' "$SETTINGS" || { echo "E: $SETTINGS has changed" >&2; exit 1; }
+
 # Steps of our own: one after the disk is laid out, and two around the one that
 # creates the account. See symbiote-luks, symbiote-prepare and symbiote-finish.
 sed -i -e '/^- exec:/,/^- show:/ s/^  - users$/  - shellprocess@prepare\n  - users\n  - shellprocess@finish/' \

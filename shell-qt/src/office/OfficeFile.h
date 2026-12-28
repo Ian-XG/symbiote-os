@@ -37,7 +37,10 @@ public:
     Q_INVOKABLE QString save(const QString &path, bool evenIfChanged);
     /** A copy in another format; the file being worked on stays what it is. */
     Q_INVOKABLE QString exportTo(const QString &path);
-    Q_INVOKABLE void takeDraft();
+    /** `file`: a certain one, that was left behind; otherwise the one offered. */
+    Q_INVOKABLE void takeDraft(const QString &file = {});
+    /** Keep it aside now. False if that could not be done either. */
+    Q_INVOKABLE bool keepDraft();
     Q_INVOKABLE void dropDraft();
     Q_INVOKABLE void forget();
 
@@ -55,9 +58,8 @@ protected:
 
 private:
     QString draftPath() const;
-    void keepDraft();
     void setModified(bool on);
-    QString m_path, m_draft, m_untitled;
+    QString m_path, m_draft;
     QStringList m_losses;
     bool m_modified = false, m_dirty = false;
     QDateTime m_when;

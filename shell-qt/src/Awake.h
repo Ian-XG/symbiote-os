@@ -17,7 +17,8 @@ class Awake : public QObject
 public:
     explicit Awake(const QString &who, QObject *parent = nullptr) : QObject(parent), m_who(who) {}
 
-    void hold(const QString &why)
+    /** `what`: "idle", or another of logind's names. */
+    void hold(const QString &why, const QString &what = QStringLiteral("idle"))
     {
         if (m_wanted)
             return;
@@ -25,7 +26,7 @@ public:
         QDBusMessage m = QDBusMessage::createMethodCall(
             QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
             QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("Inhibit"));
-        m << QStringLiteral("idle") << m_who << why << QStringLiteral("block");
+        m << what << m_who << why << QStringLiteral("block");
         auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m), this);
         connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
             w->deleteLater();

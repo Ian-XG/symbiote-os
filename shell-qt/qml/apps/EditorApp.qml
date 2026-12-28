@@ -31,6 +31,7 @@ AppWindow {
             load(Desk.toPath(Host.args[0]))
             for (var i = 1; i < Math.min(Host.args.length, 12); i++) Desk.app("editor", [Desk.toPath(Host.args[i])])
         }
+        if (Host.draft) doc.takeDraft(Host.draft)
         text.forceActiveFocus()
     }
 
@@ -53,7 +54,8 @@ AppWindow {
                              else if (a === "as") win.saveAs(next)
                              else if (a === "load") win.load(doc.path)
                          } })
-        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you wrote is still here, and a copy is kept aside.",
+        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you wrote is still here, and "
+                          + (doc.keepDraft() ? "a copy is kept aside." : "there is no room for a copy: leave this open."),
                              buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }

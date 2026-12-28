@@ -16,6 +16,7 @@
 #include "../SystemMonitor.h"
 #include "Desk.h"
 #include "Document.h"
+#include "Drafts.h"
 #include "FileWork.h"
 #include "Folder.h"
 #include "Pictures.h"
@@ -31,9 +32,13 @@
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QQuickWindow>
+#include <QSocketNotifier>
 #include <QTimer>
 
+#include <csignal>
 #include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 /* The programs the desktop brings with it: Files, Editor, Pictures, Monitor,
  * Calculator and Scan. The same executable as the desktop, so that they are
@@ -69,10 +74,13 @@ class Host : public QObject
     Q_OBJECT
     Q_PROPERTY(QStringList args MEMBER args CONSTANT)
     Q_PROPERTY(QString title MEMBER title CONSTANT)
+    Q_PROPERTY(QString draft MEMBER draft CONSTANT)
 public:
     using QObject::QObject;
     QStringList args;
     QString title;
+    /** Something that was left behind and is to be brought back. */
+    QString draft;
     /** Tell the desktop, which can be seen when this window is gone. */
     Q_INVOKABLE void shell(const QString &what)
     {
@@ -99,6 +107,29 @@ public:
 private:
     Awake m_awake{QStringLiteral("Symbiote OS")};
 };
+
+/* Told to end, as when the machine goes down: what is not saved is kept aside
+ * first. A handler may do next to nothing, so it only writes one byte. */
+int endPipe[2] = {-1, -1};
+void onEnd(int) { const char c = 1; const auto n = ::write(endPipe[1], &c, 1); Q_UNUSED(n) }
+
+void mindTheEnd(QGuiApplication &app)
+{
+    if (::pipe2(endPipe, O_CLOEXEC | O_NONBLOCK) != 0)
+        return;
+    auto *n = new QSocketNotifier(endPipe[0], QSocketNotifier::Read, &app);
+    QObject::connect(n, &QSocketNotifier::activated, &app, [n, &app] {
+        n->setEnabled(false);
+        for (const auto &keep : Drafts::endings())
+            keep();
+        app.exit(0);
+    });
+    struct sigaction s = {};
+    s.sa_handler = onEnd;
+    s.sa_flags = SA_RESTART | SA_RESETHAND;     // a second one is meant
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP})
+        ::sigaction(sig, &s, nullptr);
+}
 
 } // namespace
 
@@ -162,6 +193,11 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     Host host;
     host.title = QString::fromLatin1(which->title);
     host.args = args;
+    if (const qsizetype i = host.args.indexOf(QStringLiteral("--draft")); i >= 0) {
+        host.draft = host.args.value(i + 1);
+        host.args.remove(i, qMin<qsizetype>(2, host.args.size() - i));
+    }
+    mindTheEnd(app);
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);

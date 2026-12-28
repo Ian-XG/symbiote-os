@@ -1,7 +1,7 @@
 #include "Document.h"
+#include "Drafts.h"
 
 #include <QAbstractTextDocumentLayout>
-#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -146,6 +146,7 @@ Document::Document(QObject *parent) : QObject(parent)
 {
     m_aside.setInterval(4000);
     connect(&m_aside, &QTimer::timeout, this, &Document::keepDraft);
+    Drafts::endings().insert(this, [this] { keepDraft(); });
     m_soon.setSingleShot(true);
     m_soon.setInterval(300);
     connect(&m_soon, &QTimer::timeout, this, &Document::look);
@@ -153,7 +154,7 @@ Document::Document(QObject *parent) : QObject(parent)
     connect(&m_watch, &QFileSystemWatcher::directoryChanged, &m_soon, qOverload<>(&QTimer::start));
 }
 
-Document::~Document() = default;
+Document::~Document() { Drafts::endings().remove(this); }
 
 QTextDocument *Document::doc() const { return m_target ? m_target->textDocument() : nullptr; }
 
@@ -167,16 +168,17 @@ void Document::setTarget(QQuickTextDocument *t)
         m_ink->strong = m_strong, m_ink->quiet = m_quiet;
         connect(d, &QTextDocument::modificationChanged, this, [this](bool on) {
             on ? m_aside.start() : m_aside.stop();
+            if (!on) {                          // undone, all of it: nothing to keep
+                Drafts::drop(draftPath());
+                m_kept = -1;
+            }
             emit changed();
         });
         d->setModified(false);
     }
     // Somebody may have left something without a name behind.
-    if (m_path.isEmpty() && m_draft.isEmpty()) {
-        const QString p = draftPath();
-        if (QFileInfo(p).size() > 0)
-            m_draft = p;
-    }
+    if (m_path.isEmpty() && m_draft.isEmpty())
+        m_draft = Drafts::left({}, {}).value(0);
     emit targetChanged();
     emit changed();
 }
@@ -331,14 +333,15 @@ QString Document::load(const QString &path)
     m_watch.addPath(info.path());
 
     // Kept aside the last time, and never saved.
-    const QString d = draftPath();
-    if (m_readOnly.isEmpty() && QFileInfo::exists(d)) {
-        QFile f(d);
-        if (f.open(QIODevice::ReadOnly) && f.readAll() != bytes())
-            m_draft = d;
-        else
-            QFile::remove(d);
-    }
+    if (m_readOnly.isEmpty())
+        for (const QString &d : Drafts::left(m_path, {})) {
+            QFile f(d);
+            if (f.open(QIODevice::ReadOnly) && f.readAll() != bytes()) {
+                m_draft = d;
+                break;
+            }
+            Drafts::drop(d);
+        }
     emit changed();
     return {};
 }
@@ -373,8 +376,7 @@ QString Document::save(const QString &path, bool evenIfChanged)
     m_outside.clear();
     m_mixed = false;
     doc()->setModified(false);
-    QFile::remove(old);
-    m_draft.clear();
+    Drafts::drop(old);
     if (named) {
         const QFileInfo info(p);
         const QMimeType mime = QMimeDatabase().mimeTypeForFile(info);
@@ -421,52 +423,44 @@ void Document::look()
 
 // ── kept aside ─────────────────────────────────────────────────
 
-QString Document::draftPath() const
+QString Document::draftPath() const { return Drafts::mine(m_path, {}); }
+
+bool Document::keepDraft()
 {
-    const QString state = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + QStringLiteral("/.local/state"));
-    const QString dir = state + QStringLiteral("/symbiote/drafts/");
-    const QString id = m_path.isEmpty() ? QStringLiteral("untitled")
-        : QString::fromLatin1(QCryptographicHash::hash(m_path.toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
-    return dir + id;
+    if (!modified() || !m_readOnly.isEmpty())
+        return true;
+    if (m_kept == doc()->revision())
+        return true;                            // it is there already
+    if (!Drafts::keep(draftPath(), bytes(), QStringLiteral("editor"), m_path))
+        return false;
+    m_kept = doc()->revision();
+    return true;
 }
 
-void Document::keepDraft()
+void Document::takeDraft(const QString &file)
 {
-    if (!modified() || !m_readOnly.isEmpty() || !m_draft.isEmpty())
-        return;                                 // an older one is still waiting for an answer
-    const QString p = draftPath();
-    QDir().mkpath(QFileInfo(p).path());
-    // It may hold what the file it came from was careful to hide.
-    QFile::setPermissions(QFileInfo(p).path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-    QSaveFile f(p);
-    if (f.open(QIODevice::WriteOnly)) {
-        f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-        f.write(bytes());
-        f.commit();
-    }
-}
-
-void Document::takeDraft()
-{
-    QFile f(m_draft);
-    if (!m_draft.isEmpty() && f.open(QIODevice::ReadOnly)) {
-        QByteArray b = f.readAll();
-        if (b.startsWith("\xEF\xBB\xBF"))
-            b.remove(0, 3);
-        QString t = QString::fromUtf8(b);
-        t.replace(QLatin1String("\r\n"), QLatin1String("\n"));
-        QTextCursor c(doc());
-        c.select(QTextCursor::Document);
-        c.insertText(t);
-    }
+    const QString from = file.isEmpty() ? m_draft : file;
+    QFile f(from);
+    if (from.isEmpty() || !f.open(QIODevice::ReadOnly))
+        return;
+    QByteArray b = f.readAll();
+    if (b.startsWith("\xEF\xBB\xBF"))
+        b.remove(0, 3);
+    QString t = QString::fromUtf8(b);
+    t.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    QTextCursor c(doc());
+    c.select(QTextCursor::Document);
+    c.insertText(t);
     m_draft.clear();
     emit changed();
+    // This window's from now on, and the old one goes when there is a new one.
+    if (modified() && keepDraft())
+        Drafts::drop(from);
 }
 
 void Document::dropDraft()
 {
-    if (!m_draft.isEmpty())
-        QFile::remove(m_draft);
+    Drafts::drop(m_draft);
     m_draft.clear();
     emit changed();
 }
@@ -474,8 +468,7 @@ void Document::dropDraft()
 void Document::forget()
 {
     m_aside.stop();
-    if (m_draft.isEmpty())
-        QFile::remove(draftPath());
+    Drafts::drop(draftPath());
 }
 
 // ── finding ────────────────────────────────────────────────────

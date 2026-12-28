@@ -24,6 +24,8 @@ public:
 
 signals:
     void changed();
+    /** Going down on battery, once at each of a few marks: 20, 10 and 5 %. */
+    void low(int percent, const QString &remaining);
 
 private slots:
     void sample();
@@ -34,5 +36,6 @@ private:
     int m_percent = 100;
     QString m_state = QStringLiteral("unknown");
     QString m_remaining;
+    int m_told = 100;
     QTimer m_timer;
 };

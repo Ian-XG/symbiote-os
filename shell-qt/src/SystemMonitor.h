@@ -6,6 +6,8 @@
 #include <QHash>
 #include <QElapsedTimer>
 
+#include <climits>
+
 /*
  * CPU, memory, storage, thermal and throughput, read from procfs and sysfs.
  *
@@ -56,6 +58,8 @@ public:
 
 signals:
     void changed();
+    /** Almost nowhere left to save, once at each of two marks. */
+    void roomLow(int megabytes);
 
 private slots:
     void sample();
@@ -77,5 +81,6 @@ private:
     QHash<QString, NetSample> m_prevNet;
     QElapsedTimer m_netClock;
 
+    int m_toldRoom = INT_MAX;
     QTimer m_timer;
 };

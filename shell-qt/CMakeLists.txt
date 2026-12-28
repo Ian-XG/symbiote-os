@@ -131,6 +131,7 @@ qt_add_executable(symbiote-shell-qt
     src/BluetoothAgent.cpp
     src/PacedAnimationDriver.h
     src/PowerActions.h
+    src/Leaving.h
     src/PixelIcons.h
     src/WorkArea.cpp
     src/PrefsStore.h

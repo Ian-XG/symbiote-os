@@ -34,6 +34,7 @@
 #include "PowerService.h"
 #include "AppLauncher.h"
 #include "PacedAnimationDriver.h"
+#include "Leaving.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
 #include "PrefsStore.h"
@@ -160,6 +161,7 @@ int main(int argc, char *argv[])
     FileManagerService fileManager;
     ClipboardService clipboard;
     Above above;
+    Leaving leaving(&toplevels, &powerActions, &above, &medium);
     Recorder recorder;
 
     QQmlApplicationEngine engine;
@@ -193,6 +195,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("clip"), new ClipProvider(&clipboard));
     ctx->setContextProperty(QStringLiteral("Clipboard"), &clipboard);
     ctx->setContextProperty(QStringLiteral("Above"), &above);
+    ctx->setContextProperty(QStringLiteral("Leaving"), &leaving);
     ctx->setContextProperty(QStringLiteral("Recorder"), &recorder);
     ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);

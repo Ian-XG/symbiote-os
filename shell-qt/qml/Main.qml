@@ -450,6 +450,7 @@ Window {
             case "files":     win.openEntry("files", true); break
             case "settings":  win.openSettings(); break
             case "session":   win.powerOpen = !win.powerOpen; break
+            case "power":     if (Leaving.pressed()) win.powerOpen = !win.powerOpen; break
             case "wireless":  win.wifiOpen = !win.wifiOpen; break
             case "bluetooth": win.btOpen = !win.btOpen; break
             }
@@ -1229,6 +1230,25 @@ Window {
 
     /* Everything that used to happen silently now says so. A launch that fails
        is one of these, not the only one. */
+    Connections { target: Leaving; function onRefused(why) { win.notify(why, true) } }
+    Connections {
+        target: System
+        function onRoomLow(megabytes) {
+            win.notify("Only " + megabytes + " MB left "
+                       + (Medium.live && !Medium.persistent ? "in this session, which lives in memory." : "to save in.")
+                       + " Empty the trash or delete something big.", megabytes < 200)
+        }
+    }
+    Connections {
+        target: Power
+        function onLow(percent, remaining) {
+            win.notify(percent > 5 ? "Battery at " + percent + "%." + (remaining ? " About " + remaining + " left." : "")
+                                   : "Battery at " + percent + "%. Save your work and plug in: soon this shuts down by itself.", percent <= 10)
+        }
+    }
+    // When the desktop has settled: what was not saved the last time.
+    Timer { interval: 3500; running: true; onTriggered: Leaving.offer() }
+
     Connections {
         target: Apps
         function onErrorChanged() {

@@ -68,4 +68,15 @@ void PowerService::sample()
     m_remaining = human(m_onAc ? get("TimeToFull").toLongLong()
                                : get("TimeToEmpty").toLongLong());
     emit changed();
+
+    if (m_onAc) {
+        m_told = 100;
+    } else if (m_state == QLatin1String("discharging")) {
+        for (const int mark : {5, 10, 20})
+            if (m_percent <= mark && mark < m_told) {
+                m_told = mark;
+                emit low(m_percent, m_remaining);
+                break;
+            }
+    }
 }

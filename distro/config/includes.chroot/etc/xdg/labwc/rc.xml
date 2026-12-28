@@ -129,6 +129,12 @@
     <keybind key="W-i">
       <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s settings</command></action>
     </keybind>
+    <!-- The button on the machine. The desktop asks logind to leave it alone
+         while it runs, so one press opens the menu instead of ending
+         everything; without the desktop it shuts down, as always. -->
+    <keybind key="XF86PowerOff" allowWhenLocked="yes">
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s power</command></action>
+    </keybind>
     <keybind key="W-l">
       <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s session</command></action>
     </keybind>

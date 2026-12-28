@@ -37,6 +37,7 @@ AppWindow {
             load(Desk.toPath(Host.args[0]))
             for (var i = 1; i < Math.min(Host.args.length, 12); i++) Desk.app("writer", [Desk.toPath(Host.args[i])])
         }
+        if (Host.draft) file.takeDraft(Host.draft)
         view.forceActiveFocus()
     }
 
@@ -67,7 +68,8 @@ AppWindow {
             return ask({ title: "The file on the disk is not the one you opened", text: "Somebody else has changed it, or it has gone. Saving puts yours in its place.",
                          buttons: [{ t: "Save as…", a: "as" }, { t: "Save mine", a: "save", solid: true }],
                          then: function (a) { if (a === "save") win.write(next, true); else if (a === "as") win.saveAs(next) } })
-        if (no) return ask({ title: "It was not saved", text: no + ".\nWhat you wrote is still here, and a copy is kept aside.",
+        if (no) return ask({ title: "It was not saved", text: no + ".\nWhat you wrote is still here, and "
+                          + (file.keepDraft() ? "a copy is kept aside." : "there is no room for a copy: leave this open."),
                              buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }

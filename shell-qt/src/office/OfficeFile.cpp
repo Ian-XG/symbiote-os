@@ -1,8 +1,6 @@
 #include "OfficeFile.h"
+#include "../apps/Drafts.h"
 
-#include <QCryptographicHash>
-#include <QCoreApplication>
-#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -10,11 +8,12 @@
 
 OfficeFile::OfficeFile(QObject *parent) : QObject(parent)
 {
-    m_aside.setInterval(15000);
+    m_aside.setInterval(5000);
     connect(&m_aside, &QTimer::timeout, this, &OfficeFile::keepDraft);
+    Drafts::endings().insert(this, [this] { keepDraft(); });
 }
 
-OfficeFile::~OfficeFile() = default;
+OfficeFile::~OfficeFile() { Drafts::endings().remove(this); }
 
 QString OfficeFile::name() const
 {
@@ -26,8 +25,11 @@ void OfficeFile::setModified(bool on)
     m_dirty = on;
     if (on && !m_aside.isActive())
         m_aside.start();
-    if (!on)
+    if (!on) {
         m_aside.stop();
+        if (m_modified)
+            Drafts::drop(draftPath());          // saved, or undone: nothing to keep
+    }
     if (m_modified == on)
         return;
     m_modified = on;
@@ -41,47 +43,29 @@ void OfficeFile::begin()
 {
     m_path.clear();
     m_losses.clear();
-    m_draft.clear();
-    // Every window keeps its own; one that is still open somewhere is not to be taken.
-    const QFileInfoList old = QDir(QFileInfo(draftPath()).path()).entryInfoList({QStringLiteral("untitled*") + ending()}, QDir::Files, QDir::Time);
-    for (const QFileInfo &f : old) {
-        const QString exe = QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(f.completeBaseName().section(u'-', 1).toInt()));
-        if (!exe.isEmpty() && exe == QCoreApplication::applicationFilePath()) continue;
-        m_draft = f.filePath();
-        break;
-    }
+    m_draft = Drafts::left({}, ending()).value(0);
     setModified(false);
     emit fileChanged();
 }
 
-QString OfficeFile::draftPath() const
-{
-    const QString state = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + QStringLiteral("/.local/state"));
-    const QString id = m_path.isEmpty() ? QStringLiteral("untitled-%1").arg(QCoreApplication::applicationPid())
-        : QString::fromLatin1(QCryptographicHash::hash(m_path.toUtf8(), QCryptographicHash::Sha256).toHex().left(24));
-    return state + QStringLiteral("/symbiote/drafts/") + id + ending();
-}
+QString OfficeFile::draftPath() const { return Drafts::mine(m_path, ending()); }
 
-void OfficeFile::keepDraft()
+bool OfficeFile::keepDraft()
 {
-    if (!m_dirty || !m_draft.isEmpty())
-        return;                                 // an older one is still waiting for an answer
+    if (!m_dirty)
+        return true;
     const QString p = draftPath();
-    QDir().mkpath(QFileInfo(p).path());
-    QFile::setPermissions(QFileInfo(p).path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     QString why;
     QElapsedTimer took;
     took.start();
     const QByteArray b = bytes(p, &why);
     // Nobody is to be kept waiting for this more than a small part of the time.
-    m_aside.setInterval(int(qMax<qint64>(15000, took.elapsed() * 40)));
-    QSaveFile f(p);
-    if (!why.isEmpty() || !f.open(QIODevice::WriteOnly))
-        return;
-    f.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-    f.write(b);
-    if (f.commit())
-        m_dirty = false;
+    m_aside.setInterval(int(qMax<qint64>(5000, took.elapsed() * 40)));
+    if (!why.isEmpty() || !Drafts::keep(p, b, ending() == QLatin1String(".docx") ? QStringLiteral("writer")
+                                            : ending() == QLatin1String(".xlsx") ? QStringLiteral("sheet") : QStringLiteral("slides"), m_path))
+        return false;
+    m_dirty = false;
+    return true;
 }
 
 QString OfficeFile::load(const QString &path)
@@ -101,7 +85,7 @@ QString OfficeFile::load(const QString &path)
     m_losses = losses;
     m_when = f.lastModified();
     m_size = f.size();
-    m_draft = QFile::exists(draftPath()) ? draftPath() : QString();
+    m_draft = Drafts::left(m_path, ending()).value(0);
     setModified(false);
     emit fileChanged();
     return {};
@@ -132,7 +116,7 @@ QString OfficeFile::save(const QString &to, bool evenIfChanged)
         why = put(path, b);
     if (!why.isEmpty())
         return why;
-    QFile::remove(draftPath());
+    Drafts::drop(draftPath());
     m_path = f.absoluteFilePath();
     m_losses.clear();
     const QFileInfo now(m_path);
@@ -150,31 +134,31 @@ QString OfficeFile::exportTo(const QString &path)
     return why.isEmpty() ? put(path, b) : why;
 }
 
-void OfficeFile::takeDraft()
+void OfficeFile::takeDraft(const QString &file)
 {
+    const QString from = file.isEmpty() ? m_draft : file;
     QStringList losses;
-    if (m_draft.isEmpty() || !read(m_draft, &losses).isEmpty())
+    if (from.isEmpty() || !read(from, &losses).isEmpty())
         return;
-    // From now on it is this window's.
-    if (m_draft != draftPath())
-        QFile::rename(m_draft, draftPath());
     m_draft.clear();
     emit fileChanged();
     setModified(true);
+    // This window's from now on, and the old one goes when there is a new one.
+    if (keepDraft())
+        Drafts::drop(from);
 }
 
 void OfficeFile::dropDraft()
 {
     if (m_draft.isEmpty())
         return;
-    QFile::remove(m_draft);
+    Drafts::drop(m_draft);
     m_draft.clear();
     emit fileChanged();
 }
 
 void OfficeFile::forget()
 {
-    if (m_draft.isEmpty())
-        QFile::remove(draftPath());
+    Drafts::drop(draftPath());
     setModified(false);
 }

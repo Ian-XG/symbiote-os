@@ -1448,7 +1448,7 @@ Item {
                                 text: "Restart"
                                 hold: true
                                 visible: Updates.restart && !Updates.busy
-                                onClicked: PowerActions.restart()
+                                onClicked: Leaving.begin("restart")
                             }
                             HudButton {
                                 text: Updates.state === "failed" ? "Try again" : "Look"
@@ -1555,8 +1555,13 @@ Item {
                             ? "Persistent storage is active. Settings, pinned icons, saved Wi-Fi "
                               + "networks and files written to your home directory survive a reboot."
                             : "No persistent storage. Everything changed this session — settings, "
-                              + "pinned icons, joined networks, saved files — is lost on reboot. To "
-                              + "fix that, open a terminal and run:  sudo symbiote-persist list"
+                              + "pinned icons, joined networks, saved files — is lost on reboot."
+                              + (Medium.canOffer ? "" : " A stick with more room than the image can keep it.")
+                    }
+                    HudButton {
+                        visible: Medium.canOffer
+                        text: "Keep it on this stick, " + Medium.freeHuman + " free…"
+                        onClicked: Medium.openSetup()
                     }
 
                     StatusList {

@@ -361,7 +361,7 @@ QVariantMap SecurityMonitor::updates()
                    and its zero means nothing: neither "up to date" nor an
                    alarm. A new image has none (the slim hook clears them), and
                    Look, in Updates, is what fetches them. */
-                m_updateCache = row("Updates", "Not looked for", "off");
+                m_updateCache = row("Updates", "Not looked for", "idle");
             } else if (days <= 7) {
                 m_updateCache = row("Updates", "Up to date", "ok");
             } else {

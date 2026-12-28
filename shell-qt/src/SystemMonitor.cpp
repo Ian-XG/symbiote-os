@@ -146,6 +146,20 @@ void SystemMonitor::readStorage()
     m_storage["totalGb"] = int(total / 1073741824ULL);
     m_storage["freeGb"] = int(free / 1073741824ULL);
     m_storage["usage"] = total > 0 ? int((used * 100) / total) : 0;
+
+    // What there is for the person's own files, wherever those are.
+    if (statvfs(qPrintable(QDir::homePath()), &s) != 0 || (s.f_flag & ST_RDONLY))
+        return;
+    const int left = int(quint64(s.f_bavail) * s.f_frsize / 1048576);
+    if (left > 2000)
+        m_toldRoom = INT_MAX;
+    for (const int mark : {200, 1000})
+        if (left < mark && mark < m_toldRoom) {
+            m_toldRoom = mark;
+            // Not from the first reading, which is before anybody listens.
+            QTimer::singleShot(5000, this, [this, left] { emit roomLow(left); });
+            break;
+        }
 }
 
 void SystemMonitor::readThermal()

@@ -33,10 +33,15 @@ where. Being written is not enough.
       Slides open, work and close without an error — build container
 - [x] Copy history, pictures of the screen, night colours — build container
 - [x] Other scripts and emoji have letters — in the package lists
+- [x] What was not saved is asked about before logging out, restarting or
+      shutting down, and offered back after a crash — build container
+- [x] A full disk, a low battery and a session that keeps nothing say so before
+      something is lost — build container
+- [ ] The button on the machine opens the session menu
 - [ ] Sleep and wake with the lid, on a real machine
 - [ ] Two screens, plugged in and out while working
 - [ ] A phone's hotspot, headphones and a mouse over Bluetooth
-- [ ] An encrypted stick opened from Files
+- [x] An encrypted stick opened from Files — virtual machine
 
 ## 4. Keep it safe
 
