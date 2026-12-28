@@ -55,7 +55,16 @@ go() {   # name, arguments: in a home of its own
     local home=$work/home-$1
     mkdir "$home"
     [ "$(id -u)" != 0 ] || chown nobody "$home"
-    "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
+    local in=()
+    # Backup in a home like the one of a session started from a stick, where a
+    # file says it is on another disk than its folder. Not everywhere may one
+    # mount things; without it the rest is still tried.
+    if [ "$name" = backup ] && [ "$(id -u)" = 0 ] && unshare -m mount -t tmpfs none "$home" 2>/dev/null; then
+        mkdir "$work/ovl"
+        in=(unshare -m bash -ec 'mount -t tmpfs none "$1"; mkdir "$1"/{u,w}; chown nobody "$1/u"
+            mount -t overlay none -o "lowerdir=$2,upperdir=$1/u,workdir=$1/w" "$2"; exec "${@:3}"' - "$work/ovl" "$home")
+    fi
+    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
 pids=()

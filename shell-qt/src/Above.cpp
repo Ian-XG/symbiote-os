@@ -186,6 +186,7 @@ void Above::ask(const QString &id, const QString &text, const QStringList &words
     c.id = id;
     c.text = text.simplified();
     c.words = words;
+    c.since.start();
     push(c);
 }
 
@@ -230,6 +231,10 @@ void Above::press()
                 what = p.first;
         if (!c.id.isEmpty() && what.isEmpty())
             return;                 // it wants an answer, and that was none
+        // One question may come right where another was, and a second press meant
+        // for that one would answer this one unread.
+        if (!c.id.isEmpty() && c.since.elapsed() < 800)
+            return;
         m_cards.removeAt(i);
         refresh();
         if (!c.id.isEmpty())

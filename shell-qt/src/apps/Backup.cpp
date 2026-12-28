@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
@@ -266,6 +267,26 @@ void Backup::unlock(const QString &password)
     look();
 }
 
+/** A path for restic to leave out, with nothing in it taken for a pattern. */
+static QString literal(QString p)
+{
+    static const QRegularExpression special(QStringLiteral("([\\\\*?\\[\\]])"));
+    return p.replace(special, QStringLiteral("\\\\1"));
+}
+
+/** Drives, shares and the like that show up inside the home, and the place the
+ *  copies go to if it is in there: a copy of the copies would never end. */
+static QStringList mountedIn(const QString &home, const QString &place)
+{
+    QStringList out;
+    for (const QStorageInfo &v : QStorageInfo::mountedVolumes())
+        if (v.rootPath().startsWith(home + u'/') && !v.device().startsWith("overlay"))
+            out << v.rootPath();
+    if (place.startsWith(home + u'/'))
+        out << place + QLatin1String("/Symbiote Backup");
+    return out;
+}
+
 void Backup::run()
 {
     if (!m_busy.isEmpty() || m_state != QLatin1String("ready"))
@@ -273,14 +294,19 @@ void Backup::run()
     m_error.clear();
     m_stopped = false;
     m_missed = 0;
-    m_added = 0;
+    m_added = m_files = 0;
     m_since.start();
     m_awake.hold(QStringLiteral("A backup is being made"), QStringLiteral("shutdown:sleep"));
     set(QStringLiteral("backup"), QStringLiteral("Getting ready"));
     // A drive that was pulled out in the middle is still marked as in use.
     restic({"unlock"}, [](const QJsonObject &) {}, [this](int, const QString &) {
         const QString home = QDir::homePath();
-        QStringList args{"backup", home, "--one-file-system", "--exclude-caches"};
+        // Not --one-file-system. In a session started from a stick every file says
+        // it is on another disk than its folder, and all of them were left out,
+        // without a word. What is mounted in the home is left out by name instead.
+        QStringList args{"backup", home, "--exclude-caches"};
+        for (const QString &m : mountedIn(home, m_place))
+            args << QStringLiteral("--exclude") << literal(m);
         // What can be had again, or was thrown away.
         for (const char *no : {"/.cache", "/.local/share/Trash", "/.ollama/models", "/.config/symbiote/backup"})
             args << QStringLiteral("--exclude") << home + QLatin1String(no);
@@ -294,6 +320,7 @@ void Backup::run()
                 emit changed();
             } else if (kind == QLatin1String("summary")) {
                 m_added = qint64(o["data_added_packed"].toDouble(o["data_added"].toDouble()));
+                m_files = qint64(o["total_files_processed"].toDouble());
             }
         }, [this](int code, const QString &why) {
             if (m_stopped) {
@@ -306,6 +333,9 @@ void Backup::run()
             // 3: all but a few files that could not be read.
             if (code != 0 && code != 3)
                 return finish(inWords(code, why));
+            // A home has files. A copy with none is not one, whatever restic says.
+            if (m_files <= 0)
+                return finish(QStringLiteral("Nothing was copied. This backup is empty"));
             m_missed = code == 3;
             tidy();
         });

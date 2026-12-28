@@ -83,7 +83,7 @@ private:
     QPointer<QProcess> m_run;
     bool m_stopped = false;
     int m_missed = 0;
-    qint64 m_added = 0;
+    qint64 m_added = 0, m_files = 0;
     QString m_folder;
     bool m_home = false;
     QElapsedTimer m_since;

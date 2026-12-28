@@ -54,6 +54,7 @@ private:
         QImage thumb;
         bool error = false;
         int left = 0;               // ms
+        QElapsedTimer since;        // a question, on the screen
         QRectF box;
         QList<QPair<QString, QRectF>> parts;
     };

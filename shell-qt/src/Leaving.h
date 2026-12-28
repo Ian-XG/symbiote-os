@@ -131,25 +131,32 @@ public:
         static const QSet<QByteArray> idle{"bash", "sh", "dash", "zsh", "fish", "less", "man", "htop", "top", "btop"};
         QHash<int, int> parent;
         QHash<int, QByteArray> name;
+        QSet<int> terminals;
+        // Everybody's: what sudo starts is root's, and may be writing a disk.
         for (const QString &e : QDir(QStringLiteral("/proc")).entryList(QDir::Dirs)) {
             const int pid = e.toInt();
             QFile f(QStringLiteral("/proc/%1/stat").arg(pid));
-            if (pid <= 0 || QFileInfo(f.fileName()).ownerId() != ::getuid() || !f.open(QIODevice::ReadOnly))
+            if (pid <= 0 || !f.open(QIODevice::ReadOnly))
                 continue;
             const QByteArray all = f.readAll();
             const qsizetype a = all.indexOf('('), z = all.lastIndexOf(')');
             name[pid] = all.mid(a + 1, z - a - 1);
             parent[pid] = all.mid(z + 2).split(' ').value(1).toInt();
+            if (name[pid] == "foot" && QFileInfo(QStringLiteral("/proc/%1").arg(pid)).ownerId() == ::getuid())
+                terminals << pid;
         }
+        static const auto asks = [](const QByteArray &n) { return n == "sudo" || n == "su"; };
         QStringList out;
         for (auto i = name.cbegin(); i != name.cend(); ++i) {
-            if (idle.contains(i.value()) || i.value() == "foot")
+            // Our own windows are asked by themselves, wherever they were opened from.
+            if (idle.contains(i.value()) || asks(i.value()) || i.value() == "foot" || i.value() == "symbiote-shell-")
                 continue;
-            // The first thing under a terminal that is not a shell; what that starts is its own affair.
+            // The first thing under a terminal that is not a shell, nor what gave it
+            // the right to run; what that starts is its own affair.
             int p = parent.value(i.key());
-            while (p > 1 && idle.contains(name.value(p)))
+            while (p > 1 && (idle.contains(name.value(p)) || asks(name.value(p))))
                 p = parent.value(p);
-            if (name.value(p) == "foot" && !out.contains(QString::fromUtf8(i.value())))
+            if (terminals.contains(p) && !out.contains(QString::fromUtf8(i.value())))
                 out.append(QString::fromUtf8(i.value()));
         }
         out.sort();
@@ -209,7 +216,7 @@ private:
             m_above->ask(QStringLiteral("losing"),
                          QStringLiteral("This session keeps nothing. %1 would be gone: %2").arg(gone.size() == 1 ? QStringLiteral("One file")
                              : gone.size() > 200 ? QStringLiteral("Hundreds of files") : QStringLiteral("%1 files").arg(gone.size()),
-                             gone.size() == 1 ? gone[0] : gone.mid(0, 2).join(QStringLiteral(", ")) + u'…'),
+                             gone.mid(0, 2).join(QStringLiteral(", ")) + (gone.size() > 2 ? QStringLiteral("…") : QString())),
                          {QStringLiteral("Cancel"), QStringLiteral("Show me"), verb()});
             return;
         }

@@ -42,7 +42,7 @@ where. Being written is not enough.
 - [x] Copies on a drive, encrypted, and getting one file or all of them back —
       build container, with the real restic
 - [ ] The same on a stick as it comes from the shop (FAT)
-- [ ] The button on the machine opens the session menu
+- [x] The button on the machine opens the session menu — virtual machine
 - [ ] Sleep and wake with the lid, on a real machine
 - [ ] Two screens, plugged in and out while working
 - [ ] A phone's hotspot, headphones and a mouse over Bluetooth

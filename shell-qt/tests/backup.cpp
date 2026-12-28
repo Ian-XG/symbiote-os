@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <cstdio>
+#include <sys/stat.h>
 
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { ++bad; std::printf("backup.cpp:%d: %s\n", __LINE__, #x); } } while (0)
@@ -122,6 +123,31 @@ int main(int c, char **v)
     rest(other);
     CHECK(state(other) == "readyThe drive is not there any more");
 
+    // Copies kept inside the home itself are not copied again.
+    put(home + "/stick/note.txt", "note");
+    Backup in;
+    in.setPlace(home + "/stick");
+    in.begin("long enough");
+    rest(in);
+    in.browse(copies(in).value(0).toMap()["id"].toString(), home + "/stick");
+    rest(in);
+    CHECK(state(in) == "ready" && in.property("inside").toList().size() == 1);
+    CHECK(copies(in).value(0).toMap()["files"].toInt() > 1);
+
+    // A copy with nothing in it is not called one.
+    for (const QString &n : QDir(home).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        QDir(home + u'/' + n).removeRecursively();
+    QTemporaryDir second(QStringLiteral("/var/tmp/symbiote-drive-XXXXXX"));
+    Backup none;
+    none.setPlace(second.path());
+    none.begin("long enough");
+    rest(none);
+    CHECK(state(none) == "readyNothing was copied. This backup is empty");
+
+    struct stat d, f;
+    put(home + "/f", "f");
+    std::printf("backup: %s\n", ::stat(QFile::encodeName(home).constData(), &d) == 0 && ::stat(QFile::encodeName(home + "/f").constData(), &f) == 0
+        && d.st_dev != f.st_dev ? "in a home as on a stick" : "in an ordinary home");
     std::printf(bad ? "backup: %d wrong\n" : "backup: all right\n", bad);
     return bad ? 1 : 0;
 }

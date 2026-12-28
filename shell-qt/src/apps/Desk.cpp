@@ -461,8 +461,12 @@ QString Desk::toUrl(const QString &p) const { return QString::fromLatin1(QUrl::f
 
 bool Desk::sameDrive(const QString &a, const QString &b) const
 {
+    // The folder a file is in is asked, not the file: in a session started from a
+    // stick files say they are on another disk than the folder they are in.
     struct stat x, y;
-    return ::lstat(QFile::encodeName(a).constData(), &x) == 0
+    const QFileInfo f(a);
+    const QString at = f.isDir() && !f.isSymLink() ? a : f.path();
+    return ::lstat(QFile::encodeName(at).constData(), &x) == 0
            && ::stat(QFile::encodeName(b).constData(), &y) == 0 && x.st_dev == y.st_dev;
 }
 
