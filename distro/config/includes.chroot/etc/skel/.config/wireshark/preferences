@@ -1,0 +1,4 @@
+# "any", every card at once, cannot listen to what is meant for others, and
+# Wireshark stopped to say so at the start of each capture. The cards by
+# themselves still can.
+capture.devices_pmode: any(0)

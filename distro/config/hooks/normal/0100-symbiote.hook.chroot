@@ -29,6 +29,18 @@ adduser symbiote render
 adduser symbiote netdev      # lets NetworkManager accept its wifi calls
 adduser symbiote bluetooth   # lets BlueZ accept pairing calls
 
+# Wireshark records with a small program of its own, which Debian lets nobody but
+# root run until this question is answered with yes. tshark uses it too.
+echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
+DEBIAN_FRONTEND=noninteractive dpkg-reconfigure wireshark-common
+adduser symbiote wireshark
+getcap /usr/bin/dumpcap | grep -q cap_net_raw \
+	|| { echo "E: dumpcap was not given the right to capture" >&2; exit 1; }
+
+# The other tools that need root, run through sudo when typed in a terminal.
+grep -q root-tools.sh /etc/bash.bashrc \
+	|| printf '\n. /usr/share/symbiote/root-tools.sh\n' >> /etc/bash.bashrc
+
 # Re-apply /etc/skel over the home directory.
 #
 # adduser copies skel once, at the moment the account is created, and whether
@@ -60,6 +72,7 @@ chmod 755 /usr/local/bin/symbiote-shell-run
 
 systemctl enable greetd
 systemctl enable NetworkManager
+systemctl enable symbiote-country
 systemctl enable bluetooth
 systemctl enable seatd
 systemctl enable earlyoom

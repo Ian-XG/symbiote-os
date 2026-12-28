@@ -60,6 +60,9 @@ qml6-module-qtquick-layouts
 qml6-module-qtqml-workerscript
 qt6-wayland
 qt6-qpa-plugins
+# Gives the Qt programs that are not ours, such as Wireshark, the colours of the
+# desktop, light or dark.
+qt6ct
 
 # Recovery: without sudo a failed graphical session leaves no way back in.
 sudo

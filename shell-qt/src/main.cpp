@@ -25,6 +25,7 @@
 #include "apps/AppMain.h"
 #include "Lens.h"
 #include "DisplayService.h"
+#include "RegionService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
 #include "VpnService.h"
@@ -84,7 +85,12 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "wayland;xcb");
 
+    /* Our own windows are drawn by us from the first pixel to the last. The Qt
+       programs started from here, from the launcher or by opening a file, are
+       not: Wireshark and its like take our colours and lines from qt6ct. */
+    qunsetenv("QT_QPA_PLATFORMTHEME");
     QGuiApplication app(argc, argv);
+    qputenv("QT_QPA_PLATFORMTHEME", "qt6ct");
     app.setApplicationName(QStringLiteral("Symbiote Shell"));
     app.setDesktopFileName(QStringLiteral("symbiote-shell"));
 
@@ -126,6 +132,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<Lens>("Symbiote.Parts", 1, 0, "Lens");
     DisplayService displays;
     TimeService timeService;
+    RegionService region;
     NotificationService notifications;
     VpnService vpn;
     PowerService power;
@@ -156,6 +163,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Bluetooth"), &bluetooth);
     ctx->setContextProperty(QStringLiteral("Displays"), &displays);
     ctx->setContextProperty(QStringLiteral("Clock"), &timeService);
+    ctx->setContextProperty(QStringLiteral("Region"), &region);
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);
     ctx->setContextProperty(QStringLiteral("Power"), &power);

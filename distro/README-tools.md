@@ -12,6 +12,28 @@ that caused it. `.github/workflows/packages.yml` resolves every list against the
 real trixie archive on each change, so a name that has been renamed or removed
 is caught in a minute instead of twenty.
 
+## The ones that need root
+
+Wireshark and `tshark` record as the ordinary user, who is in the `wireshark`
+group. The other tools that open the network or a disk directly (`tcpdump`,
+`masscan`, `bettercap`, `airodump-ng`, `nft` and so on) are run through `sudo`
+when typed in a terminal: `/usr/share/symbiote/root-tools.sh` has the list. In a
+script, write the `sudo` yourself.
+
+## Wi-Fi and the country
+
+Which 5 GHz channels a radio looks at depends on the country it is in.
+`symbiote-country.service` takes it from what the access points in reach
+announce, or else from the time zone. Settings, Network, Region shows the one in
+use and lets you choose another; so does `sudo symbiote-country --set XX`, with
+the two letters of the country, or `auto`.
+
+## Wordlists
+
+`/usr/share/wordlists` gathers the ones that come with the tools: `passwords.txt`
+(203,000 of the most used), `john.lst`, `web.txt`, `dirb`, `wfuzz`, `dns.txt` and
+`subdomains.txt`.
+
 ## Not packaged by Debian — install by hand
 
 These want a vendor installer, a language package manager, or a `git
@@ -21,7 +43,6 @@ clone`. None is hard; none is something the image can ship cleanly.
 | --- | --- |
 | **Metasploit** | Rapid7's installer. Not redistributable in Debian. |
 | **Burp Suite** | PortSwigger's installer (the Community edition is free). |
-| **nikto** | `git clone https://github.com/sullo/nikto` — a Perl script, removed from Debian. |
 | **theHarvester** | `pipx install theHarvester`. |
 | **Responder** | `git clone https://github.com/lgandx/Responder`. |
 | **CrackMapExec / NetExec** | `pipx install netexec` (NetExec is the maintained fork). |
@@ -38,10 +59,7 @@ where another package provides the same files.
 
 | Was | Now |
 | --- | --- |
-| `firmware-intel-graphics` | folded into `firmware-misc-nonfree` |
-| `firmware-brcm80211` | pulled in by the `firmware-linux` metapackage |
 | `bluez-firmware` | adapter firmware now comes from the `firmware-*` packages |
-| `nikto` | removed from Debian (see above) |
 
 ## The two assistants
 

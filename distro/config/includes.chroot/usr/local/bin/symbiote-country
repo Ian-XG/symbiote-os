@@ -1,0 +1,98 @@
+#!/bin/sh
+# Tells the radio which country it is in.
+#
+# Which 5 GHz channels may be used, and how, depends on the country, and a radio
+# that has not been told keeps to what is allowed everywhere. Some, Broadcom's
+# among them, then leave out networks on 5 GHz altogether: the list shows only
+# the 2.4 GHz ones, and a phone's hotspot, which is usually on 5, never appears.
+#
+# Access points say which country they are in, so the ones in reach are asked,
+# after every scan. When none says, the time zone does. A country in
+# /etc/default/symbiote-country (COUNTRY=XX) goes before both.
+#
+#   symbiote-country                  follow the scans (symbiote-country.service)
+#   symbiote-country --pick NOW ZONE  the country for the scan on standard input
+#   symbiote-country --set XX|auto    choose it, or go back to asking around;
+#                                     Settings does this (symbiote-country@.service)
+#
+# What it settled on is in /run/symbiote-country/now: the country, and where
+# it comes from: chosen, networks or zone.
+
+ZONES=/usr/share/zoneinfo/zone.tab
+CODES=/usr/share/zoneinfo/iso3166.tab
+CHOICE=/etc/default/symbiote-country
+STATE=/run/symbiote-country/now
+
+# NOW is only given up for a country twice as many networks claim: at a border,
+# or beside an access point set up wrong, it would go back and forth.
+pick() {
+	awk -v now="$1" -v zone="$2" -v codes="$CODES" '
+		BEGIN { while ((getline line < codes) > 0) if (line !~ /^#/) real[substr(line, 1, 2)] = 1 }
+		$1 == "Country:" && ($2 in real) { votes[$2]++ }
+		END {
+			if (!(now in real)) now = ""
+			for (c in votes)
+				if (votes[c] > votes[best] || (votes[c] == votes[best] && (c == zone || (best != zone && c < best))))
+					best = c
+			if (best == "") {
+				if (now != "") print now
+				else if (zone in real) print zone, "zone"
+				exit
+			}
+			if (now != "" && votes[best] < 2 * votes[now]) best = now
+			print best, "networks"
+		}'
+}
+
+if [ "$1" = --pick ]; then
+	pick "$2" "$3"
+	exit
+fi
+
+if [ "$1" = --set ]; then
+	case "$2" in
+		auto)
+			rm -f "$CHOICE" "$STATE"
+			iw reg set 00 ;;
+		[A-Z][A-Z])
+			grep -q "^$2	" "$CODES" || { echo "no such country: $2" >&2; exit 1; }
+			echo "COUNTRY=$2" > "$CHOICE" ;;
+		*) echo "usage: symbiote-country --set XX|auto" >&2; exit 2 ;;
+	esac
+	exec systemctl restart symbiote-country.service
+fi
+
+settle() {
+	now=$(iw reg get 2>/dev/null | sed -n 's/^country \(..\):.*/\1/p' | head -n1)
+	COUNTRY=
+	why=chosen
+	[ -r "$CHOICE" ] && . "$CHOICE"
+	if [ -z "$COUNTRY" ]; then
+		place=$(readlink -f /etc/localtime)
+		zone=$(awk -v z="${place#/usr/share/zoneinfo/}" '$3 == z { print $1; exit }' "$ZONES")
+		COUNTRY=$(for card in $(iw dev | awk '$1 == "Interface" { print $2 }'); do
+			iw dev "$card" scan dump 2>/dev/null
+		done | pick "$now" "$zone")
+		# No reason given: nobody said anything new, and the last one stands.
+		why=${COUNTRY#?? }
+		[ "$why" != "$COUNTRY" ] || why=$(cut -d" " -f2 "$STATE" 2>/dev/null)
+		COUNTRY=${COUNTRY%% *}
+	fi
+	[ -n "$COUNTRY" ] || return 0
+	[ "$COUNTRY ${why:-networks}" = "$(cat "$STATE" 2>/dev/null)" ] \
+		|| echo "$COUNTRY ${why:-networks}" > "$STATE" 2>/dev/null
+	[ "$COUNTRY" != "$now" ] || return 0
+	echo "country ${now:-unknown} -> $COUNTRY"
+	iw reg set "$COUNTRY" || return 0
+	# Look again, now that there is more to see.
+	sleep 1
+	nmcli device wifi rescan >/dev/null 2>&1
+	return 0
+}
+
+settle
+iw event | while read -r line; do
+	case "$line" in
+		*"scan finished"*) settle ;;
+	esac
+done

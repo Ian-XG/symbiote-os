@@ -1,0 +1,19 @@
+[Unit]
+Description=Set the Wi-Fi country from the networks in reach
+After=NetworkManager.service
+
+[Service]
+ExecStartPre=-+/sbin/modprobe -q cfg80211
+ExecStart=/usr/local/bin/symbiote-country
+Restart=always
+RestartSec=30
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RuntimeDirectory=symbiote-country
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target
