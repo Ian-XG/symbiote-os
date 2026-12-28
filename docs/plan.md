@@ -17,10 +17,14 @@ where. Being written is not enough.
 
 ## 2. Install
 
-- [ ] A whole disk, encrypted, with a keyboard that is not the American one
+- [x] A whole disk, encrypted — virtual machine
+- [ ] Its passphrase is asked for on the keyboard that was chosen, and a mistake
+      can be made
 - [ ] Beside another system that is already there
-- [ ] The installed system starts with Secure Boot on
-- [ ] It asks who you are, and signs out and in again
+- [x] The installed system starts with Secure Boot on — virtual machine
+- [x] It asks who you are, and signs out and in again — virtual machine
+- [x] The password is changed from Settings, and the lock screen takes the new
+      one — virtual machine
 - [ ] The text consoles ask for a password, on the keyboard that was chosen
 
 ## 3. Every day

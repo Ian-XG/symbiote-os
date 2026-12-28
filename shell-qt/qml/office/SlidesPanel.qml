@@ -324,7 +324,7 @@ Item {
                 Switch { label: "Numbers on it"; what: "labels" }
                 Switch { visible: root.s.chart !== "pie" && root.s.chart !== "ring"; label: "Lines across"; what: "grid" }
                 Switch { visible: root.s.chart === "lines"; label: "Smooth"; what: "smooth" }
-                HudField { width: parent.width; label: "Title"; text: root.s.title || ""; onAccepted: function (t) { root.deck.chart("title", t); root.canvas.forceActiveFocus() } }
+                HudField { width: parent.width; settles: true; label: "Title"; text: root.s.title || ""; onAccepted: function (t) { root.deck.chart("title", t); root.canvas.forceActiveFocus() } }
                 Rule {}
             }
 
@@ -426,7 +426,7 @@ Item {
                     Tool { visible: root.s.n > 2; glyph: "eveny"; tip: "Even gaps down"; onClicked: root.deck.align("down") }
                     Tool { glyph: "trash"; tip: "Delete"; onClicked: root.deck.removeSelected() }
                 }
-                HudField { visible: root.one && (root.kind === "picture" || root.kind === "chart"); width: parent.width; label: "In words"; placeholder: "for who cannot see it"; text: root.s.alt || ""
+                HudField { visible: root.one && (root.kind === "picture" || root.kind === "chart"); width: parent.width; settles: true; label: "In words"; placeholder: "for who cannot see it"; text: root.s.alt || ""
                            onAccepted: function (t) { root.deck.set("alt", t); root.canvas.forceActiveFocus() } }
             }
         }

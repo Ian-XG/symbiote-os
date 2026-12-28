@@ -1,0 +1,5 @@
+---
+type:       "job"
+name:       "symbiote-luks"
+interface:  "python"
+script:     "main.py"

@@ -1,0 +1,37 @@
+# What anybody types in a terminal without thinking whether it is there. The
+# image had two hundred tools for its trade and not these.
+#
+# NOTE: live-build passes every non-comment line straight to apt. Comments must
+# own their whole line.
+
+# Other machines. The client only: nothing listens here until it is asked to.
+openssh-client
+sshfs
+wget
+inetutils-telnet
+mtr-tiny
+
+# Moving about. bash-completion is what finishes a command on Tab.
+bash-completion
+tmux
+vim
+tree
+fzf
+rlwrap
+
+# Looking at things. bsdextrautils has hexdump and column.
+bsdextrautils
+xxd
+jq
+bc
+htop
+sqlite3
+
+# Disks and what is inside the machine
+smartmontools
+lshw
+zstd
+
+# The manuals. The pages of the tools are in the tools; see 9900-slim.
+man-db
+manpages

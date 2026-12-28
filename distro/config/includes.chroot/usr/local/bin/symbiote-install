@@ -56,6 +56,15 @@ fi
 mkdir -p /run/user/0
 chmod 700 /run/user/0
 
+# An old disk (MBR) takes four partitions, and Symbiote wants two. Where only
+# one is left the start-up files go inside the main one, as they used to.
+live=$(lsblk -no PKNAME "$(findmnt -no SOURCE /run/live/medium 2>/dev/null)" 2>/dev/null | head -1)
+if lsblk -nro PTTYPE,TYPE,PKNAME | awk -v live="$live" \
+	'$1 == "dos" && $2 == "part" && $3 != live { n[$3]++ } END { for (d in n) if (n[d] == 3) exit 0; exit 1 }'
+then
+	sed -i '/^partitionLayout:/,$d' /etc/calamares/modules/partition.conf
+fi
+
 # English, named as a real locale rather than as C.
 #
 # This said C.UTF-8, and that is why the installer kept opening in a language

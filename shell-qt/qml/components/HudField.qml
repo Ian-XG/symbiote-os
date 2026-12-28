@@ -18,6 +18,8 @@ Item {
     /** Digits only — a Bluetooth passkey, which BlueZ will not take otherwise. */
     property bool numeric: false
     property int maximumLength: 32767
+    /** What is written is kept on leaving with Tab, as with Enter. */
+    property bool settles: false
 
     signal accepted(string text)
     signal edited(string text)
@@ -99,6 +101,13 @@ Item {
         onTextChanged: field.edited(text)
         onAccepted: field.accepted(text)
         Keys.onEscapePressed: field.escaped()
+        activeFocusOnTab: true
+        Keys.onTabPressed: function (event) {
+            event.accepted = false
+            if (!field.settles) return
+            field.accepted(text)
+            event.accepted = !activeFocus
+        }
     }
 
     IntValidator { id: digits; bottom: 0; top: 999999 }

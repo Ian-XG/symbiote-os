@@ -51,6 +51,8 @@ Item {
                             var yy = y + (dy < 0 ? -push : push)
                             if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy)
                         }
+                        // The steps do not land on the edge of every screen.
+                        ctx.lineTo(width, y)
                     }
                     ctx.stroke()
                 }

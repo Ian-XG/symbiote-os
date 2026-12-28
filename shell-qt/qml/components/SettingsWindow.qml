@@ -1339,6 +1339,8 @@ Item {
                             width: parent ? parent.width : 300
                             spacing: 8
                             function send() { Account.change(pwNow.text, pwNew.text, pwAgain.text) }
+                            // Nobody should find them here later.
+                            onVisibleChanged: if (!visible) { pwNow.clear(); pwNew.clear(); pwAgain.clear() }
                             Connections {
                                 target: Account
                                 function onChanged() {
@@ -1354,6 +1356,7 @@ Item {
                                 label: "Current"
                                 password: true
                                 onAccepted: pwNew.focusInput()
+                                onEdited: function (t) { if (t) Account.clear() }
                             }
                             HudField {
                                 id: pwNew
@@ -1361,6 +1364,7 @@ Item {
                                 label: "New"
                                 password: true
                                 onAccepted: pwAgain.focusInput()
+                                onEdited: function (t) { if (t) Account.clear() }
                             }
                             HudField {
                                 id: pwAgain
@@ -1368,6 +1372,7 @@ Item {
                                 label: "Again"
                                 password: true
                                 onAccepted: pwForm.send()
+                                onEdited: function (t) { if (t) Account.clear() }
                             }
                             Row {
                                 spacing: 12

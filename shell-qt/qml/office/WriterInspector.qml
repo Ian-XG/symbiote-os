@@ -172,7 +172,7 @@ Item {
                     Tool { glyph: "alignright"; tip: "Right"; on: side.h.align === "right"; onClicked: side.paper.act("align", "right") }
                 }
                 Head { text: "In words, for who cannot see it" }
-                HudField { width: parent.width; text: side.h.alt || ""; placeholder: "A map of the network"; onAccepted: function (t) { side.paper.act("alt", t) } }
+                HudField { width: parent.width; text: side.h.alt || ""; settles: true; placeholder: "A map of the network"; onAccepted: function (t) { side.paper.act("alt", t) } }
             }
 
             // ── page ───────────────────────────────────────────

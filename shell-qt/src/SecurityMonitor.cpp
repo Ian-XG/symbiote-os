@@ -357,19 +357,11 @@ QVariantMap SecurityMonitor::updates()
                The age of the lists is the missing half of the answer. */
             const int days = listsAgeDays();
             if (days < 0) {
-                /* No package lists at all, so apt had nothing to compare
-                   against and its zero means nothing. Saying "up to date"
-                   here was the same lie in the other direction -- the first
-                   draft of this did exactly that, and the build container,
-                   which ships no lists, is where it showed. */
-                /* Named for what it is, rather than "unknown".
-                 *
-                 * The slim hook clears /var/lib/apt/lists to keep the image
-                 * small, so a shipped image has none and apt's zero is
-                 * meaningless. UNKNOWN was honest and read like a
-                 * malfunction; this says what is missing, which is also what
-                 * to do about it -- apt update, and the row starts answering. */
-                m_updateCache = row("Updates", "No package lists", "attention");
+                /* No package lists at all, so apt had nothing to compare against
+                   and its zero means nothing: neither "up to date" nor an
+                   alarm. A new image has none (the slim hook clears them), and
+                   Look, in Updates, is what fetches them. */
+                m_updateCache = row("Updates", "Not looked for", "off");
             } else if (days <= 7) {
                 m_updateCache = row("Updates", "Up to date", "ok");
             } else {

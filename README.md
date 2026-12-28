@@ -275,6 +275,8 @@ from then on; it lasts past a restart if the stick has storage of its own.
 ### Installing it
 
 **Install System**, in Applications, puts it on a disk, encrypted if you say so.
+The passphrase is asked for on the keyboard you chose, and the files the system
+starts from are on a partition of their own outside the encryption.
 An installed system asks who you are on a screen of its own, and Settings →
 Updates looks for what Debian has fixed and installs it. It looks when you press
 the button and never by itself: a machine that is used to look at networks
