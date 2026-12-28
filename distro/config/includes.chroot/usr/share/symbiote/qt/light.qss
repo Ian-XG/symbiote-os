@@ -1,0 +1,31 @@
+/* Qt programs that are not ours, Wireshark first among them, drawn with thin
+   lines and round controls like the rest of the desktop. light.qss and dark.qss
+   differ in their colours alone. symbiote-theme changes from one to the other,
+   and that change is what repaints a window that is open. */
+QToolBar { border: none; spacing: 2px; padding: 3px; }
+QToolButton { border: 1px solid transparent; border-radius: 8px; padding: 3px; }
+QToolButton:hover { background: #f7f7f7; border-color: #dedede; }
+QToolButton:checked, QToolButton:pressed { background: #dedede; }
+QMenuBar { background: #ffffff; }
+QMenuBar::item { padding: 4px 9px; border-radius: 8px; background: transparent; }
+QMenuBar::item:selected { background: #000000; color: #ffffff; }
+QMenu { background: #ffffff; border: 1px solid #dedede; padding: 5px; }
+QMenu::item { padding: 5px 26px 5px 24px; border-radius: 8px; }
+QMenu::item:selected { background: #000000; color: #ffffff; }
+QMenu::item:disabled { color: #a6a6a6; }
+QMenu::separator { height: 1px; background: #dedede; margin: 5px 8px; }
+QPushButton { border: 1px solid #a6a6a6; border-radius: 12px; padding: 4px 16px; background: #ffffff; }
+QPushButton:hover, QPushButton:default { border-color: #000000; }
+QPushButton:pressed { background: #000000; color: #ffffff; }
+QPushButton:disabled { color: #a6a6a6; border-color: #dedede; }
+QHeaderView::section { background: #ffffff; border: none; border-bottom: 1px solid #dedede; padding: 4px 6px; }
+QStatusBar::item { border: none; }
+QToolTip { background: #ffffff; color: #000000; border: 1px solid #dedede; padding: 4px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle { background: #a6a6a6; border-radius: 3px; margin: 2px; }
+QScrollBar::handle:vertical { min-height: 28px; }
+QScrollBar::handle:horizontal { min-width: 28px; }
+QScrollBar::handle:hover { background: #000000; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

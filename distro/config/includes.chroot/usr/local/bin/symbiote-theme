@@ -9,8 +9,9 @@
 # before the system's, GTK and the terminal include one file or the other, and
 # terminals already open are repainted through the terminal itself.
 #
-# GTK 4 and Qt programs that are open change at once. GTK 3 ones read their colours when
-# they start, and show the change the next time.
+# GTK 4 programs that are open change at once, and Qt ones in a few seconds.
+# GTK 3 ones read their colours when they start, and show the change the next
+# time.
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/symbiote/theme"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -65,4 +66,13 @@ for foot in $(pgrep -x -u "$(id -u)" foot); do
 		[ -w "/dev/$tty" ] && printf '%b' "$paint" > "/dev/$tty"
 	done
 done
+
+# The second half for Qt. It repaints an open window when the style sheet
+# changes, and with the palette it had before: changing both together left half
+# of it in the old colours. qt6ct looks at its file three seconds after a change.
+(
+	sleep 5
+	now=$(cat "$STATE")
+	sed -i "s|\(/usr/share/symbiote/qt/\)[a-z]*\.qss|\1$now.qss|" "$CONFIG/qt6ct/qt6ct.conf"
+) >/dev/null 2>&1 &
 exit 0
