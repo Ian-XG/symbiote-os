@@ -17,7 +17,6 @@ QByteArray pdfOf(SheetCore &book, QString *why)
     QBuffer to(&out);
     to.open(QIODevice::WriteOnly);
     QPdfWriter w(&to);
-    w.setCreator(QStringLiteral("Symbiote Sheet"));
     w.setPageSize(QPageSize(QPageSize::A4));
     w.setResolution(96);                    // as on the screen, and drawn sharp all the same
     SheetRules rules(book);

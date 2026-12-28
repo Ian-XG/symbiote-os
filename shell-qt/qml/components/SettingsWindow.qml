@@ -1024,6 +1024,7 @@ Item {
                         label: "Keyboard layout"
                         hint: "If a password you know is refused, look here first: on the wrong "
                             + "layout some of its letters come out as others."
+                        separator: false
                         HudDropdown {
                             options: {
                                 var out = []
@@ -1032,19 +1033,9 @@ Item {
                                                t: Keyboard.layouts[i].name })
                                 return out
                             }
-                            current: Keyboard.pendingLayout
+                            current: Keyboard.layout
                             onPicked: function (v) { Keyboard.setLayout(v) }
                         }
-                    }
-
-                    /* Stated rather than hidden. A wlroots compositor cannot
-                       change its keymap while running, and a control that
-                       silently does nothing until some later reboot is worse
-                       than one that says so. */
-                    Notice {
-                        visible: Keyboard.restartNeeded
-                        text: "Saved, but not yet in effect. The compositor reads the layout once, "
-                            + "at start. Sign out and back in (Super+L, Log out) to apply it."
                     }
                 }
             }

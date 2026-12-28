@@ -149,7 +149,6 @@ QByteArray writePdf(PaperModel *m)
         QPdfWriter w(&b);
         w.setResolution(1440);
         w.setTitle(m->s.title);
-        w.setCreator(QStringLiteral("Symbiote Writer"));
         QPainter p;
         PaperLook look;
         look.forPrint = true;

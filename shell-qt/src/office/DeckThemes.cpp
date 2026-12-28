@@ -1,5 +1,4 @@
 #include "DeckModel.h"
-#include "DeckSpider.h"
 
 #include <QHash>
 #include <QMutex>
@@ -167,38 +166,12 @@ Layout *add(Master &m, const char *name, const char *type)
 
 } // namespace
 
-Element spider(const QRectF &box, const Ink &ink)
-{
-    Element e;
-    e.name = QStringLiteral("Spider");
-    e.geom.clear();
-    Stroke s;
-    s.size = QSizeF(750, 1000);
-    s.stroked = false;
-    bool first = true;
-    for (size_t i = 0; i < sizeof SPIDER / sizeof *SPIDER; ++i) {
-        if (SPIDER[i] < 0) {
-            s.steps.append(Stroke::Step{Stroke::Close});
-            first = true;
-            continue;
-        }
-        s.steps.append({first ? Stroke::Move : Stroke::To, float(SPIDER[i]), float(SPIDER[i + 1])});
-        ++i;
-        first = false;
-    }
-    e.strokes << s;
-    const double h = qMin(box.height(), box.width() / .75);
-    e.box = QRectF(box.center().x() - h * .375, box.center().y() - h / 2, h * .75, h);
-    e.fill = Fill::of(ink);
-    return e;
-}
-
 QVector<ThemeInfo> themes()
 {
     return {
         {QStringLiteral("paper"), QStringLiteral("Paper"), QStringLiteral("White, thin rules, much air")},
         {QStringLiteral("ink"), QStringLiteral("Ink"), QStringLiteral("Black, with a little grain")},
-        {QStringLiteral("signal"), QStringLiteral("Signal"), QStringLiteral("Lines that bend round the spider")},
+        {QStringLiteral("signal"), QStringLiteral("Signal"), QStringLiteral("Fine lines, bent as by a weight")},
         {QStringLiteral("night"), QStringLiteral("Night signal"), QStringLiteral("The same signal after dark")},
         {QStringLiteral("pixel"), QStringLiteral("Pixel"), QStringLiteral("Greys made of squares, plain type")},
         {QStringLiteral("draft"), QStringLiteral("Draft"), QStringLiteral("Drawing paper with a fine grid")},
@@ -327,10 +300,7 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
     // What a content slide has beside its words.
     QVector<Element> trim;
     if (paper)
-        trim << Maker::rule(left * k.kx, 122 * k.ky, (left + wide) * k.kx, 122 * k.ky, faint)
-             << spider(k.box(left - 3, 494, 20, 26), black);
-    else if (ink)
-        trim << spider(k.box(left - 3, 494, 20, 26), black);
+        trim << Maker::rule(left * k.kx, 122 * k.ky, (left + wide) * k.kx, 122 * k.ky, faint);
     else if (bold)
         trim << Maker::block(k.box(0, 0, 14, 540), black);
     else if (draft)
@@ -353,39 +323,33 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         }
         g.strokes << s;
         trim << g;
-    } else if (bent) {
-        trim << spider(k.box(960 - left - 26, 40, 26, 34), black);
     }
 
     // ── the layouts
-    const auto title = [&](const QString &t = QStringLiteral("Title")) { return Maker::place(QStringLiteral("title"), 0, k.box(left, titleY, bent ? wide - 60 : wide, 62), t, {}, 2); };
+    const auto title = [&](const QString &t = QStringLiteral("Title")) { return Maker::place(QStringLiteral("title"), 0, k.box(left, titleY, wide, 62), t, {}, 2); };
 
     Layout *l = add(m, "Title", "title");
     l->master = draft;
     {
         const bool low = paper || ink || plain;
-        const double y = pixel ? 92 : draft ? 150 : bold ? 96 : low ? 170 : 282;   // below the band, two lines of it too
+        const double y = pixel ? 84 : draft ? 150 : bold ? 96 : low ? 170 : 282;   // below the band, two lines of it too
         const double w = bent ? 470 : 760;
         Element t = Maker::place(QStringLiteral("ctrTitle"), 0, k.box(left, y, w, bold ? 230 : 130), QStringLiteral("Title"),
                                  k.same({bold ? 72. : pixel || draft ? 46. : bent ? 48. : 56., head, black, Stance::ToLeft, .95, bold ? -2.4 : pixel || draft ? -1.4 : -1.4}), 2);
         Element s = Maker::place(QStringLiteral("subTitle"), 1, k.box(left, y + (bold ? 246 : 146), w, 60), QStringLiteral("Subtitle"), k.same({19, {}, grey, Stance::ToLeft, 1.15}));
         if (paper) {
             l->elements << Maker::rule(left * k.kx, 64 * k.ky, (left + wide) * k.kx, 64 * k.ky, faint)
-                        << Maker::rule(left * k.kx, 476 * k.ky, (left + wide) * k.kx, 476 * k.ky, faint)
-                        << spider(k.box(960 - left - 60, 84, 60, 80), black);
-        } else if (ink) {
-            l->elements << spider(k.box(left - 6, 60, 66, 88), black);
+                        << Maker::rule(left * k.kx, 476 * k.ky, (left + wide) * k.kx, 476 * k.ky, faint);
         } else if (bent) {
             l->grounded = true;
             l->ground.kind = Fill::Picture;
             l->ground.media = signal(dark, .75, .47, 46, 1);
-            l->elements << spider(k.box(610, 108, 220, 293), black);
         } else if (pixel) {
             l->grounded = true;
             l->ground.kind = Fill::Picture;
-            l->ground.media = squares(false, 0, .52, 1.05);
+            l->ground.media = squares(false, 0, .38, 1.05);
         } else if (draft) {
-            l->elements << Maker::rule(left * k.kx, (y + 138) * k.ky, (left + wide) * k.kx, (y + 138) * k.ky, black, 1) << spider(k.box(left - 4, 60, 45, 60), black);
+            l->elements << Maker::rule(left * k.kx, (y + 138) * k.ky, (left + wide) * k.kx, (y + 138) * k.ky, black, 1);
         } else if (bold) {
             l->grounded = true;
             l->ground = Fill::of(black);
@@ -394,7 +358,6 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
                 v.r.ink = white;
             for (Level &v : s.words.levels)
                 v.r.ink = Ink::of(Bg1).withAlpha(.65f);
-            l->elements << spider(k.box(960 - left - 72, 408, 72, 96), white);
         }
         l->elements << t << s;
     }
@@ -418,13 +381,13 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         }
         const double w = pixel ? 560 : 720;
         l->elements << Maker::place(QStringLiteral("title"), 0, k.box(left, 190, w, 90), QStringLiteral("Section"), k.same({bold ? 58. : pixel || draft ? 40. : 46., head, on, Stance::ToLeft, .95, -1.1}), 2)
-                    << Maker::place(QStringLiteral("body"), 1, k.box(left, 292, w, 60), QStringLiteral("What it is about"), k.same({18, {}, soft, Stance::ToLeft, 1.15}));
+                    << Maker::place(QStringLiteral("body"), 1, k.box(left, draft || ink ? 306 : 292, w, 60), QStringLiteral("What it is about"), k.same({18, {}, soft, Stance::ToLeft, 1.15}));
         if (paper || plain)
             l->elements << Maker::rule(left * k.kx, 64 * k.ky, (left + 40) * k.kx, 64 * k.ky, on, 1.5);
         if (draft)
-            l->elements << Maker::rule(left * k.kx, 284 * k.ky, (left + wide) * k.kx, 284 * k.ky, black, 1);
+            l->elements << Maker::rule(left * k.kx, 292 * k.ky, (left + wide) * k.kx, 292 * k.ky, black, 1);
         if (ink)
-            l->elements << Maker::rule(left * k.kx, 284 * k.ky, (left + 60) * k.kx, 284 * k.ky, black, 1);
+            l->elements << Maker::rule(left * k.kx, 292 * k.ky, (left + 60) * k.kx, 292 * k.ky, black, 1);
     }
 
     l = add(m, "Content", "obj");
@@ -507,11 +470,7 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
             l->ground.kind = Fill::Picture;
             l->ground.media = squares(false, 0, .4, .9);
         }
-        const double y = pixel ? 150 : 290;
-        if (!plain && !pixel)
-            l->elements << spider(k.box(480 - 75, 72, 150, 190), on);
-        if (pixel)
-            l->elements << spider(k.box(480 - 36, 52, 72, 92), on);
+        const double y = pixel ? 150 : bent ? 290 : 202;
         l->elements << Maker::place(QStringLiteral("ctrTitle"), 0, k.box(130, y, 700, 70), QStringLiteral("Thank you"), k.same({bold ? 48. : pixel || draft ? 34. : 40., head, on, Stance::Centre, 1, -1}), 1)
                     << Maker::place(QStringLiteral("subTitle"), 1, k.box(130, y + 78, 700, 50), QStringLiteral("Where to find you"), k.same({16, {}, soft, Stance::Centre, 1.2}));
     }

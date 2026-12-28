@@ -371,7 +371,6 @@ Stroke smooth(const QVector<QPointF> &points, QRectF *box);
 struct ThemeInfo { QString key, name, about; };
 QVector<ThemeInfo> themes();
 MasterP makeTheme(const QString &key, const QSizeF &size);
-Element spider(const QRectF &box, const Ink &ink);
 /** A deck to begin with: one title slide. */
 State begin(const QString &key, const QSizeF &size);
 /** A slide with the places of its layout on it, empty. */

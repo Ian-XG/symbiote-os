@@ -55,7 +55,7 @@ AppWindow {
                 id: ports
                 anchors { left: how.right; leftMargin: 10; right: parent.right }
                 label: "Ports"
-                placeholder: "the usual ones"
+                placeholder: "usual ones"
                 enabled: !scan.running && win.kind !== "find"
                 onAccepted: win.go()
             }

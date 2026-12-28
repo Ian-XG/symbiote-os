@@ -103,11 +103,13 @@ std::shared_ptr<const Media> Media::sealed(const QByteArray &bytes, const QStrin
 }
 
 /* Unpacked pictures, the ones last used, for all decks together: two hundred
- * slides with a photograph on each would otherwise fill the memory. */
-static QMutex shelfLock;
+ * slides with a photograph on each would otherwise fill the memory. Never taken
+ * down: the themes are kept until the very end, and their pictures still come
+ * here to have themselves forgotten. */
+static QMutex &shelfLock = *new QMutex;
 static QCache<QPair<const Media *, int>, QImage> &shelf()
 {
-    static QCache<QPair<const Media *, int>, QImage> c(320 * 1024);     // in kB
+    static auto &c = *new QCache<QPair<const Media *, int>, QImage>(320 * 1024);     // in kB
     return c;
 }
 

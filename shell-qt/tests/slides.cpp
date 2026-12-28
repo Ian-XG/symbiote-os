@@ -152,6 +152,10 @@ static void themes_and_layouts()
         State s = begin(t.key, {960, 540});
         const int n = s.masters[0]->layouts.size();
         OK(n == 10);
+        // A deck belongs to whoever makes it: nothing of ours is drawn on it.
+        for (const Layout &l : s.masters[0]->layouts)
+            for (const Element &e : l.elements)
+                OK(!e.name.contains(QLatin1String("spider"), Qt::CaseInsensitive));
         for (int i = 0; i < n; ++i)
             s.slides << fromLayout(s, 0, i);
         QString why;
