@@ -35,6 +35,7 @@
 #include "AppLauncher.h"
 #include "PacedAnimationDriver.h"
 #include "Leaving.h"
+#include "Reminder.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
 #include "PrefsStore.h"
@@ -162,6 +163,7 @@ int main(int argc, char *argv[])
     ClipboardService clipboard;
     Above above;
     Leaving leaving(&toplevels, &powerActions, &above, &medium);
+    Reminder reminder(&above);
     Recorder recorder;
 
     QQmlApplicationEngine engine;

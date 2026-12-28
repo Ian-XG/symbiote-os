@@ -112,6 +112,10 @@ the program, ends before it was; shutting down asks about it first.
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.
 - **Pictures** and **Monitor**, for looking at images and at processes.
+- **Backup**: encrypted copies of the home folder on any drive, made by
+  [restic](https://restic.net). One file comes back, or everything, or only what
+  is missing, and never over something you have now. When the drive is plugged
+  in and the last copy is old, it offers to make another.
 
 ### Documents, tables and slides
 

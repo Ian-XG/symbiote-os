@@ -26,11 +26,12 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
 want files "apps/FileWork" "apps/FileJob apps/FileWork"
 want logic "apps/Scan apps/Sums AccountService UpdateService" \
     "apps/Scan apps/Sums apps/Real AccountService UpdateService"
+want backup "apps/Backup" "apps/Backup"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
 want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
     "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
 want slides "office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip})"
-names="files logic sheet paper slides"
+names="files logic backup sheet paper slides"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui Qt6DBus)"

@@ -737,6 +737,18 @@ private:
              "X...XXX...X/"
              "X.........X/"
              "XXX.....XXX"},
+            {"backup",
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             ".X.......X./"
+             ".X...X...X./"
+             ".X...X...X./"
+             ".X.X.X.X.X./"
+             ".X..XXX..X./"
+             ".X...X...X./"
+             ".X.......X./"
+             ".XXXXXXXXX."},
             {"save",
              "XXXXXXXXXX./"
              "X..X...X.XX/"

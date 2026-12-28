@@ -35,3 +35,6 @@ zstd
 # The manuals. The pages of the tools are in the tools; see 9900-slim.
 man-db
 manpages
+
+# Copies of one's files on a drive, encrypted. The Backup app is its face.
+restic

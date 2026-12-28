@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       qt6-shader-baker \
       libwayland-dev \
       libmpfr-dev \
+      restic \
       zlib1g-dev \
       wayland-protocols \
     && rm -rf /var/lib/apt/lists/*

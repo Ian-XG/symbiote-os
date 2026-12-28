@@ -225,6 +225,7 @@ QtObject {
         { id: "editor",   glyph: "edit",     title: "Text editor",  short: "Editor",   code: "TXT_05", kind: "app",  category: "", search: "notepad code write" },
         { id: "pictures", glyph: "picture",  title: "Pictures",     short: "Pictures", code: "IMG_06", kind: "app",  category: "", search: "photo image viewer" },
         { id: "calculator", glyph: "calc",   title: "Calculator",   short: "Calculator", code: "SUM_07", kind: "app", category: "", search: "hex binary bits math" },
+        { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },
         { id: "sheet", glyph: "sheet", title: "Sheet", short: "Sheet", code: "CAL_31", kind: "app", category: "", search: "spreadsheet table excel xlsx csv office" },
         { id: "slides", glyph: "slides", title: "Slides", short: "Slides", code: "PRS_32", kind: "app", category: "", search: "presentation powerpoint pptx keynote office" },

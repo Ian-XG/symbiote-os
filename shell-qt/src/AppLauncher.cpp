@@ -42,6 +42,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"pictures",   {"symbiote-app", {"pictures"}}},
         {"calculator", {"symbiote-app", {"calculator"}}},
         {"scan",       {"symbiote-app", {"scan"}}},
+        {"backup",     {"symbiote-app", {"backup"}}},
         {"writer", {"symbiote-app", {"writer"}}},
         {"sheet", {"symbiote-app", {"sheet"}}},
         {"slides", {"symbiote-app", {"slides"}}},
@@ -72,7 +73,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"calamares", "install"}, {"io.calamares.calamares", "install"},
              {"symbiote.files", "files"}, {"symbiote.editor", "editor"},
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
-             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"},
+             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 

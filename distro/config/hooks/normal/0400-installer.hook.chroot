@@ -32,6 +32,12 @@ sed -i -e '/^- exec:/,/^- show:/ s/^  - users$/  - shellprocess@prepare\n  - use
 	|| { echo "E: could not add the Symbiote steps to $SETTINGS" >&2; exit 1; }
 chmod 755 /usr/share/calamares/helpers/symbiote-prepare /usr/share/calamares/helpers/symbiote-finish
 
+# The keyboard chosen has to be the one typed on: see helpers/live/setxkbmap.
+# The installer calls it by that name, unless it is told to use another way.
+chmod 755 /usr/share/calamares/helpers/live/setxkbmap
+grep -qa setxkbmap /usr/lib/*/calamares/modules/keyboard/*.so && ! grep -qsE '^(useLocale1|configure):' /etc/calamares/modules/keyboard.conf \
+	|| { echo "E: the installer sets the keyboard in another way now" >&2; exit 1; }
+
 # The password page refused every password: it checks them against a
 # dictionary that is not in the image. Debian's settings ask for no minimum
 # length or variety, so there is nothing for the dictionary to add.

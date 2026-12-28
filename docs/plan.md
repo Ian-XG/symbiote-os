@@ -18,8 +18,10 @@ where. Being written is not enough.
 ## 2. Install
 
 - [x] A whole disk, encrypted — virtual machine
-- [ ] Its passphrase is asked for on the keyboard that was chosen, and a mistake
-      can be made
+- [x] Its passphrase is asked for on the keyboard that was chosen, and a mistake
+      can be made — virtual machine, with symbols in it
+- [ ] The installer types on the keyboard chosen in it, so that the password and
+      the passphrase are the ones on the keys
 - [ ] Beside another system that is already there
 - [x] The installed system starts with Secure Boot on — virtual machine
 - [x] It asks who you are, and signs out and in again — virtual machine
@@ -37,6 +39,9 @@ where. Being written is not enough.
       shutting down, and offered back after a crash — build container
 - [x] A full disk, a low battery and a session that keeps nothing say so before
       something is lost — build container
+- [x] Copies on a drive, encrypted, and getting one file or all of them back —
+      build container, with the real restic
+- [ ] The same on a stick as it comes from the shop (FAT)
 - [ ] The button on the machine opens the session menu
 - [ ] Sleep and wake with the lid, on a real machine
 - [ ] Two screens, plugged in and out while working

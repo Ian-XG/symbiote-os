@@ -112,6 +112,7 @@ qt_add_executable(symbiote-shell-qt
     src/apps/Real.cpp
     src/apps/Sums.cpp
     src/apps/Scan.cpp
+    src/apps/Backup.cpp
     src/apps/Tasks.cpp
     src/apps/Pictures.h
     src/apps/Capture.cpp
@@ -132,6 +133,7 @@ qt_add_executable(symbiote-shell-qt
     src/PacedAnimationDriver.h
     src/PowerActions.h
     src/Leaving.h
+    src/Reminder.h
     src/PixelIcons.h
     src/WorkArea.cpp
     src/PrefsStore.h
@@ -257,6 +259,7 @@ set(SYMBIOTE_QML
     qml/apps/CalculatorApp.qml
     qml/apps/CaptureApp.qml
     qml/apps/ScanApp.qml
+    qml/apps/BackupApp.qml
     qml/apps/SignIn.qml
 )
 # Writer, Sheet and Slides.

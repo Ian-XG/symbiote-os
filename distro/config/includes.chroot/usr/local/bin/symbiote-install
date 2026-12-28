@@ -83,7 +83,10 @@ fi
 # the screen going dark looks like that is what happened.
 HOLD="systemd-inhibit --what=idle:sleep:handle-lid-switch --mode=block --who=Installer --why=Installing"
 $HOLD true 2>/dev/null || HOLD=""
+# The keyboard chosen in the installer is the one to type on from then on, and
+# what makes it so is a setxkbmap of our own: see there.
 exec $HOLD env \
+	PATH="/usr/share/calamares/helpers/live:$PATH" \
 	XDG_RUNTIME_DIR=/run/user/0 \
 	WAYLAND_DISPLAY="$sock" \
 	QT_QPA_PLATFORM=wayland \
