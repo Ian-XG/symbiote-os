@@ -6,8 +6,8 @@
 #include <QPainter>
 #include <QRandomGenerator>
 
-/* Our own themes. Black, white and the greys between them; what they have to
- * be told apart by is line, grain and signal. */
+/* The themes. A deck belongs to whoever makes it: none of them carries a mark
+ * of the system, or looks like its desktop. */
 namespace deck {
 
 namespace {
@@ -19,41 +19,6 @@ QByteArray png(const QImage &i)
     f.open(QIODevice::WriteOnly);
     i.save(&f, "PNG", 60);
     return b;
-}
-
-/** The desktop's own signal: lines, bent by what sits on them, and a band of static. */
-MediaP signal(bool dark, double cx, double cy, double weight, double band)
-{
-    const int W = 1920, H = 1080;
-    QImage i(W, H, QImage::Format_Grayscale8);
-    i.fill(dark ? 10 : 255);
-    QPainter p(&i);
-    p.setRenderHint(QPainter::Antialiasing);
-    const double X = cx * W, Y = cy * H;
-    for (int y = 5; y < H; y += 10) {
-        const double fade = std::exp(-std::pow((y - Y) / (H * .55), 2));
-        const int g = dark ? int(16 + 34 * fade) : int(250 - 36 * fade);
-        QPainterPath l;
-        for (int x = 0; x <= W; x += 12) {
-            const double u = (x - X) / 210, v = (y - Y) / 170;
-            const double at = y - weight * v * std::exp(-(u * u + v * v) * .9) * 1.6;
-            x ? l.lineTo(x, at) : l.moveTo(x, at);
-        }
-        p.strokePath(l, QPen(QColor(g, g, g), 1.5));
-    }
-    if (band > 0) {
-        p.setRenderHint(QPainter::Antialiasing, false);
-        QRandomGenerator r(7);
-        for (int k = 0; k < 2300; ++k) {
-            const double off = (r.generateDouble() + r.generateDouble() + r.generateDouble() - 1.5) * 34;
-            const int x = int(r.bounded(W / 12) * 12), w = 12 * (1 + int(r.bounded(3u)));
-            const double near = std::exp(-off * off / 300);
-            const int g = dark ? int(20 + 130 * near * band) : int(245 - 150 * near * band);
-            p.fillRect(x, int(Y + off) / 3 * 3, w, 2, QColor(g, g, g));
-        }
-    }
-    p.end();
-    return Media::of(png(i));
 }
 
 /** A grey drawn in squares, darker towards one edge. */
@@ -169,14 +134,19 @@ Layout *add(Master &m, const char *name, const char *type)
 QVector<ThemeInfo> themes()
 {
     return {
+        {QStringLiteral("plain"), QStringLiteral("Plain"), QStringLiteral("Nothing but your words")},
         {QStringLiteral("paper"), QStringLiteral("Paper"), QStringLiteral("White, thin rules, much air")},
         {QStringLiteral("ink"), QStringLiteral("Ink"), QStringLiteral("Black, with a little grain")},
-        {QStringLiteral("signal"), QStringLiteral("Signal"), QStringLiteral("Fine lines, bent as by a weight")},
-        {QStringLiteral("night"), QStringLiteral("Night signal"), QStringLiteral("The same signal after dark")},
+        {QStringLiteral("mist"), QStringLiteral("Mist"), QStringLiteral("White into a cool grey")},
+        {QStringLiteral("dusk"), QStringLiteral("Dusk"), QStringLiteral("The same after dark")},
+        {QStringLiteral("journal"), QStringLiteral("Journal"), QStringLiteral("Book letters on warm paper")},
+        {QStringLiteral("studio"), QStringLiteral("Studio"), QStringLiteral("White, with one strong blue")},
+        {QStringLiteral("ocean"), QStringLiteral("Ocean"), QStringLiteral("Deep blue, for a dark room")},
+        {QStringLiteral("sunset"), QStringLiteral("Sunset"), QStringLiteral("Apricot into rose")},
+        {QStringLiteral("forest"), QStringLiteral("Forest"), QStringLiteral("Dark green and cream")},
         {QStringLiteral("pixel"), QStringLiteral("Pixel"), QStringLiteral("Greys made of squares, plain type")},
         {QStringLiteral("draft"), QStringLiteral("Draft"), QStringLiteral("Drawing paper with a fine grid")},
         {QStringLiteral("bold"), QStringLiteral("Poster"), QStringLiteral("Heavy type, black against white")},
-        {QStringLiteral("plain"), QStringLiteral("Plain"), QStringLiteral("Nothing but your words")},
     };
 }
 
@@ -214,10 +184,42 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         m.name = QStringLiteral("Paper");
     }
     m.key = key;
-    const bool dark = key == QLatin1String("ink") || key == QLatin1String("night");
-    const bool bent = key == QLatin1String("signal") || key == QLatin1String("night"), pixel = key == QLatin1String("pixel"), draft = key == QLatin1String("draft"),
-               bold = key == QLatin1String("bold"), plain = key == QLatin1String("plain"), paper = key == QLatin1String("paper"), ink = key == QLatin1String("ink");
-    if (dark)
+    /* Those that are told apart by colour: a page of it at the beginning, before
+       each part and at the end, and plain pages between them. */
+    struct Wash {
+        const char *key, *head, *body;
+        QVector<QRgb> colours, ground;      // the ground from its upper left; one colour is a flat one
+        bool light;                         // letters on it are the paper's colour
+    };
+    static const QVector<QRgb> greys = {0xffffffff, 0xff111318, 0xffeef0f3, 0xff646a73, 0xff111318, 0xff8f96a1, 0xff4f5661, 0xffc3c8d0, 0xff2c313a, 0xff757c87, 0xff111318, 0xff4f5661};
+    static const Wash washes[] = {
+        {"mist", "Inter Light", "Inter", greys, {0xffffffff, 0xffcfd5de}, false},
+        {"dusk", "Inter Light", "Inter",
+         {0xff0f1116, 0xffffffff, 0xff1d212a, 0xffa4abb8, 0xffffffff, 0xff7f8796, 0xffbcc3cf, 0xff505867, 0xffdde1e8, 0xff69717f, 0xffffffff, 0xffbcc3cf}, {0xff0f1116, 0xff3b4354}, false},
+        {"studio", "Montserrat", "Inter",
+         {0xffffffff, 0xff101828, 0xffeef2fd, 0xff5d6678, 0xff2457e6, 0xff00a38a, 0xfff2a20c, 0xffe5484d, 0xff7a4fe0, 0xff8792a6, 0xff2457e6, 0xff7a4fe0}, {0xff2457e6}, true},
+        {"ocean", "Montserrat", "Lato",
+         {0xff0a1c2e, 0xffffffff, 0xff12314d, 0xffa6bed3, 0xff55b7ff, 0xff72e0cf, 0xffffd166, 0xffff8f66, 0xffb8a1ff, 0xffdfeaf4, 0xff72e0cf, 0xffb8a1ff}, {0xff0a1c2e, 0xff17649a}, false},
+        {"sunset", "Montserrat", "Lato",
+         {0xfffffaf6, 0xff2a171c, 0xffffeadd, 0xff7d5f5c, 0xffd94f2b, 0xfff0a04b, 0xffc0385c, 0xff773a69, 0xff3d5a80, 0xffe9bf4d, 0xffc0385c, 0xff773a69}, {0xffffdcb0, 0xfff7a08c, 0xffe07a98}, false},
+        {"forest", "Vollkorn", "Lato",
+         {0xfff7f5ed, 0xff16251c, 0xffe6e8d8, 0xff586659, 0xff2f6b4a, 0xffd19a3a, 0xffb2553a, 0xff8aa07a, 0xff4b7887, 0xff786a4c, 0xff2f6b4a, 0xffb2553a}, {0xff14301f, 0xff2f6b4a}, true},
+    };
+    const Wash *w0 = nullptr;
+    for (const Wash &x : washes)
+        if (key == QLatin1String(x.key))
+            w0 = &x;
+    const bool wash = w0, over = w0 && w0->light, journal = key == QLatin1String("journal");
+    const bool tinted = journal || (wash && !(w0->colours[Accent1] == w0->colours[Tx1]));      // has a colour to point with
+    const bool dark = key == QLatin1String("ink");
+    const bool pixel = key == QLatin1String("pixel"), draft = key == QLatin1String("draft"),
+               bold = key == QLatin1String("bold"), plain = key == QLatin1String("plain"), paper = journal || key == QLatin1String("paper"), ink = key == QLatin1String("ink");
+    if (wash)
+        for (int i = 0; i < SLOTS; ++i)
+            m.colours[i] = w0->colours[i];
+    else if (journal)
+        m.colours = {0xfffcfaf4, 0xff1d1a16, 0xfff0ebdf, 0xff6b6357, 0xff8a2b2b, 0xff2f4b5e, 0xffa67c37, 0xff5d6b45, 0xff6a4a63, 0xff9a8f7f, 0xff8a2b2b, 0xff6a4a63};
+    else if (dark)
         m.colours = {0xff0a0a0a, 0xffffffff, 0xff1c1c1c, 0xffa3a3a3, 0xffffffff, 0xff7d7d7d, 0xffbdbdbd, 0xff4f4f4f, 0xffdedede, 0xff676767, 0xffffffff, 0xffbdbdbd};
     else
         m.colours = {0xffffffff, 0xff000000, 0xfff1f1f1, 0xff666666, 0xff000000, 0xff9a9a9a, 0xff555555, 0xffc9c9c9, 0xff2e2e2e, 0xff7b7b7b, 0xff000000, 0xff555555};
@@ -227,8 +229,8 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         m.colours[Tx1] = 0xff141414;
         m.colours[Accent1] = 0xff141414;
     }
-    m.headFont = pixel || draft ? QStringLiteral("JetBrains Mono") : bold ? QStringLiteral("Inter ExtraBold") : ink || bent ? QStringLiteral("Inter ExtraLight") : QStringLiteral("Inter Light");
-    m.bodyFont = QStringLiteral("Inter");
+    m.headFont = wash ? QString::fromLatin1(w0->head) : journal ? QStringLiteral("EB Garamond") : pixel || draft ? QStringLiteral("JetBrains Mono") : bold ? QStringLiteral("Inter ExtraBold") : ink ? QStringLiteral("Inter ExtraLight") : QStringLiteral("Inter Light");
+    m.bodyFont = wash ? QString::fromLatin1(w0->body) : journal ? QStringLiteral("EB Garamond") : QStringLiteral("Inter");
     m.ground = Fill::of(Ink::of(Bg1));
     if (ink) {
         m.ground = Fill();
@@ -239,15 +241,31 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
 
     Maker k{m, size.width() / 960, size.height() / 540, std::sqrt(qMin(1., size.width() / 960 / qMax(.01, size.height() / 540))) * size.height() / 540};
     const Ink black = Ink::of(Tx1), grey = Ink::of(Tx2), faint = Ink::of(Tx1).withAlpha(.16f);
+    const Ink point = Ink::of(tinted ? Accent1 : Tx1);
+    // Letters on a page of colour, and the quieter ones.
+    const Ink lit = Ink::of(over ? Bg1 : Tx1), dim = Ink::of(over ? Bg1 : Tx1).withAlpha(.74f);
+    const auto colour = [&](Layout *l, float angle) {
+        l->grounded = true;
+        if (w0->ground.size() == 1) {
+            l->ground = Fill::of(Ink::of(Accent1));
+            return;
+        }
+        l->ground = Fill();
+        l->ground.kind = Fill::Gradient;
+        l->ground.angle = angle;
+        for (int i = 0; i < w0->ground.size(); ++i)
+            l->ground.stops << Fill::Stop{float(i) / (w0->ground.size() - 1), Ink::of(QColor(w0->ground[i]))};
+    };
     const QString head = QStringLiteral("+mj-lt");
     using Style = Maker::Style;
     const double left = 64, wide = 960 - 2 * left, titleY = bold ? 40 : 46;
-    const double letters = pixel || draft ? -.6 : bold ? -1 : -.5;
-    const double h1 = bold ? 38 : pixel || draft ? 29 : 33;
+    const bool wide_ = wash && qstrcmp(w0->head, "Montserrat") == 0, serif = journal || (wash && qstrcmp(w0->head, "Vollkorn") == 0);
+    const double letters = pixel || draft ? -.6 : bold ? -1 : serif ? 0 : -.5;
+    const double h1 = bold ? 38 : pixel || draft || wide_ ? 29 : serif ? 36 : 33;
 
     m.title = k.same({h1, head, black, Stance::ToLeft, .95, letters});
     m.body = k.same({20, {}, black, Stance::ToLeft, 1.12});
-    const QString sign = pixel ? QStringLiteral("■") : ink || bent ? QStringLiteral("•") : QStringLiteral("–");
+    const QString sign = pixel ? QStringLiteral("■") : ink || wash ? QStringLiteral("•") : QStringLiteral("–");
     static const double sizes[] = {20, 17, 15, 14, 14, 14, 14, 14, 14};
     for (int i = 0; i < LEVELS; ++i) {
         Level &l = m.body[i];
@@ -255,7 +273,7 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         l.p.set |= Stance::BulletInk | Stance::BulletSize;
         l.p.marks = Stance::Sign;
         l.p.sign = sign;
-        l.p.signInk = grey;
+        l.p.signInk = tinted ? point : grey;
         l.p.signSize = pixel ? .55f : 1;
         l.p.left = float(20 + 22 * i);
         l.p.indent = -20;
@@ -303,6 +321,8 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         trim << Maker::rule(left * k.kx, 122 * k.ky, (left + wide) * k.kx, 122 * k.ky, faint);
     else if (bold)
         trim << Maker::block(k.box(0, 0, 14, 540), black);
+    else if (wash && tinted)
+        trim << Maker::block(k.box(left, 34, 36, 4), point);
     else if (draft)
         trim << Maker::rule(left * k.kx, 120 * k.ky, (left + wide) * k.kx, 120 * k.ky, black, 1);
     else if (pixel) {
@@ -333,17 +353,15 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
     {
         const bool low = paper || ink || plain;
         const double y = pixel ? 84 : draft ? 150 : bold ? 96 : low ? 170 : 282;   // below the band, two lines of it too
-        const double w = bent ? 470 : 760;
+        const double w = 760;
         Element t = Maker::place(QStringLiteral("ctrTitle"), 0, k.box(left, y, w, bold ? 230 : 130), QStringLiteral("Title"),
-                                 k.same({bold ? 72. : pixel || draft ? 46. : bent ? 48. : 56., head, black, Stance::ToLeft, .95, bold ? -2.4 : pixel || draft ? -1.4 : -1.4}), 2);
-        Element s = Maker::place(QStringLiteral("subTitle"), 1, k.box(left, y + (bold ? 246 : 146), w, 60), QStringLiteral("Subtitle"), k.same({19, {}, grey, Stance::ToLeft, 1.15}));
+                                 k.same({bold ? 72. : pixel || draft ? 46. : wide_ ? 48. : 56., head, wash ? lit : black, Stance::ToLeft, .95, bold ? -2.4 : serif ? -.4 : -1.4}), 2);
+        Element s = Maker::place(QStringLiteral("subTitle"), 1, k.box(left, y + (bold ? 246 : 146), w, 60), QStringLiteral("Subtitle"), k.same({19, {}, wash ? dim : grey, Stance::ToLeft, 1.15}));
         if (paper) {
             l->elements << Maker::rule(left * k.kx, 64 * k.ky, (left + wide) * k.kx, 64 * k.ky, faint)
                         << Maker::rule(left * k.kx, 476 * k.ky, (left + wide) * k.kx, 476 * k.ky, faint);
-        } else if (bent) {
-            l->grounded = true;
-            l->ground.kind = Fill::Picture;
-            l->ground.media = signal(dark, .75, .47, 46, 1);
+        } else if (wash) {
+            colour(l, 40);
         } else if (pixel) {
             l->grounded = true;
             l->ground.kind = Fill::Picture;
@@ -366,21 +384,19 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
     l->master = draft;
     {
         const bool turn = paper || bold || plain;                       // the page the other way round
-        const Ink on = turn ? Ink::of(Bg1) : black, soft = turn ? Ink::of(Bg1).withAlpha(.6f) : grey;
+        const Ink on = turn ? Ink::of(Bg1) : wash ? lit : black, soft = turn ? Ink::of(Bg1).withAlpha(.6f) : wash ? dim : grey;
         if (turn) {
             l->grounded = true;
             l->ground = Fill::of(black);
-        } else if (bent) {
-            l->grounded = true;
-            l->ground.kind = Fill::Picture;
-            l->ground.media = signal(dark, .5, .8, 0, .9);
+        } else if (wash) {
+            colour(l, 140);
         } else if (pixel) {
             l->grounded = true;
             l->ground.kind = Fill::Picture;
             l->ground.media = squares(false, 1, .75, 1.05);
         }
         const double w = pixel ? 560 : 720;
-        l->elements << Maker::place(QStringLiteral("title"), 0, k.box(left, 190, w, 90), QStringLiteral("Section"), k.same({bold ? 58. : pixel || draft ? 40. : 46., head, on, Stance::ToLeft, .95, -1.1}), 2)
+        l->elements << Maker::place(QStringLiteral("title"), 0, k.box(left, 190, w, 90), QStringLiteral("Section"), k.same({bold ? 58. : pixel || draft || wide_ ? 40. : 46., head, on, Stance::ToLeft, .95, serif ? -.3 : -1.1}), 2)
                     << Maker::place(QStringLiteral("body"), 1, k.box(left, draft || ink ? 306 : 292, w, 60), QStringLiteral("What it is about"), k.same({18, {}, soft, Stance::ToLeft, 1.15}));
         if (paper || plain)
             l->elements << Maker::rule(left * k.kx, 64 * k.ky, (left + 40) * k.kx, 64 * k.ky, on, 1.5);
@@ -419,32 +435,27 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
         q.words.l = q.words.t = q.words.r = q.words.b = 0;
         Look big;
         big.set = Look::Font | Look::Size | Look::Colour;
-        big.font = bold ? QStringLiteral("Inter ExtraBold") : QStringLiteral("Inter");
+        big.font = bold ? QStringLiteral("Inter ExtraBold") : serif ? m.headFont : QStringLiteral("Inter");
         big.size = float(110 * k.kf);
-        big.ink = bold || pixel ? black : Ink::of(Tx1).withAlpha(.22f);
+        big.ink = tinted ? point : bold || pixel ? black : Ink::of(Tx1).withAlpha(.22f);
         q.words.insert(0, marks, &big);
         l->elements << q
-                    << Maker::place(QStringLiteral("body"), 13, k.box(left, 150, 780, 210), QStringLiteral("What somebody said"), k.same({bold ? 40. : 34., head, black, Stance::ToLeft, 1.12, -.6}), 1)
+                    << Maker::place(QStringLiteral("body"), 13, k.box(left, 150, 780, 210), QStringLiteral("What somebody said"), k.same({bold ? 40. : wide_ ? 30. : 34., head, black, Stance::ToLeft, 1.12, serif ? 0 : -.6}), 1)
                     << Maker::place(QStringLiteral("body"), 14, k.box(left, 384, 780, 40), QStringLiteral("Who said it"), k.same({15, {}, grey}));
         if (!plain)
-            l->elements << Maker::rule(left * k.kx, 374 * k.ky, (left + 40) * k.kx, 374 * k.ky, black, 1);
+            l->elements << Maker::rule(left * k.kx, 374 * k.ky, (left + 40) * k.kx, 374 * k.ky, point, 1);
     }
 
     l = add(m, "Big number", "");
     l->master = draft;
     {
         const bool turn = bold;
-        const Ink on = turn ? Ink::of(Bg1) : black, soft = turn ? Ink::of(Bg1).withAlpha(.65f) : grey;
+        const Ink on = turn ? Ink::of(Bg1) : point, soft = turn ? Ink::of(Bg1).withAlpha(.65f) : grey;
         if (turn) {
             l->grounded = true;
             l->ground = Fill::of(black);
         }
-        if (bent) {
-            l->grounded = true;
-            l->ground.kind = Fill::Picture;
-            l->ground.media = signal(dark, .5, .5, 0, 0);
-        }
-        Levels number = k.same({bold ? 190. : 176., pixel || draft ? QStringLiteral("JetBrains Mono") : bold ? QStringLiteral("Inter ExtraBold") : QStringLiteral("Inter ExtraLight"), on, Stance::ToLeft, .9, -7});
+        Levels number = k.same({bold ? 190. : 176., pixel || draft ? QStringLiteral("JetBrains Mono") : bold ? QStringLiteral("Inter ExtraBold") : wide_ || serif ? m.headFont : QStringLiteral("Inter ExtraLight"), on, Stance::ToLeft, .9, serif ? -3. : -7.});
         l->elements << Maker::place(QStringLiteral("body"), 13, k.box(left - 6, 110, wide + 6, 210), QStringLiteral("42"), number, 2)
                     << Maker::place(QStringLiteral("body"), 14, k.box(left, 340, 560, 90), QStringLiteral("What the number means"), k.same({20, {}, soft, Stance::ToLeft, 1.2}));
     }
@@ -458,20 +469,18 @@ static MasterP madeTheme(const QString &wanted, const QSizeF &size)
     l->master = draft;
     {
         const bool turn = bold || paper;
-        const Ink on = turn ? Ink::of(Bg1) : black, soft = turn ? Ink::of(Bg1).withAlpha(.6f) : grey;
-        l->grounded = turn || bent || pixel;
+        const Ink on = turn ? Ink::of(Bg1) : wash ? lit : black, soft = turn ? Ink::of(Bg1).withAlpha(.6f) : wash ? dim : grey;
+        l->grounded = turn || pixel;
         if (turn)
             l->ground = Fill::of(black);
-        if (bent) {
-            l->ground.kind = Fill::Picture;
-            l->ground.media = signal(dark, .5, .31, 40, 1);
-        }
+        if (wash)
+            colour(l, 40);
         if (pixel) {
             l->ground.kind = Fill::Picture;
             l->ground.media = squares(false, 0, .4, .9);
         }
-        const double y = pixel ? 150 : bent ? 290 : 202;
-        l->elements << Maker::place(QStringLiteral("ctrTitle"), 0, k.box(130, y, 700, 70), QStringLiteral("Thank you"), k.same({bold ? 48. : pixel || draft ? 34. : 40., head, on, Stance::Centre, 1, -1}), 1)
+        const double y = pixel ? 150 : 202;
+        l->elements << Maker::place(QStringLiteral("ctrTitle"), 0, k.box(130, y, 700, 70), QStringLiteral("Thank you"), k.same({bold ? 48. : pixel || draft || wide_ ? 34. : 40., head, on, Stance::Centre, 1, serif ? -.2 : -1.}), 1)
                     << Maker::place(QStringLiteral("subTitle"), 1, k.box(130, y + 78, 700, 50), QStringLiteral("Where to find you"), k.same({16, {}, soft, Stance::Centre, 1.2}));
     }
 

@@ -44,7 +44,7 @@ meaning anywhere: what needs attention is printed white on black.
 | ![Applications](docs/img/launcher.png) | ![Tools](docs/img/tools.png) |
 | Applications: what the machine has installed, read from its own desktop entries. | Tools: the security kit, grouped by the phase of an attack. |
 | ![Settings](docs/img/settings.png) | ![Taskbar](docs/img/taskbar.png) |
-| Thirteen sections down the side, and every control acts on something. | The bar goes on any edge. Bottom by default. |
+| Fourteen sections down the side, a search over all of them, and every control acts on something. | The bar goes on any edge. Bottom by default. |
 | ![Windows](docs/img/windows.png) | ![Dock](docs/img/dock.png) |
 | Every window has the same title bar and the same three buttons. | On the side it is a slim dock — a strip of icons, not a sideways taskbar. |
 
@@ -123,7 +123,10 @@ said before it is saved over.
 | ![Writer](docs/img/writer.png) | ![Sheet](docs/img/sheet.png) |
 | **Writer**: pages, styles, tables, footnotes and contents, with a report to begin with. `.docx`, Markdown, HTML and text; reads `.odt` and `.rtf`. | **Sheet**: three hundred functions, charts, filters and colours that depend on the value. `.xlsx`, `.csv` and `.tsv`. |
 | ![Slides](docs/img/slides.png) | ![The findings of a scan](docs/img/sheet-dark.png) |
-| **Slides**: eight themes, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`. | All three in the dark as well, and all three export PDF. |
+| **Slides**: thirteen templates, none of which carries a mark of ours, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`. | All three in the dark as well, and all three export PDF. |
+
+Thirty free font families come with the system, listed in their own letters and
+by kind, and any other that is installed joins them.
 
 ### Copy, paste and pictures of the screen
 
@@ -262,9 +265,20 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 Flash the ISO to a USB stick (Balena Etcher works; the image is isohybrid).
+Secure Boot can stay on: the image starts through Debian's signed loader, from
+the stick and once installed.
+
 The desktop opens by itself. The user is `symbiote` and has no password, so the
-lock screen opens on Enter. Set one with `passwd` and it asks for it from then
-on; it lasts past a restart if the stick has storage of its own.
+lock screen opens on Enter. Set one in Settings → Account and it asks for it
+from then on; it lasts past a restart if the stick has storage of its own.
+
+### Installing it
+
+**Install System**, in Applications, puts it on a disk, encrypted if you say so.
+An installed system asks who you are on a screen of its own, and Settings →
+Updates looks for what Debian has fixed and installs it. It looks when you press
+the button and never by itself: a machine that is used to look at networks
+should not talk on one without being asked.
 
 Kernel command line options, for when the defaults guess wrong:
 
@@ -274,7 +288,6 @@ Kernel command line options, for when the defaults guess wrong:
 | `symbiote.gl=hw` | Force hardware rendering |
 | `symbiote.scale=2` | Force the interface scale |
 | `symbiote.drm=card1` | Pick a specific GPU on a dual-GPU machine |
-| `symbiote.shell=electron` | Boot the old Electron shell |
 
 If the desktop does not appear, Ctrl+Alt+F2 gives a terminal. The logs are
 `/tmp/symbiote-session.log` (which GPU was chosen, at what scale) and
@@ -307,12 +320,15 @@ quietly evaporate are worse than settings that tell you they will.
   operator start and stop that one unit, and no other.
 - AppArmor profiles are enabled.
 - SSH is masked. There is no remote entry point.
-- polkit grants the operator NetworkManager, BlueZ, udisks2 and shutdown —
-  scoped to those, not a blanket yes. Without it the desktop could scan for
-  Wi-Fi networks and never join one, because greetd starts the session through
-  seatd rather than logind and polkit saw no active session.
-- Autologin is on and the live user has no password until you set one. This is
-  a live image for a laptop you carry, not a server.
+- polkit grants the operator NetworkManager, BlueZ, mounting and ejecting
+  drives, installing Debian's updates, and shutdown — action by action, not a
+  blanket yes. Without it the desktop could scan for Wi-Fi networks and never
+  join one, because greetd starts the session through seatd rather than logind
+  and polkit saw no active session.
+- Wi-Fi uses a private address for each network, made up and not the card's own,
+  and does not send the machine's name. Each network has a switch for it.
+- Live, the desktop opens by itself and the user has no password until you set
+  one. Installed, the desktop and the text consoles ask for the one you chose.
 
 ## Known gaps
 

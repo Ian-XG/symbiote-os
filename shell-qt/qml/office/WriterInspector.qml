@@ -69,11 +69,9 @@ Item {
                 Line {}
                 Pair {
                     label: "Font"
-                    HudDropdown {
+                    FontPicker {
                         anchors.right: parent.right; width: 142
-                        options: { var o = [], f = side.paper ? side.paper.fonts() : []; for (var i = 0; i < f.length; i++) o.push({ v: f[i], t: f[i] }); return o }
                         current: side.h.font || ""
-                        placeholder: side.h.font || "—"
                         onPicked: function (v) { side.paper.act("font", v) }
                     }
                 }

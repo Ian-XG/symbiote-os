@@ -2013,14 +2013,3 @@ void Paper::count()
     }
 }
 
-QStringList Paper::fonts() const
-{
-    static const QStringList all = [] {
-        QStringList out;
-        for (const QString &f : QFontDatabase::families())
-            if (!QFontDatabase::isPrivateFamily(f))
-                out << f;
-        return out;
-    }();
-    return all;
-}

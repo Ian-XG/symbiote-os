@@ -111,6 +111,7 @@ Item {
                 }
             }
             Line {}
+            FontPicker { width: root.inner; current: root.look.font || "Inter"; onPicked: function (v) { root.set("font", v) } }
             Head { text: "Number" }
             HudDropdown {
                 id: format

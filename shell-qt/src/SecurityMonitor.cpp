@@ -11,6 +11,8 @@
 #include <QTextStream>
 #include <QDateTime>
 #include <QRegularExpression>
+#include <QSet>
+#include <QStorageInfo>
 
 namespace {
 
@@ -78,9 +80,10 @@ QVariantMap SecurityMonitor::medium()
             total += n;
     }
 
+    // Only SCSI and USB disks keep this count. A machine with none of them has
+    // no such check, rather than one that never answers.
     if (!sawCounter)
-        return row(QStringLiteral("Boot medium"), QStringLiteral("Not reported"),
-                   QStringLiteral("idle"));
+        return {};
 
     /* Baselined at first sample. What matters is not how many errors a device
        has ever logged, but whether it is logging them now: a stick that is
@@ -88,16 +91,16 @@ QVariantMap SecurityMonitor::medium()
        stopped is fine. */
     if (m_mediumBaseline < 0) {
         m_mediumBaseline = total;
-        return row(QStringLiteral("Boot medium"), QStringLiteral("Healthy"),
+        return row(QStringLiteral("Disk reads"), QStringLiteral("Healthy"),
                    QStringLiteral("ok"));
     }
 
     const qint64 since = total - m_mediumBaseline;
     if (since <= 0)
-        return row(QStringLiteral("Boot medium"), QStringLiteral("Healthy"),
+        return row(QStringLiteral("Disk reads"), QStringLiteral("Healthy"),
                    QStringLiteral("ok"));
 
-    return row(QStringLiteral("Boot medium"),
+    return row(QStringLiteral("Disk reads"),
                QStringLiteral("%1 read errors").arg(since),
                QStringLiteral("critical"));
 }
@@ -186,17 +189,39 @@ QVariantMap SecurityMonitor::vpn()
     return row("VPN", "Not connected", "idle");
 }
 
+/* Whether this device, or anything it is made of, is encrypted. The names are
+ * the kernel's: dm-0, sda3. */
+static bool encrypted(const QString &name, int depth = 0)
+{
+    if (name.isEmpty() || depth > 6)
+        return false;
+    const QString at = QStringLiteral("/sys/class/block/") + name;
+    QFile f(at + QStringLiteral("/dm/uuid"));
+    if (f.open(QIODevice::ReadOnly) && f.readAll().startsWith("CRYPT-"))
+        return true;
+    const QStringList under = QDir(at + QStringLiteral("/slaves")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    for (const QString &u : under)
+        if (encrypted(u, depth + 1))
+            return true;
+    return false;
+}
+
+/* The disk this person's files are on. Any encrypted device used to do, so
+ * opening somebody's encrypted stick, or installing onto another disk, turned
+ * this on for a system that keeps everything in the clear. */
 QVariantMap SecurityMonitor::encryption()
 {
-    QDir blocks(QStringLiteral("/sys/block"));
-    for (const QString &b : blocks.entryList(QStringList{"dm-*"}, QDir::Dirs)) {
-        QFile f(blocks.filePath(b) + "/dm/uuid");
-        if (f.open(QIODevice::ReadOnly)
-            && QString::fromUtf8(f.readAll()).startsWith("CRYPT-"))
-            return row("Disk encryption", "On (LUKS)", "ok");
-    }
-    // A live image runs from squashfs; there is nothing to encrypt yet.
-    return row("Disk encryption", "Off", "idle");
+    const auto kernelName = [](const QByteArray &device) {
+        return QFileInfo(QFileInfo(QString::fromUtf8(device)).canonicalFilePath()).fileName();
+    };
+    const QStorageInfo home(QDir::homePath());
+    bool on = encrypted(kernelName(home.device()));
+    // Live, the files are in memory, or on the partition that keeps them.
+    if (!on && !home.device().startsWith("/dev/"))
+        for (const QStorageInfo &v : QStorageInfo::mountedVolumes())
+            if (v.rootPath().startsWith(QLatin1String("/run/live/persistence/")) && encrypted(kernelName(v.device())))
+                on = true;
+    return on ? row("Disk encryption", "On (LUKS)", "ok") : row("Disk encryption", "Off", "idle");
 }
 
 /* How stale apt's package lists are, in days, or -1 when there are none.
@@ -357,32 +382,50 @@ QVariantMap SecurityMonitor::updates()
     return m_updateCache;
 }
 
+/* The ports something listens on that other machines can reach. Both families,
+ * and any address but this machine's own: a program that listens on "::" is
+ * on the network as much as one on 0.0.0.0, and many only do the first. */
 QVariantMap SecurityMonitor::ports()
 {
-    QFile f(QStringLiteral("/proc/net/tcp"));
-    if (!f.open(QIODevice::ReadOnly))
-        return row("Open ports", "Unknown", "idle");
-
-    int open = 0;
-    const QStringList lines = QString::fromUtf8(f.readAll()).split('\n');
-    for (int i = 1; i < lines.size(); ++i) {
-        const QStringList fields = lines[i].trimmed().split(QRegularExpression("\\s+"),
-                                                            Qt::SkipEmptyParts);
-        if (fields.size() < 4)
+    bool read = false;
+    QSet<int> open;
+    for (const char *table : {"/proc/net/tcp", "/proc/net/tcp6"}) {
+        QFile f(QString::fromLatin1(table));
+        if (!f.open(QIODevice::ReadOnly))
             continue;
-        if (fields[3] != QLatin1String("0A"))       // 0A = LISTEN
-            continue;
-        if (fields[1].section(':', 0, 0) == QLatin1String("00000000"))
-            ++open;                                  // bound to all interfaces
+        read = true;
+        const QList<QByteArray> lines = f.readAll().split('\n');
+        for (int i = 1; i < lines.size(); ++i) {
+            const QList<QByteArray> fields = lines[i].simplified().split(' ');
+            if (fields.size() < 4 || fields[3] != "0A")        // 0A = LISTEN
+                continue;
+            // Four bytes at a time, each group back to front: 0100007F is 127.0.0.1.
+            const QByteArray at = fields[1].left(fields[1].indexOf(':'));
+            if (at == "00000000000000000000000001000000"
+                || (at.size() == 8 || at.startsWith("0000000000000000FFFF0000") ? at.endsWith("7F") : false))
+                continue;
+            open.insert(fields[1].mid(at.size() + 1).toInt(nullptr, 16));
+        }
     }
-    return open == 0 ? row("Open ports", "None exposed", "ok")
-                     : row("Open ports", QString("%1 listening").arg(open), "attention");
+    if (!read)
+        return row("Open ports", "Unknown", "idle");
+    if (open.isEmpty())
+        return row("Open ports", "None exposed", "ok");
+    QList<int> all(open.cbegin(), open.cend());
+    std::sort(all.begin(), all.end());
+    QStringList names;
+    for (int i = 0; i < qMin<int>(3, all.size()); ++i)
+        names << QString::number(all[i]);
+    return row("Open ports", names.join(QStringLiteral(", ")) + (all.size() > 3 ? QStringLiteral(" +%1").arg(all.size() - 3) : QString()),
+               "attention");
 }
 
 void SecurityMonitor::sample()
 {
     m_rows = QVariantList{ firewall(), apparmor(), vpn(), encryption(),
-                           updates(), ports(), medium() };
+                           updates(), ports() };
+    if (const QVariantMap m = medium(); !m.isEmpty())
+        m_rows << m;
     emit changed();
 }
 

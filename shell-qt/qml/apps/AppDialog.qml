@@ -41,7 +41,8 @@ FocusScope {
     }
     function enter() {
         var b = q.buttons || []
-        if (b.length && !b[b.length - 1].hold) answer(b[b.length - 1].a)
+        if (!b.length) answer("")
+        else if (!b[b.length - 1].hold) answer(b[b.length - 1].a)
     }
 
     Rectangle {

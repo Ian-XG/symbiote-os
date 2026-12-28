@@ -31,7 +31,7 @@ AppWindow {
     // ── the file ───────────────────────────────────────────────
     function load(path) {
         var no = file.load(path)
-        if (no) return ask({ title: "It could not be opened", text: no, buttons: [{ t: "All right", a: "y", solid: true }] })
+        if (no) return ask({ title: "It could not be opened", text: no })
         chooser.mode = ""
         canvas.zoom = 0
         canvas.forceActiveFocus()
