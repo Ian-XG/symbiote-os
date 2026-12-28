@@ -1,3 +1,4 @@
+#include "../Awake.h"
 #include "Capture.h"
 #include "../office/Book.h"
 #include "../office/Deck.h"
@@ -83,12 +84,20 @@ public:
     }
     Q_INVOKABLE void say(const QString &text) { shell(QStringLiteral("say:") + text); }
     Q_INVOKABLE void complain(const QString &text) { qWarning("%s", qPrintable(text)); shell(QStringLiteral("fail:") + text); }
+    /** While `on`, the screen neither locks nor goes dark by itself. */
+    Q_INVOKABLE void stayAwake(bool on, const QString &why)
+    {
+        if (on) m_awake.hold(why); else m_awake.release();
+    }
     /** What is on the window now, for the glass of a menu to bend. */
     Q_INVOKABLE void photograph(QQuickWindow *w)
     {
         if (w && Photos::one())
             Photos::one()->setDesk(w->grabWindow());
     }
+
+private:
+    Awake m_awake{QStringLiteral("Symbiote OS")};
 };
 
 } // namespace

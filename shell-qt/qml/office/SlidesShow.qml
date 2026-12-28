@@ -9,6 +9,7 @@ Item {
     id: root
     property var deck
     property bool running: false
+    onRunningChanged: Host.stayAwake(running, "A presentation is being shown")
     property int at: 0
     property int before: -1
     property real t: 1                      // of the way from `before` to `at`

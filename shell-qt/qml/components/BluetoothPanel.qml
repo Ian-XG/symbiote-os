@@ -156,6 +156,14 @@ Item {
         clip: true
         model: rows
         boundsBehavior: Flickable.StopAtBounds
+
+        /** Brings into sight what Tab has got to. */
+        function reveal(item) {
+            var at = item.mapToItem(contentItem, 0, 0).y
+            if (at < contentY) contentY = Math.max(originY, at - 8)
+            else if (at + item.height > contentY + height) contentY = at + item.height - height + 8
+        }
+
         interactive: contentHeight > height
 
         displaced: Transition {
@@ -221,6 +229,14 @@ Item {
         Item {
             width: parent.width
             height: Math.max(38, words.height + 12)
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus) list.reveal(this)
+            Keys.onReturnPressed: root.press(row.dev)
+            Keys.onSpacePressed: root.press(row.dev)
+            Keys.onRightPressed: if (row.dev.paired) root.opened = row.path
+            Keys.onLeftPressed: if (row.open) root.opened = ""
+            Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: if (!info.hovered) root.press(row.dev) }
             TapHandler { acceptedButtons: Qt.RightButton
@@ -229,6 +245,8 @@ Item {
                 anchors { fill: parent; topMargin: 1; bottomMargin: 1; leftMargin: -8; rightMargin: -8 }
                 radius: 10
                 color: row.open ? Theme.tint(0.04) : over.hovered ? Theme.tint(0.06) : "transparent"
+                border.width: parent.activeFocus ? 1 : 0
+                border.color: Theme.accent
                 Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
             }
             GlyphIcon {

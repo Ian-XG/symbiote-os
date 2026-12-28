@@ -69,7 +69,12 @@ chmod 700 /run/user/0
 # just a string. Verified by running Calamares with it: the window comes up as
 # "Symbiote OS Installer", the welcome page in English, "American English"
 # selected in the language box.
-exec env \
+#
+# Closing the lid half way through would leave a disk that starts nothing, and
+# the screen going dark looks like that is what happened.
+HOLD="systemd-inhibit --what=idle:sleep:handle-lid-switch --mode=block --who=Installer --why=Installing"
+$HOLD true 2>/dev/null || HOLD=""
+exec $HOLD env \
 	XDG_RUNTIME_DIR=/run/user/0 \
 	WAYLAND_DISPLAY="$sock" \
 	QT_QPA_PLATFORM=wayland \

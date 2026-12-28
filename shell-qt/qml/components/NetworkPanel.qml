@@ -199,6 +199,7 @@ Item {
         Item {
             width: parent.width
             height: root.online && root.details ? facts.height + 14 : 0
+            visible: height > 0
             clip: true
             Behavior on height { NumberAnimation { duration: Prefs.dur(Theme.durFast); easing.type: Theme.easeOut } }
             Column {
@@ -317,6 +318,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
 
+        /** Brings into sight what Tab has got to. */
+        function reveal(item) {
+            var at = item.mapToItem(contentItem, 0, 0).y
+            if (at < contentY) contentY = Math.max(originY, at - 8)
+            else if (at + item.height > contentY + height) contentY = at + item.height - height + 8
+        }
+
         displaced: Transition {
             NumberAnimation { properties: "y"; duration: Prefs.dur(Theme.durFast); easing.type: Theme.easeOut }
         }
@@ -413,6 +421,14 @@ Item {
         Item {
             width: parent.width
             height: 38
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus) list.reveal(this)
+            Keys.onReturnPressed: root.press(row.net)
+            Keys.onSpacePressed: root.press(row.net)
+            Keys.onRightPressed: if (!row.open) root.toggle(row.ssid)
+            Keys.onLeftPressed: if (row.open) root.toggle(row.ssid)
+            Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: if (!info.hovered) root.press(row.net) }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.toggle(row.ssid) }
@@ -420,6 +436,8 @@ Item {
                 anchors { fill: parent; topMargin: 1; bottomMargin: 1; leftMargin: -8; rightMargin: -8 }
                 radius: 10
                 color: row.open ? Theme.tint(0.04) : over.hovered ? Theme.tint(0.06) : "transparent"
+                border.width: parent.activeFocus ? 1 : 0
+                border.color: Theme.accent
                 Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
             }
             SignalIcon {
@@ -639,12 +657,18 @@ Item {
         Item {
             width: parent.width
             height: 38
+            activeFocusOnTab: true
+            onActiveFocusChanged: if (activeFocus) list.reveal(this)
+            Keys.onReturnPressed: root.toggle(" hidden")
+            Keys.onSpacePressed: root.toggle(" hidden")
             HoverHandler { id: hiddenOver; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.toggle(" hidden") }
             Rectangle {
                 anchors { fill: parent; topMargin: 1; bottomMargin: 1; leftMargin: -8; rightMargin: -8 }
                 radius: 10
                 color: hidden.open ? Theme.tint(0.04) : hiddenOver.hovered ? Theme.tint(0.06) : "transparent"
+                border.width: parent.activeFocus ? 1 : 0
+                border.color: Theme.accent
             }
             Words { x: 34; anchors.verticalCenter: parent.verticalCenter
                     font.pixelSize: Theme.sizeSm; text: "Other…" }

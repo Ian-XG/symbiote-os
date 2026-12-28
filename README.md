@@ -332,6 +332,9 @@ quietly evaporate are worse than settings that tell you they will.
 
 ## Known gaps
 
+What is left, and what has been seen to work and where, is in
+[docs/plan.md](docs/plan.md).
+
 - APFS-formatted drives cannot be read. exFAT and NTFS work.
 - Some built-in Bluetooth radios need a firmware blob that Debian cannot
   redistribute; a USB dongle works without it.

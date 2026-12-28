@@ -1538,7 +1538,7 @@ Item {
 
                 SettingGroup {
                     title: "This boot"
-                    note: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
+                    note: Security.okCount + " of " + Security.rows.length + " ok"
 
                     /* States what is actually true of this boot rather than
                        assuming. Settings that quietly evaporate on reboot are

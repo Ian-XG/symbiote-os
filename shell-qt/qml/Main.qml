@@ -170,13 +170,19 @@ Window {
 
         Shortcut { sequences: ["Escape"]; onActivated: win.settingsOpen = false }
     }
-    onLauncherOpenChanged: if (launcherOpen) lift()
-    onWifiOpenChanged: if (wifiOpen) lift()
-    onPowerOpenChanged: if (powerOpen) lift()
-    onMediaOpenChanged: if (mediaOpen) lift()
-    onBtOpenChanged: if (btOpen) lift()
-    onDropOpenChanged: if (dropOpen) lift()
-    onClipOpenChanged: if (clipOpen) lift()
+    /** One of these at a time: opened by a key, two used to lie on each other. */
+    function alone(which) {
+        var all = ["launcherOpen", "wifiOpen", "powerOpen", "mediaOpen", "btOpen", "dropOpen", "clipOpen"]
+        for (var i = 0; i < all.length; i++) if (all[i] !== which && win[all[i]]) win[all[i]] = false
+        lift()
+    }
+    onLauncherOpenChanged: if (launcherOpen) alone("launcherOpen")
+    onWifiOpenChanged: if (wifiOpen) alone("wifiOpen")
+    onPowerOpenChanged: if (powerOpen) alone("powerOpen")
+    onMediaOpenChanged: if (mediaOpen) alone("mediaOpen")
+    onBtOpenChanged: if (btOpen) alone("btOpen")
+    onDropOpenChanged: if (dropOpen) alone("dropOpen")
+    onClipOpenChanged: if (clipOpen) alone("clipOpen")
     readonly property bool frontNeeded: menuUp
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
 
@@ -897,9 +903,7 @@ Window {
             Panel {
                 width: parent.width
                 title: "Security"
-                // "1 checks ok" read as unfinished, which is a bad look on a
-                // panel whose whole job is being trusted.
-                code: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
+                code: Security.okCount + " of " + Security.rows.length + " ok"
                 /* The mark by the title is the only thing on the rail that says
                    "look here", and it was hardcoded on two panels and off on
                    the other two -- decoration where a signal was implied. It
@@ -1050,7 +1054,6 @@ Window {
         target: Drop
         // Somebody is at the door, or the file manager has something to send.
         function onWanted() {
-            win.launcherOpen = win.wifiOpen = win.mediaOpen = win.btOpen = false
             win.dropOpen = true
         }
         function onFailed(message) { win.notify(message, true) }
