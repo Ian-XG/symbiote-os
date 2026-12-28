@@ -20,6 +20,8 @@ public:
     explicit SecurityMonitor(QObject *parent = nullptr);
     QVariantList rows() const { return m_rows; }
     int okCount() const;
+    /** Ask apt again at the next look. */
+    void forgetUpdates() { m_updateCheckedAt = 0; }
 
 signals:
     void changed();

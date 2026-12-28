@@ -1,0 +1,133 @@
+#!/bin/bash
+# Looks for updates and installs them, for Settings. Run as root by
+# symbiote-update@check.service and symbiote-update@install.service.
+#
+# What it is doing is written to a folder anybody may read:
+#   state   one "name=value" a line
+#   list    one update a line: name, version here, version there, security|-
+# Nothing runs this on its own. A machine that is used to look at networks
+# should not talk on one without being asked.
+set -o pipefail
+
+DIR=${SYMBIOTE_UPDATE_DIR:-/run/symbiote-update}
+APT="${SYMBIOTE_APT:-apt-get}"
+RELEASES=https://api.github.com/repos/Ian-XG/symbiote-os/releases/latest
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 NEEDRESTART_MODE=a
+mkdir -p "$DIR"
+LOG=$DIR/log
+
+declare -A S
+# What the last run found is kept: installing does not forget what was counted.
+while IFS='=' read -r k v; do [[ $k =~ ^[a-z]+$ ]] && S[$k]=$v; done < <(cat "$DIR/state" 2>/dev/null)
+
+put() {
+	local k
+	while [ $# -gt 1 ]; do S[$1]=${2//$'\n'/ }; shift 2; done
+	for k in "${!S[@]}"; do printf '%s=%s\n' "$k" "${S[$k]}"; done > "$DIR/state.new"
+	chmod 644 "$DIR/state.new"
+	mv "$DIR/state.new" "$DIR/state"
+}
+
+# The last thing apt complained of, in one line.
+why() {
+	local said
+	said=$(grep -E '^(E|Err|W):' "$LOG" | grep -v 'Some index files failed' | tail -n1 | sed -E 's/^[A-Za-z]+:[0-9]* ?//')
+	case "$said" in
+		*"Temporary failure resolving"*|*"Could not resolve"*|*"Could not connect"*|*"Network is unreachable"*)
+			said="There is no way to the internet." ;;
+		*"free space"*) said="There is not enough room on the disk." ;;
+		*"Could not get lock"*|*"Unable to lock"*|*"Unable to acquire"*)
+			said="Something else is installing packages. Try again when it is done." ;;
+	esac
+	printf '%s' "${said:-It stopped without saying why.}"
+}
+
+fail() {
+	put state failed error "$1" step "" percent 0
+	exit 1
+}
+
+# "Inst name [here] (there origin, origin [arch])"
+look() {
+	$APT -s -o Debug::NoLocking=1 --with-new-pkgs upgrade 2>>"$LOG" > "$DIR/plan" || return 1
+	awk '/^Inst / {
+		name = $2; here = "-"; rest = $0
+		if ($3 ~ /^\[/) { here = $3; gsub(/[\[\]]/, "", here) }
+		match(rest, /\([^ ]+/); there = substr(rest, RSTART + 1, RLENGTH - 1)
+		print name, here, there, (rest ~ /[Ss]ecurity/ ? "security" : "-")
+	}' "$DIR/plan" > "$DIR/list"
+	rm -f "$DIR/plan"
+	chmod 644 "$DIR/list"
+	local bytes
+	bytes=$($APT --print-uris -qq -o Debug::NoLocking=1 --with-new-pkgs upgrade 2>/dev/null \
+		| awk '$3 ~ /^[0-9]+$/ { n += $3 } END { printf "%d", n }')
+	put count "$(wc -l < "$DIR/list")" security "$(grep -c ' security$' "$DIR/list")" bytes "${bytes:-0}"
+}
+
+# Lines like "dlstatus:3:41.2:Retrieving file 3 of 8" from apt, on its own pipe.
+follow() {
+	local kind what part text now last=-1
+	while IFS=: read -r kind what part text; do
+		part=${part%%.*}
+		[[ $part =~ ^[0-9]+$ ]] || continue
+		case "$kind" in
+			dlstatus) now=$((part * 4 / 10)); text=Downloading ;;
+			pmstatus) now=$((40 + part * 6 / 10)); text="Installing $what" ;;
+			*) continue ;;
+		esac
+		[ "$now" -gt "$last" ] || continue
+		last=$now
+		put percent "$now" step "$text"
+	done
+}
+
+live() { grep -qw boot=live "${SYMBIOTE_CMDLINE:-/proc/cmdline}"; }
+
+case "$1" in
+check)
+	: > "$LOG"
+	put state checking error "" step "Reading what there is" percent 0
+	# Without this apt says all went well when nothing could be reached.
+	$APT -o APT::Update::Error-Mode=any update >>"$LOG" 2>&1 || fail "$(why)"
+	put step "Comparing"
+	look || fail "$(why)"
+	new=$(curl -fsS --max-time 15 -H 'User-Agent: symbiote-update' "$RELEASES" 2>/dev/null \
+		| sed -nE 's/.*"tag_name": *"v?([0-9]+(\.[0-9]+)*)".*/\1/p' | head -n1)
+	put state ready step "" checked "$(date +%s)" release "$new"
+	;;
+install)
+	live && fail "This is the live system. Updates would go to memory and be gone at the next start."
+	: > "$LOG"
+	put state installing error "" step "Getting ready" percent 0
+	# If the last one was cut short, what it left half done comes first.
+	dpkg --configure -a >>"$LOG" 2>&1
+	systemd-inhibit --what=shutdown:sleep:idle --mode=block --who="Symbiote OS" \
+		--why="Updates are being installed" \
+		$APT -y --with-new-pkgs -o APT::Status-Fd=3 \
+			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+			-o DPkg::Lock::Timeout=60 upgrade 3> >(follow) >>"$LOG" 2>&1
+	ok=$?
+	# The last lines of progress may still be on their way.
+	wait $! 2>/dev/null
+	[ $ok = 0 ] || fail "$(why)"
+	# These run until the machine is started again, whatever is on the disk.
+	restart=no
+	grep -qE '^(linux-image|libc6|systemd|dbus|libwayland|labwc|libwlroots|greetd|seatd|qt6-|libqt6|libgl|libegl|mesa|intel-microcode|amd64-microcode|firmware-)' \
+		<(cut -d' ' -f1 "$DIR/list") && restart=yes
+	[ "$restart" = yes ] || restart=${S[restart]:-no}
+	# The packages that were fetched have done their work.
+	$APT clean >>"$LOG" 2>&1
+	was=${S[count]:-0}
+	look
+	put state done step "" percent 100 installed "$was" restart "$restart"
+	;;
+ended)
+	case "${S[state]}" in
+		checking|installing) fail "It was stopped before it was done. Try again to go on from there." ;;
+	esac
+	;;
+*)
+	echo "usage: symbiote-update check|install" >&2
+	exit 2
+	;;
+esac

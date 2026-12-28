@@ -26,6 +26,8 @@
 #include "Lens.h"
 #include "DisplayService.h"
 #include "RegionService.h"
+#include "UpdateService.h"
+#include "AccountService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
 #include "VpnService.h"
@@ -133,11 +135,19 @@ int main(int argc, char *argv[])
     DisplayService displays;
     TimeService timeService;
     RegionService region;
+    UpdateService updates;
+    AccountService account;
     NotificationService notifications;
     VpnService vpn;
     PowerService power;
     AppLauncher apps;
     PowerActions powerActions;
+    // What the security panel says about updates is ten minutes old at most;
+    // after looking, or installing, it is wrong straight away.
+    QObject::connect(&updates, &UpdateService::changed, &security, [&] {
+        if (!updates.busy())
+            security.forgetUpdates();
+    });
     PrefsStore prefsStore;
     ToplevelManager toplevels;
     MediaService media;
@@ -164,6 +174,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Displays"), &displays);
     ctx->setContextProperty(QStringLiteral("Clock"), &timeService);
     ctx->setContextProperty(QStringLiteral("Region"), &region);
+    ctx->setContextProperty(QStringLiteral("Updates"), &updates);
+    ctx->setContextProperty(QStringLiteral("Account"), &account);
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);
     ctx->setContextProperty(QStringLiteral("Power"), &power);

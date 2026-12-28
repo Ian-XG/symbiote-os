@@ -1,5 +1,7 @@
-/* The parts of the apps that can be wrong quietly: sums, what may be scanned,
-   what nmap said, and a text that has to come back as it was. */
+/* The parts that can be wrong quietly: sums, what may be scanned, what nmap
+   said, which version is newer, and why a password was refused. */
+#include "../src/AccountService.h"
+#include "../src/UpdateService.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
 
@@ -111,6 +113,22 @@ int main(int argc, char **argv)
     is(ports.value(0).toMap()["notes"].toString(), "x: <b>hi", "note");
     is(ports.value(1).toMap()["service"].toString(), "ssl/http", "tls");
     is(n.property("summary").toString(), "1 of 2 answered. Took 1.23 s", "summary");
+
+    const auto newer = [&](const char *a, const char *b, bool want) {
+        is(UpdateService::newer(a, b) ? "yes" : "no", want ? "yes" : "no", QString("%1 after %2").arg(a, b));
+    };
+    newer("2.10", "2.9", true); newer("2.8", "2.7", true); newer("2.7", "2.7", false); newer("2.6", "2.7", false);
+    newer("2.7.0", "2.7", false); newer("3", "2.9", true); newer("2.7.1", "2.7", true); newer("", "2.7", false);
+
+    // As passwd says it, with its last line, which is the same for all of them.
+    const auto refused = [&](const char *said, const char *want) {
+        is(AccountService::plain(QString::fromUtf8(said) + "passwd: Authentication token manipulation error\npasswd: password unchanged\n"), want, said);
+    };
+    refused("Current password: ", "The current password is not right.");
+    refused("Current password: New password: Retype new password: You must choose a longer password.\n", "That is too short. Six characters is the least.");
+    refused("Current password: New password: Retype new password: The password has not been changed.\n", "That is the password you have now.");
+    refused("New password: Retype new password: Bad: new password is too simple\n", "That is too easy to guess, or too close to the one you have now.");
+    is(AccountService::plain("no idea"), "The password was not changed.", "anything else");
 
     std::printf("%d checks, %d failed\n", tried, bad);
     return bad ? 1 : 0;

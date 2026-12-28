@@ -1172,7 +1172,7 @@ Window {
         x: Math.round((win.width + win.insetLeft - win.insetRight - width) / 2)
         y: Math.round((win.height + win.insetTop - win.insetBottom - height) / 2)
         width: Math.min(860 * win.s, win.width - 60)
-        height: Math.min(624 * win.s, win.height - 90)
+        height: Math.min(690 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
     }

@@ -1,0 +1,35 @@
+#!/bin/sh
+# What the installer runs in place of grub-install, inside the new system.
+#
+# With Secure Boot on, a machine starts what Microsoft signed: a small program
+# called shim, which starts what Debian signed. Debian's signed GRUB looks for
+# its settings in EFI/debian on the boot partition and nowhere else, so that is
+# the name it has to be installed under.
+#
+# Unless another Debian is there already, whose place that is. Then ours goes
+# under its own name, unsigned, and such a machine needs Secure Boot off.
+set -e
+
+case " $* " in
+	*" --target=x86_64-efi "*) ;;
+	*) exec grub-install "$@" ;;
+esac
+
+ESP=/boot/efi
+for a in "$@"; do
+	case "$a" in --efi-directory=*) ESP=${a#*=} ;; esac
+done
+
+if [ -e /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed ] \
+	&& [ -e /usr/lib/shim/shimx64.efi.signed ] \
+	&& { [ ! -e "$ESP/EFI/debian" ] || [ -e "$ESP/EFI/debian/symbiote" ]; }; then
+	grub-install --target=x86_64-efi --efi-directory="$ESP" \
+		--bootloader-id=debian --uefi-secure-boot --force-extra-removable --force
+	: > "$ESP/EFI/debian/symbiote"
+	# When GRUB is updated it takes the folder from here. The name in the menu
+	# is in grub.d/symbiote.cfg.
+	sed -i "s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR='Debian'/" /etc/default/grub
+else
+	echo "symbiote-grub-install: installing without Secure Boot" >&2
+	grub-install "$@" --no-uefi-secure-boot --force-extra-removable
+fi

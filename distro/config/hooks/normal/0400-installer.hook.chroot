@@ -39,6 +39,17 @@ PACKAGES=/etc/calamares/modules/packages.conf
 sed -i 's/^  - remove:/  - try_remove:/' "$PACKAGES"
 grep -q '^  - try_remove:' "$PACKAGES" || { echo "E: could not relax $PACKAGES" >&2; exit 1; }
 
+# GRUB goes in through symbiote-grub-install, which makes an installed system
+# start with Secure Boot on. It also writes the fallback in EFI/boot; the
+# installer's own way of doing that would put a GRUB there that the firmware
+# refuses.
+BOOT=/etc/calamares/modules/bootloader.conf
+sed -i 's|^grubInstall:.*|grubInstall: "/usr/share/calamares/helpers/symbiote-grub-install"|;
+	s|^installEFIFallback:.*|installEFIFallback: false|' "$BOOT"
+[ "$(grep -cE '^(grubInstall: .*symbiote-grub-install|installEFIFallback: false)' "$BOOT")" = 2 ] \
+	|| { echo "E: could not set $BOOT" >&2; exit 1; }
+chmod 755 /usr/share/calamares/helpers/symbiote-grub-install
+
 # The bootloader, for symbiote-prepare to install without the internet. Only
 # what the image lacks is fetched: a few megabytes.
 fetch() {
@@ -51,10 +62,12 @@ fetch() {
 	ls "$dir"
 }
 apt-get update
-fetch efi grub-efi efibootmgr
+fetch efi grub-efi efibootmgr shim-signed grub-efi-amd64-signed
 fetch bios grub-pc
 fetch luks cryptsetup-initramfs cryptsetup keyutils
 ls /usr/share/symbiote/install/efi/grub-efi-amd64_*.deb \
+	/usr/share/symbiote/install/efi/shim-signed_*.deb \
+	/usr/share/symbiote/install/efi/grub-efi-amd64-signed_*.deb \
 	/usr/share/symbiote/install/bios/grub-pc_*.deb \
 	/usr/share/symbiote/install/luks/cryptsetup-initramfs_*.deb
 command -v unsquashfs

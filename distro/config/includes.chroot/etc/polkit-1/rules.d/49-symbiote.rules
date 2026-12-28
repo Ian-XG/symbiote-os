@@ -73,5 +73,13 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 
+    /* Looking for updates and installing them, from Settings. What gets
+     * installed is what Debian signed; there is no saying which package. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && action.lookup("verb") === "start"
+        && /^symbiote-update@(check|install)\.service$/.test(action.lookup("unit") || "")) {
+        return polkit.Result.YES;
+    }
+
     return undefined;
 });

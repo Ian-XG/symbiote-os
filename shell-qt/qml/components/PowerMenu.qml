@@ -71,6 +71,20 @@ Item {
                 bottomPadding: 8
             }
 
+            // The system refuses to go down meanwhile; without this the buttons
+            // would do nothing and not say why.
+            Text {
+                visible: Updates.state === "installing"
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "Updates are being installed (" + Updates.percent
+                      + "%). Restarting and shutting down wait until that is done."
+                color: Theme.accent
+                font.family: Theme.face
+                font.pixelSize: Theme.sizeXs
+                bottomPadding: 8
+            }
+
             /* Lock is a plain press. It is the one entry here that costs
                nothing to get wrong, and making it slow would train people out
                of using it. */
@@ -87,11 +101,13 @@ Item {
             HudButton {
                 fill: true; hold: true
                 text: "Restart"
+                enabled: Updates.state !== "installing"
                 onClicked: { root.dismissed(); PowerActions.restart() }
             }
             HudButton {
                 fill: true; hold: true
                 text: "Shut down"
+                enabled: Updates.state !== "installing"
                 onClicked: { root.dismissed(); PowerActions.powerOff() }
             }
             HudButton {
