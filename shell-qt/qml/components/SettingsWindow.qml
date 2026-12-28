@@ -391,12 +391,12 @@ Item {
                 font.pixelSize: Theme.size2xs
             }
             StateTag {
-                text: Store.persistent() ? "Persistent" : "Live, not persistent"
+                text: !Medium.live ? "Installed" : Medium.persistent ? "Live, persistent" : "Live, not persistent"
                 /* Marked, not alarmed. Running from the USB without
                    persistence is the ordinary state of a live image, not a
                    fault. It is still worth saying: settings changed here do
                    not survive a reboot. */
-                state_: Store.persistent() ? "idle" : "attention"
+                state_: Medium.live && !Medium.persistent ? "attention" : "idle"
             }
         }
     }
@@ -1565,8 +1565,9 @@ Item {
                        assuming. Settings that quietly evaporate on reboot are
                        worse than settings that tell you they will. */
                     Notice {
-                        alert: !Store.persistent()
-                        text: Store.persistent()
+                        visible: Medium.live
+                        alert: !Medium.persistent
+                        text: Medium.persistent
                             ? "Persistent storage is active. Settings, pinned icons, saved Wi-Fi "
                               + "networks and files written to your home directory survive a reboot."
                             : "No persistent storage. Everything changed this session — settings, "
@@ -1604,7 +1605,7 @@ Item {
                             { k: "Shell", v: "Symbiote Shell (Qt)" },
                             { k: "Licence", v: "MIT OR GPL-3.0-or-later" },
                             { k: "Settings file", v: Store.path() },
-                            { k: "Persistence", v: Store.persistent()
+                            { k: "Persistence", v: !Medium.live ? "installed on this machine" : Medium.persistent
                                 ? "active" : "none — changes are lost on reboot" }
                         ]
 

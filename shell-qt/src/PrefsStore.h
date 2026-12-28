@@ -82,19 +82,6 @@ public:
     /** Where the file actually is, for the About panel to state plainly. */
     Q_INVOKABLE QString path() const { return m_settings.fileName(); }
 
-    /** True when the file survives a reboot, which on a live image it may not. */
-    Q_INVOKABLE bool persistent() const
-    {
-        // live-boot mounts the persistence overlay over /; if the config
-        // directory is on a tmpfs, nothing written here outlives the session.
-        QFile mounts(QStringLiteral("/proc/mounts"));
-        if (!mounts.open(QIODevice::ReadOnly | QIODevice::Text))
-            return false;
-        const QString all = QString::fromUtf8(mounts.readAll());
-        return all.contains(QLatin1String("/lib/live/mount/persistence"))
-               || all.contains(QLatin1String("persistence"));
-    }
-
 private:
     static QString configPath()
     {
