@@ -21,8 +21,9 @@ fi
 
 # Two steps of our own around the one that creates the account: see
 # symbiote-prepare and symbiote-finish.
-sed -i '/^- exec:/,/^- show:/ s/^  - users$/  - symbiote-prepare\n  - users\n  - symbiote-finish/' "$SETTINGS"
-[ "$(grep -c '^  - symbiote-' "$SETTINGS")" = 2 ] \
+sed -i -e '/^- exec:/,/^- show:/ s/^  - users$/  - shellprocess@prepare\n  - users\n  - shellprocess@finish/' \
+	-e 's/^sequence:$/instances:\n- id: prepare\n  module: shellprocess\n  config: shellprocess-prepare.conf\n- id: finish\n  module: shellprocess\n  config: shellprocess-finish.conf\n\n&/' "$SETTINGS"
+[ "$(grep -cE '^(  - shellprocess@(prepare|finish)|  config: shellprocess-(prepare|finish)\.conf|instances:)$' "$SETTINGS")" = 5 ] \
 	|| { echo "E: could not add the Symbiote steps to $SETTINGS" >&2; exit 1; }
 chmod 755 /usr/share/calamares/helpers/symbiote-prepare /usr/share/calamares/helpers/symbiote-finish
 
