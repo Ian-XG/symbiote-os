@@ -27,7 +27,8 @@ where. Being written is not enough.
 - [x] It asks who you are, and signs out and in again — virtual machine
 - [x] The password is changed from Settings, and the lock screen takes the new
       one — virtual machine
-- [ ] The text consoles ask for a password, on the keyboard that was chosen
+- [x] The text consoles ask for a password, on the keyboard that was chosen —
+      virtual machine
 
 ## 3. Every day
 
