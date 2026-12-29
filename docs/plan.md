@@ -24,7 +24,13 @@ where. Being written is not enough.
       the image — virtual machine
 - [x] The installer types on the keyboard chosen in it, so that the password and
       the passphrase are the ones on the keys — virtual machine
-- [ ] Beside another system that is already there
+- [x] Beside another system that is already there, encrypted, with the files of
+      the other one the same afterwards and both in the menu — virtual machine,
+      on a disk laid out as Windows leaves it
+- [ ] The same beside a real Windows
+- [x] The menu of an installed system is ours — virtual machine, put there by
+      hand
+- [ ] The same, put there by the installer of an image
 - [x] The installed system starts with Secure Boot on — virtual machine
 - [x] It asks who you are, and signs out and in again — virtual machine
 - [x] The password is changed from Settings, and the lock screen takes the new

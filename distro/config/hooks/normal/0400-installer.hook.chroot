@@ -61,6 +61,7 @@ sed -i 's|^grubInstall:.*|grubInstall: "/usr/share/calamares/helpers/symbiote-gr
 [ "$(grep -cE '^(grubInstall: .*symbiote-grub-install|installEFIFallback: false)' "$BOOT")" = 2 ] \
 	|| { echo "E: could not set $BOOT" >&2; exit 1; }
 chmod 755 /usr/share/calamares/helpers/symbiote-grub-install
+[ -x /etc/grub.d/06_symbiote ] && [ -r /usr/share/symbiote/boot-menu/theme.txt ]
 
 # Where /boot is outside the encryption nobody writes a key file, but every
 # line of crypttab would still be read as if there were one.

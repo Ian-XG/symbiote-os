@@ -10,6 +10,11 @@
 # under its own name, unsigned, and such a machine needs Secure Boot off.
 set -e
 
+# The menu of an installed system is the one on the stick. /boot is never
+# encrypted, so GRUB can read it there.
+mkdir -p /boot/grub/symbiote
+cp /usr/share/symbiote/boot-menu/* /boot/grub/symbiote/
+
 case " $* " in
 	*" --target=x86_64-efi "*) ;;
 	*) exec grub-install "$@" ;;

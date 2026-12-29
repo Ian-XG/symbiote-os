@@ -1,0 +1,7 @@
+#!/bin/sh
+# Black and white where the menu is only text: after Debian's blue, before the
+# systems. With the theme GRUB does not look at these.
+cat <<'EOF'
+set menu_color_normal=light-gray/black
+set menu_color_highlight=black/light-gray
+EOF

@@ -287,6 +287,17 @@ Updates looks for what Debian has fixed and installs it. It looks when you press
 the button and never by itself: a machine that is used to look at networks
 should not talk on one without being asked.
 
+**Next to Windows.** Choose *Install alongside*, press the partition to make
+smaller in the first bar and move the divider in the second. Windows stays in
+the menu the machine starts with, for five seconds. Before that, in Windows:
+
+1. Copy what you cannot lose to another drive.
+2. Turn off fast startup (Control Panel → Power Options → Choose what the power
+   buttons do) and shut down. With it on, Windows only sleeps, and its partition
+   must not be touched.
+3. If BitLocker or device encryption is on, have the recovery key at hand, or
+   turn it off: a change in how the machine starts can make Windows ask for it.
+
 Kernel command line options, for when the defaults guess wrong:
 
 | Option | Effect |

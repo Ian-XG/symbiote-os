@@ -11,6 +11,7 @@ twenty files by hand and hoping none was missed.
 
 The outputs are committed, so building the ISO does not need any of this.
 """
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -286,6 +287,15 @@ def main():
     # Selection bar of the grub menu: centre, and side slices for padding.
     for part in "cwe":
         save(Image.new("RGB", (8, 8)), BINARY / f"boot/grub/symbiote/select_{part}.png")
+    # The same menu for a system that is installed, all of it in one folder.
+    theme = BINARY / "boot/grub/symbiote"
+    menu = CHROOT / "usr/share/symbiote/boot-menu"
+    menu.mkdir(exist_ok=True)
+    for f in (theme.parent / "splash.png", *theme.glob("select_*.png")):
+        shutil.copyfile(f, menu / f.name)
+    (menu / "theme.txt").write_text(
+        (theme / "theme.txt").read_text().split("\n\n", 1)[1]
+        .replace("../splash.png", "splash.png"))
 
 
 if __name__ == "__main__":
