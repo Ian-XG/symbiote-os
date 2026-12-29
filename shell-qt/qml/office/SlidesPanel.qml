@@ -119,11 +119,51 @@ Item {
                 }
                 Rule {}
                 Swatches { label: "Background"; none: true; value: root.p.groundInk || ""; shown: root.p.grounded ? root.p.ground : ""; onChosen: function (v) { root.deck.setSlide("ground", v) } }
+                /* From the page's own colour towards each of the theme's, never so
+                   far that what is written on it is lost. */
+                Flow {
+                    id: blends
+                    width: parent.width
+                    spacing: 4
+                    readonly property var all: {
+                        var c = root.p.colours || [], out = [], seen = {}
+                        if (c.length < 10) return out
+                        function mix(a, b, k) { return String(Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1)) }
+                        for (var i = 0; i < 7; i++) {
+                            var to = i ? mix(Qt.color(c[0]), Qt.color(c[i + 3]), 0.4) : c[2]
+                            if (!seen[to] && to !== c[0]) { seen[to] = true; out.push({ a: String(c[0]), b: String(to) }) }
+                        }
+                        return out
+                    }
+                    Repeater {
+                        model: blends.all
+                        Rectangle {
+                            id: blend
+                            required property var modelData
+                            readonly property string v: "blend:45:" + modelData.a + ":" + modelData.b
+                            readonly property bool on: root.p.groundIs === v
+                            width: 28; height: 20; radius: 6
+                            border.width: on ? 2 : 1
+                            border.color: on ? Theme.accent : under.hovered ? Theme.accent : Theme.tint(0.22)
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: blend.modelData.a }
+                                GradientStop { position: 1; color: blend.modelData.b }
+                            }
+                            HoverHandler { id: under; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.deck.setSlide("ground", blend.v) }
+                        }
+                    }
+                }
                 Row {
                     spacing: 6
                     HudButton { text: "Picture…"; variant: "outline"; implicitHeight: Theme.ctrlHeightSm; onClicked: root.groundWanted() }
-                    HudButton { visible: root.deck.count > 1; text: "On all slides"; variant: "outline"; implicitHeight: Theme.ctrlHeightSm; onClicked: root.deck.setSlide("ground", root.p.groundInk || "", true) }
+                    HudButton { visible: root.deck.count > 1; text: "On all slides"; variant: "outline"; implicitHeight: Theme.ctrlHeightSm; onClicked: root.deck.setSlide("ground", root.p.groundIs || "", true) }
                 }
+                Rule {}
+                Head { text: "Fonts of the presentation" }
+                FontPicker { width: parent.width; label: "Headings"; current: root.p.headFont || ""; onPicked: function (v) { root.deck.setFonts(v, "") } }
+                FontPicker { width: parent.width; label: "Text"; current: root.p.bodyFont || ""; onPicked: function (v) { root.deck.setFonts("", v) } }
                 Rule {}
                 Head { text: "How it comes in" }
                 Pick {
@@ -164,14 +204,10 @@ Item {
                 width: parent.width
                 spacing: 9
                 Head { text: root.s.writing ? (root.s.marked ? "Marked text" : "Text") : "Text" }
-                HudDropdown {
+                FontPicker {
                     width: parent.width
-                    options: {
-                        var o = [{ v: "+mj-lt", t: "Headings: " + (root.p.headFont || "") }, { v: "+mn-lt", t: "Text: " + (root.p.bodyFont || "") }]
-                        var f = Qt.fontFamilies()
-                        for (var i = 0; i < f.length; i++) if (f[i][0] !== ".") o.push({ v: f[i], t: f[i] })
-                        return o
-                    }
+                    own: [{ v: "+mj-lt", t: "Headings: " + (root.p.headFont || ""), face: root.p.headFont || "" },
+                          { v: "+mn-lt", t: "Text: " + (root.p.bodyFont || ""), face: root.p.bodyFont || "" }]
                     current: root.s.fontIs || "+mn-lt"
                     placeholder: root.s.font || ""
                     onPicked: function (v) { root.deck.set("font", v) }
@@ -288,7 +324,7 @@ Item {
                 Switch { label: "Numbers on it"; what: "labels" }
                 Switch { visible: root.s.chart !== "pie" && root.s.chart !== "ring"; label: "Lines across"; what: "grid" }
                 Switch { visible: root.s.chart === "lines"; label: "Smooth"; what: "smooth" }
-                HudField { width: parent.width; label: "Title"; text: root.s.title || ""; onAccepted: function (t) { root.deck.chart("title", t); root.canvas.forceActiveFocus() } }
+                HudField { width: parent.width; settles: true; label: "Title"; text: root.s.title || ""; onAccepted: function (t) { root.deck.chart("title", t); root.canvas.forceActiveFocus() } }
                 Rule {}
             }
 
@@ -390,7 +426,7 @@ Item {
                     Tool { visible: root.s.n > 2; glyph: "eveny"; tip: "Even gaps down"; onClicked: root.deck.align("down") }
                     Tool { glyph: "trash"; tip: "Delete"; onClicked: root.deck.removeSelected() }
                 }
-                HudField { visible: root.one && (root.kind === "picture" || root.kind === "chart"); width: parent.width; label: "In words"; placeholder: "for who cannot see it"; text: root.s.alt || ""
+                HudField { visible: root.one && (root.kind === "picture" || root.kind === "chart"); width: parent.width; settles: true; label: "In words"; placeholder: "for who cannot see it"; text: root.s.alt || ""
                            onAccepted: function (t) { root.deck.set("alt", t); root.canvas.forceActiveFocus() } }
             }
         }

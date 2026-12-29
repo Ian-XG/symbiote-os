@@ -5,6 +5,7 @@ import Symbiote
  *
  * ask({ title, text, field, value, stem, rows, buttons, then })
  *   field    what the empty box says; leave out for no box
+ *   secret   true when the box is for a password
  *   value    what is in the box, of which the first `stem` letters are selected
  *   rows     [{ t, v }] to read
  *   buttons  [{ t, a, solid, hold }], the last one being what Enter does
@@ -41,7 +42,8 @@ FocusScope {
     }
     function enter() {
         var b = q.buttons || []
-        if (b.length && !b[b.length - 1].hold) answer(b[b.length - 1].a)
+        if (!b.length) answer("")
+        else if (!b[b.length - 1].hold) answer(b[b.length - 1].a)
     }
 
     Rectangle {
@@ -135,6 +137,7 @@ FocusScope {
             HudField {
                 id: box
                 visible: root.q.field !== undefined
+                password: root.q.secret === true
                 width: parent.width
                 placeholder: root.q.field || ""
                 onEdited: root.why = ""

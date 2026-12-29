@@ -1,0 +1,59 @@
+#!/bin/sh
+# What the installer runs when a keyboard is chosen, in place of the setxkbmap
+# of X11. That one says it worked and changes nothing here: the windows of this
+# desktop get their keyboard from the compositor.
+#
+# It matters more than it looks. Somebody chose "Spanish", went on typing on the
+# American layout without knowing, and the password and the passphrase of the
+# disk were saved with other symbols than the ones on the keys. After the
+# restart, with the right layout at last, neither of them was right.
+#
+# symbiote-install puts this first in the installer's PATH. The installer asks
+# with -print what is in use, and sets it with -layout, -variant and -option.
+set -u
+
+sock=${WAYLAND_DISPLAY:-}
+uid=$(stat -c %u "$sock" 2>/dev/null) || exit 1
+user=$(getent passwd "$uid" | cut -d: -f1)
+home=$(getent passwd "$uid" | cut -d: -f6)
+[ -n "$user" ] && [ -n "$home" ] || exit 1
+as() { if [ "$(id -u)" = "$uid" ]; then "$@"; else runuser -u "$user" -- "$@"; fi; }
+
+FILE="$home/.config/labwc/environment"
+now() { as sed -n "s/^XKB_DEFAULT_$1=//p" "$FILE" 2>/dev/null | tail -n1; }
+
+layout='' variant='' option='' set=''
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-print)
+			l=$(now LAYOUT) v=$(now VARIANT)
+			l=${l%%,*} v=${v%%,*}
+			echo 'xkb_keymap {'
+			echo "	xkb_symbols   { include \"pc+${l:-us}${v:+($v)}+inet(evdev)\"	};"
+			echo '	xkb_geometry  { include "pc(pc105)"	};'
+			echo '};'
+			exit 0 ;;
+		-query)
+			printf 'rules:      evdev\nmodel:      pc105\nlayout:     %s\n' "$(now LAYOUT)"
+			exit 0 ;;
+		-layout) layout=${2:-}; set=1 ;;
+		-variant) variant=${2:-} ;;
+		-option) option=${2:-} ;;
+		-model) ;;
+		*) shift; continue ;;
+	esac
+	shift
+	[ $# -eq 0 ] || shift
+done
+[ -n "$set" ] || exit 0
+
+# Names of layouts, and nothing that would be a line of its own in the file.
+case "$layout$variant$option" in *[!A-Za-z0-9_,:-]*) exit 1 ;; esac
+
+as mkdir -p "${FILE%/*}"
+rest=$(as grep -vE '^XKB_DEFAULT_(LAYOUT|VARIANT|OPTIONS)=' "$FILE" 2>/dev/null)
+printf '%s\nXKB_DEFAULT_LAYOUT=%s\nXKB_DEFAULT_VARIANT=%s\nXKB_DEFAULT_OPTIONS=%s\n' \
+	"$rest" "${layout:-us}" "$variant" "$option" | sed '/^$/d' | as tee "$FILE" >/dev/null || exit 1
+
+# The compositor looks at its settings afresh.
+pkill -HUP -u "$uid" -x labwc

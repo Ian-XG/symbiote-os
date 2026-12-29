@@ -67,6 +67,8 @@ public:
     Q_INVOKABLE void hideSlides(bool on);
     Q_INVOKABLE void setLayout(int layout);
     Q_INVOKABLE void setTheme(const QString &key);
+    /** The letters of the whole deck; an empty one stays as it is. */
+    Q_INVOKABLE void setFonts(const QString &head, const QString &body);
     Q_INVOKABLE void setSlideSize(double w, double h);
     Q_INVOKABLE void setNotes(const QString &t);
     Q_INVOKABLE void setSlide(const QString &what, const QVariant &v, bool all = false);

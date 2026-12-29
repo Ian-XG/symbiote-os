@@ -4,6 +4,11 @@
 
 #include <QClipboard>
 #include <QCryptographicHash>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -18,6 +23,7 @@
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -125,9 +131,10 @@ void Desk::lookForDrives()
     if (now == m_seen)
         return;
     m_seen = now;
+    // Without NAME among them lsblk forgets what is inside what.
     run(QStringLiteral("lsblk"),
         {QStringLiteral("-J"), QStringLiteral("-b"), QStringLiteral("-o"),
-         QStringLiteral("PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,MODEL")},
+         QStringLiteral("NAME,PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,MODEL")},
         [this](int code, const QByteArray &out, const QByteArray &) {
             if (code != 0)
                 return;
@@ -140,8 +147,12 @@ void Desk::lookForDrives()
                         const QJsonObject o = v.toObject();
                         const bool out_ = plugged || o["hotplug"].toBool() || o["rm"].toBool();
                         const QString name = o["model"].toString(model).trimmed();
-                        walk(o["children"].toArray(), out_, name);
+                        const QJsonArray inside = o["children"].toArray();
+                        walk(inside, out_, name);
                         const QString fs = o["fstype"].toString(), type = o["type"].toString();
+                        // Open already: what it holds is in the list, not the box.
+                        if (fs == "crypto_LUKS" && !inside.isEmpty())
+                            continue;
                         if (fs.isEmpty() || fs == "swap" || fs == "squashfs" || fs == "LVM2_member"
                             || fs == "linux_raid_member" || type == "loop" || type == "rom")
                             continue;
@@ -204,24 +215,82 @@ void Desk::mount(const QString &device)
         });
 }
 
+/** /dev/mapper/anything is a link to what the kernel calls dm-3. */
+static QString kernelName(const QString &device)
+{
+    const QString real = QFileInfo(device).canonicalFilePath();
+    return QFileInfo(real.isEmpty() ? device : real).fileName();
+}
+
+/* Asked over the bus and not with udisksctl, which reads the passphrase from a
+ * terminal or a file: this way it is never written down anywhere. */
+void Desk::unlock(const QString &device, const QString &passphrase)
+{
+    const QString service = QStringLiteral("org.freedesktop.UDisks2");
+    QDBusMessage m = QDBusMessage::createMethodCall(
+        service, QStringLiteral("/org/freedesktop/UDisks2/block_devices/") + kernelName(device),
+        service + QStringLiteral(".Encrypted"), QStringLiteral("Unlock"));
+    m << passphrase << QVariantMap{};
+    // Working the key out takes seconds on purpose, and more on a slow machine.
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, 120000), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, device, w] {
+        w->deleteLater();
+        const QDBusPendingReply<QDBusObjectPath> r = *w;
+        if (r.isError()) {
+            const QString s = r.error().message();
+            const bool wrong = s.contains(QLatin1String("passphrase"), Qt::CaseInsensitive)
+                               || s.contains(QLatin1String("Operation not permitted"));
+            emit locked(device, wrong ? QStringLiteral("That is not its password.") : reason(s.toUtf8(), QStringLiteral("It could not be opened.")));
+            return;
+        }
+        // The kernel's name for what appeared: .../block_devices/dm_2d3 is dm-3.
+        QString name = r.value().path().section(QLatin1Char('/'), -1);
+        static const QRegularExpression coded(QStringLiteral("_([0-9a-f]{2})"));
+        for (QRegularExpressionMatch c = coded.match(name); c.hasMatch(); c = coded.match(name, c.capturedStart() + 1))
+            name.replace(c.capturedStart(), 3, QChar(c.captured(1).toInt(nullptr, 16)));
+        lookForDrives();
+        mount(QStringLiteral("/dev/") + name);
+    });
+}
+
 void Desk::eject(const QString &device)
 {
+    // Out of an encrypted one: it is locked again, and the drive is what is under it.
+    const QString under = QDir(QStringLiteral("/sys/class/block/") + kernelName(device)
+                               + QStringLiteral("/slaves")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).value(0);
     run(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), device,
                                       QStringLiteral("--no-user-interaction")},
-        [this, device](int code, const QByteArray &, const QByteArray &err) {
+        [this, device, under](int code, const QByteArray &, const QByteArray &err) {
             if (code != 0) {
                 emit trouble(QStringLiteral("Not ejected. ") + reason(err, {}));
                 return;
             }
             lookForDrives();
-            /* Powering a stick off needs every part of it unmounted. If another
-               is still in use that fails, and this part is safe all the same. */
-            run(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), device,
-                                              QStringLiteral("--no-user-interaction")},
-                [this](int off, const QByteArray &, const QByteArray &) {
-                    emit said(off == 0 ? QStringLiteral("You can unplug it now")
-                                       : QStringLiteral("Everything on it is written and it is closed"));
-                });
+            if (!under.isEmpty()) {
+                run(QStringLiteral("udisksctl"), {QStringLiteral("lock"), QStringLiteral("-b"), QStringLiteral("/dev/") + under,
+                                                  QStringLiteral("--no-user-interaction")},
+                    [this, under](int shut, const QByteArray &, const QByteArray &e) {
+                        if (shut != 0)
+                            emit trouble(QStringLiteral("It is closed, but not locked. ") + reason(e, {}));
+                        else
+                            powerOff(QStringLiteral("/dev/") + under);
+                    });
+                return;
+            }
+            powerOff(device);
+        });
+}
+
+void Desk::powerOff(const QString &device)
+{
+    /* Powering a stick off needs every part of it unmounted. If another is still
+       in use that fails, and this part is safe all the same. */
+    run(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), device,
+                                      QStringLiteral("--no-user-interaction")},
+        [this](int off, const QByteArray &, const QByteArray &) {
+            emit said(off == 0 ? QStringLiteral("You can unplug it now")
+                               : QStringLiteral("Everything on it is written and it is closed"));
+            lookForDrives();
         });
 }
 
@@ -392,8 +461,12 @@ QString Desk::toUrl(const QString &p) const { return QString::fromLatin1(QUrl::f
 
 bool Desk::sameDrive(const QString &a, const QString &b) const
 {
+    // The folder a file is in is asked, not the file: in a session started from a
+    // stick files say they are on another disk than the folder they are in.
     struct stat x, y;
-    return ::lstat(QFile::encodeName(a).constData(), &x) == 0
+    const QFileInfo f(a);
+    const QString at = f.isDir() && !f.isSymLink() ? a : f.path();
+    return ::lstat(QFile::encodeName(at).constData(), &x) == 0
            && ::stat(QFile::encodeName(b).constData(), &y) == 0 && x.st_dev == y.st_dev;
 }
 

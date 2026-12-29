@@ -111,6 +111,7 @@ Item {
                 }
             }
             Line {}
+            FontPicker { width: root.inner; current: root.look.font || "Inter"; onPicked: function (v) { root.set("font", v) } }
             Head { text: "Number" }
             HudDropdown {
                 id: format
@@ -224,12 +225,12 @@ Item {
             readonly property bool round: kind === 4 || kind === 5
             Head { text: "Chart"; topPadding: 0 }
             HudDropdown { width: root.inner; current: String(ofChart.kind); options: root.grid ? root.grid.chartKinds().map(function (k) { return { v: String(k.v), t: k.t } }) : []; onPicked: function (v) { ofChart.put("kind", parseInt(v)) } }
-            HudField { width: root.inner; placeholder: "Title"; text: root.c.title || ""; onAccepted: function (t) { ofChart.put("title", t) } onEscaped: root.done() }
+            HudField { width: root.inner; settles: true; placeholder: "Title"; text: root.c.title || ""; onAccepted: function (t) { ofChart.put("title", t) } onEscaped: root.done() }
             Row {
                 visible: !ofChart.round
                 spacing: 6
-                HudField { width: (root.inner - 6) / 2; placeholder: "Below"; text: root.c.xTitle || ""; onAccepted: function (t) { ofChart.put("xTitle", t) } }
-                HudField { width: (root.inner - 6) / 2; placeholder: "Beside"; text: root.c.yTitle || ""; onAccepted: function (t) { ofChart.put("yTitle", t) } }
+                HudField { width: (root.inner - 6) / 2; settles: true; placeholder: "Below"; text: root.c.xTitle || ""; onAccepted: function (t) { ofChart.put("xTitle", t) } }
+                HudField { width: (root.inner - 6) / 2; settles: true; placeholder: "Beside"; text: root.c.yTitle || ""; onAccepted: function (t) { ofChart.put("yTitle", t) } }
             }
             Line {}
             Head { text: "Names" }

@@ -118,12 +118,19 @@ Item {
             }
         }
 
+        Rectangle {
+            visible: sl.activeFocus
+            anchors.centerIn: handle
+            width: 13; height: 26; radius: 5
+            color: "transparent"
+            border.width: 1; border.color: Theme.accent
+        }
         // The handle.
         Rectangle {
             id: handle
             visible: !sl.absent
             width: 5
-            height: grab.pressed ? 22 : hover.hovered ? 20 : 16
+            height: grab.pressed ? 22 : hover.hovered || sl.activeFocus ? 20 : 16
             anchors.verticalCenter: parent.verticalCenter
             x: (track.width - width) * sl.fraction
             color: sl.muted ? Theme.textMuted : Theme.accent
@@ -142,7 +149,7 @@ Item {
             anchors.fill: parent
             enabled: sl.live
             // Dragging and clicking are the same gesture.
-            onPressed: function (mouse) { sl.commitAt(mouse.x) }
+            onPressed: function (mouse) { sl.forceActiveFocus(); sl.commitAt(mouse.x) }
             onPositionChanged: function (mouse) { if (pressed) sl.commitAt(mouse.x) }
             onWheel: function (wheel) {
                 sl.nudge(wheel.angleDelta.y > 0 ? sl.step : -sl.step)
@@ -150,9 +157,9 @@ Item {
         }
     }
 
-    // Arrow keys, once the slider has been clicked. Free, and the only way to
+    // Arrow keys, once it has been clicked or reached with Tab: the only way to
     // set an exact value without a mouse.
-    focus: false
+    activeFocusOnTab: live
     Keys.onLeftPressed: sl.nudge(-sl.step)
     Keys.onRightPressed: sl.nudge(sl.step)
 }

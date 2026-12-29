@@ -2,6 +2,7 @@
 #include "src/office/Paper.h"
 #include "src/office/PaperLayout.h"
 #include "src/office/Zip.h"
+#include "src/apps/Drafts.h"
 #include <QClipboard>
 #include <QEventLoop>
 #include <QGuiApplication>
@@ -551,6 +552,81 @@ static void marks()
     SAME(p.doc()->toPlainText(), "keep old");
 }
 
+/** What is kept aside, and who may have it back. */
+static void drafts(const QString &dir)
+{
+    const auto end = [] { for (const auto &keep : Drafts::endings()) keep(); };
+    const auto here = [] { return QDir(Drafts::folder()).entryList(QDir::Files).size(); };
+    /** As if the window that wrote them had been gone for long. */
+    const auto orphan = [] {
+        static int n = 0;
+        for (const QFileInfo &f : QDir(Drafts::folder()).entryInfoList(QDir::Files))
+            if (Drafts::held(f.filePath().remove(QStringLiteral(".of")))) {
+                const QString name = f.fileName();
+                QFile::rename(f.filePath(), Drafts::folder() + name.section(u'-', 0, 0) + QStringLiteral("-999999999.%1").arg(n)
+                              + name.mid(name.indexOf(QLatin1String(".docx"))));
+            }
+        ++n;
+    };
+    CHECK(here() == 0);
+    {
+        Paper p;
+        CHECK(!p.hasDraft());
+        end();
+        CHECK(here() == 0);                     // nothing in it, nothing kept
+        p.type("Half a letter");
+        end();
+        CHECK(here() == 2);
+        CHECK(Drafts::all().isEmpty());         // this window is still here
+        Paper second;
+        CHECK(!second.hasDraft());
+        orphan();
+    }
+    CHECK(Drafts::all().size() == 1);
+    CHECK(Drafts::all().value(0).toMap()["app"].toString() == "writer");
+    {
+        // Working on without answering: both are kept.
+        Paper p;
+        CHECK(p.hasDraft());
+        p.type("Something else");
+        end();
+        CHECK(here() == 4);
+        // Saving is no answer either.
+        SAME(p.save(dir + "/else.docx", false), "");
+        CHECK(here() == 2);
+        CHECK(p.hasDraft());
+        p.takeDraft();
+        CHECK(p.doc()->toPlainText().contains("Half a letter"));
+        CHECK(p.modified() && !p.hasDraft() && here() == 2);
+        CHECK(Drafts::all().isEmpty());         // it is this window's now
+        orphan();
+    }
+    // Of a file, and only for that file.
+    CHECK(Drafts::all().value(0).toMap()["path"].toString() == dir + "/else.docx");
+    {
+        Paper p;
+        CHECK(!p.hasDraft());
+        SAME(p.load(dir + "/else.docx"), "");
+        CHECK(p.hasDraft());
+        p.dropDraft();
+        CHECK(here() == 0);
+        p.type("More");
+        end();
+        CHECK(here() == 2);
+        p.forget();
+        CHECK(here() == 0);
+        // By name, as the desktop asks for it.
+        p.type("Again");
+        end();
+        orphan();
+        Paper q;
+        q.takeDraft(Drafts::all().value(0).toMap()["file"].toString());
+        CHECK(q.doc()->toPlainText().contains("Again"));
+        q.forget();
+        CHECK(here() == 0);
+    }
+}
+
 int main(int c, char **v)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -564,6 +640,7 @@ int main(int c, char **v)
         anyhow(dir.path());
         return bad;
     }
+    drafts(dir.path());
     editing();
     finding();
     tables();

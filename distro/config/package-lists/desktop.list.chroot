@@ -137,6 +137,42 @@ fonts-inter
 fonts-liberation
 fonts-crosextra-carlito
 fonts-crosextra-caladea
+# To write and to present with. All free, and chosen to differ from each other:
+# plain, book, headline, handwriting and even width.
+fonts-atkinson-hyperlegible
+fonts-cantarell
+fonts-karla
+fonts-lato
+fonts-montserrat
+fonts-open-sans
+fonts-quicksand
+fonts-roboto-unhinted
+fonts-ebgaramond
+fonts-gfs-didot
+fonts-linuxlibertine
+fonts-vollkorn
+fonts-bebas-neue
+fonts-comfortaa
+fonts-dosis
+fonts-league-spartan
+fonts-yanone-kaffeesatz
+fonts-dancingscript
+fonts-lobstertwo
+fonts-cascadia-code
+fonts-courier-prime
+fonts-firacode
+fonts-hack
+fonts-inconsolata
+# For people who read more easily with it.
+fonts-opendyslexic
+# Everybody else's letters: Arabic, Hebrew, Hindi, Thai and a hundred more, then
+# Chinese, Japanese and Korean, then emoji. Without them a page is empty boxes.
+fonts-noto-core
+fonts-droid-fallback
+fonts-noto-color-emoji
+# The keyboard on the text consoles, and the letters on the installer's picture
+# of one.
+console-setup
 # Icon themes, so installed applications can show their own icon instead of a
 # drawn placeholder. hicolor is where an application drops its own; adwaita is
 # the fallback for anything that relies on the desktop providing one.

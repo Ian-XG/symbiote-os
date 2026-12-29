@@ -1,0 +1,22 @@
+#!/bin/sh
+# The sign-in screen of an installed system, run by greetd as its own user.
+#
+# The screen is a program with a graphics card under it, and those can fail.
+# When it did not let anybody in and did not end on purpose, the question is
+# asked on the console instead: plain, and always there.
+
+if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
+	XDG_RUNTIME_DIR=$(mktemp -d /tmp/symbiote-signin.XXXXXX) || exit 1
+	export XDG_RUNTIME_DIR
+fi
+export HOME="${HOME:-/var/lib/greetd}"
+export SYMBIOTE_SIGNIN_DONE="$XDG_RUNTIME_DIR/signed-in"
+rm -f "$SYMBIOTE_SIGNIN_DONE"
+
+# Not in a dbus of its own: it asks nothing of one, and systemctl uses the
+# system's.
+/usr/local/bin/symbiote-session --signin >/dev/null 2>&1
+[ -e "$SYMBIOTE_SIGNIN_DONE" ] && exit 0
+
+logger -t symbiote-signin "the sign-in screen did not work; asking on the console" 2>/dev/null
+exec /usr/sbin/agreety --cmd /usr/local/bin/symbiote-session

@@ -19,7 +19,9 @@ Item {
     property real memory: 0      // 0..1, in use
     property bool paused: false
 
-    readonly property real unit: Math.min(width * 0.21, height * 0.155)
+    /** Of the size it has on the desktop. */
+    property real size: 1
+    readonly property real unit: Math.min(width * 0.21, height * 0.155) * size
     property real centreX: width / 2
     property real centreY: height * 0.49
 

@@ -193,7 +193,7 @@ QString SheetPainter::family(const QString &name)
     const auto i = known.constFind(name);
     if (i != known.constEnd())
         return *i;
-    static const QStringList plain{"", "calibri", "aptos", "aptos narrow", "arial", "helvetica", "segoe ui", "verdana", "tahoma", "liberation sans", "carlito", "inter"};
+    static const QStringList plain{"", "calibri", "aptos", "aptos narrow", "arial", "helvetica", "segoe ui", "verdana", "tahoma", "inter"};
     QString f = QStringLiteral("Inter");
     if (!plain.contains(name.toLower()) && QFontDatabase::families().contains(name, Qt::CaseInsensitive))
         f = name;

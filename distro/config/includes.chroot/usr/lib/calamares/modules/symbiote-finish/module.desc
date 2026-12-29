@@ -1,6 +1,0 @@
----
-type:       "job"
-name:       "symbiote-finish"
-interface:  "process"
-command:    "/usr/share/calamares/helpers/symbiote-finish"
-timeout:    600

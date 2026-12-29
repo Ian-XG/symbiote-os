@@ -17,6 +17,14 @@ if chroot "$TARGET" id symbiote >/dev/null 2>&1; then
 fi
 rm -f "$TARGET/etc/sudoers.d/symbiote"
 
+# A line without a key file is a passphrase to ask for. The installer writes it
+# with the program that reads key files, which would hand over the word "none",
+# or with no kind at all.
+if [ -f "$TARGET/etc/crypttab" ]; then
+	sed -i -E 's/^([^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+none)([[:space:]].*)?$/\1 luks,discard/' \
+		"$TARGET/etc/crypttab"
+fi
+
 # Debian's next step runs `apt-get install grub-efi` (or grub-pc), which on
 # Debian's own image comes off the medium and on this one would need the
 # internet. The packages travel in the image; once they are in, that step finds

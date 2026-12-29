@@ -41,6 +41,9 @@ getcap /usr/bin/dumpcap | grep -q cap_net_raw \
 grep -q root-tools.sh /etc/bash.bashrc \
 	|| printf '\n. /usr/share/symbiote/root-tools.sh\n' >> /etc/bash.bashrc
 
+# A new home has the places people look for, and not an empty window.
+mkdir -p /etc/skel/Documents /etc/skel/Downloads /etc/skel/Pictures
+
 # Re-apply /etc/skel over the home directory.
 #
 # adduser copies skel once, at the moment the account is created, and whether
@@ -53,6 +56,7 @@ grep -q root-tools.sh /etc/bash.bashrc \
 if [ -d /etc/skel ]; then
 	cp -rn /etc/skel/. /home/symbiote/ 2>/dev/null || true
 	chown -R symbiote:symbiote /home/symbiote
+	[ -d /home/symbiote/Documents ] || { echo "E: the home has none of the usual folders" >&2; exit 1; }
 fi
 
 # 90_symbiote.gschema.override does nothing until it is compiled. Installing a
@@ -69,6 +73,9 @@ python3 -I /usr/share/symbiote/gray-icons.py
 
 chmod 755 /usr/local/bin/symbiote-session
 chmod 755 /usr/local/bin/symbiote-shell-run
+chmod 755 /usr/local/bin/symbiote-signin
+chmod 755 /usr/local/bin/symbiote-update
+chmod 755 /usr/local/bin/symbiote-consoles
 
 systemctl enable greetd
 systemctl enable NetworkManager
@@ -117,3 +124,11 @@ chmod 755 /usr/local/bin/symbiote-aa-status 2>/dev/null || true
 systemctl enable symbiote-aa-status.service || true
 
 echo "I: symbiote session configured"
+
+# Without saved storage the live system complained on a black screen that a
+# list of its own was not there. An empty list says the same thing quietly.
+OVERLAY=/lib/live/boot/9990-overlay.sh
+if [ -f "$OVERLAY" ]; then
+	sed -i '0,/^[[:space:]]*rm -f ${custom_mounts}$/ s/^\([[:space:]]*\)rm -f ${custom_mounts}$/\1: > ${custom_mounts}/' "$OVERLAY"
+	grep -q ': > ${custom_mounts}' "$OVERLAY" || echo "W: $OVERLAY has changed" >&2
+fi

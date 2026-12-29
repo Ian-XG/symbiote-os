@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Awake.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -29,11 +31,13 @@ public:
             if (e != QProcess::FailedToStart)
                 return;
             m_tick.stop();
+            m_awake.release();
             emit changed();
             emit failed(QStringLiteral("The recorder could not be started"));
         });
         connect(&m_run, &QProcess::finished, this, [this] {
             m_tick.stop();
+            m_awake.release();
             emit changed();
             if (QFileInfo(m_path).size() > 0)
                 emit saved(m_path);
@@ -87,6 +91,7 @@ private:
         m_since = QDateTime::currentDateTime();
         m_run.start(QStringLiteral("wf-recorder"), args);
         m_tick.start();
+        m_awake.hold(QStringLiteral("The screen is being recorded"));
         emit changed();
     }
 
@@ -94,4 +99,5 @@ private:
     QTimer m_tick;
     QDateTime m_since;
     QString m_path;
+    Awake m_awake{QStringLiteral("Symbiote OS")};
 };

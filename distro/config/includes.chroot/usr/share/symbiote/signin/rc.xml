@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- The compositor of the sign-in screen. One window, and no way to open
+     another: labwc comes with keys for a terminal and a menu under the right
+     button, and nobody has signed in yet. An empty list would bring those
+     back, so each has one entry that does nothing. -->
+<labwc_config>
+  <core><decoration>client</decoration></core>
+  <keyboard>
+    <keybind key="W-F35"><action name="None"/></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Root">
+      <mousebind button="Middle" action="Press"><action name="None"/></mousebind>
+    </context>
+  </mouse>
+</labwc_config>

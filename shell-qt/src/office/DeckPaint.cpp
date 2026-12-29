@@ -1459,7 +1459,6 @@ QByteArray paintPdf(const State &s)
     QBuffer b(&out);
     b.open(QIODevice::WriteOnly);
     QPdfWriter w(&b);
-    w.setCreator(QStringLiteral("Symbiote Slides"));
     w.setTitle(s.title);
     w.setPageSize(QPageSize(s.size, QPageSize::Point, QString(), QPageSize::ExactMatch));
     w.setPageMargins(QMarginsF(0, 0, 0, 0));

@@ -67,8 +67,16 @@ Item {
                                           easing.type: Theme.easeOut } }
     }
 
-    Item {
+    // It has the keyboard while it is open: Tab goes to the first thing on it.
+    onShownChanged: if (shown) holder.forceActiveFocus()
+    FocusScope {
         id: holder
         anchors.fill: parent
+        Keys.onDownPressed: move(true)
+        Keys.onUpPressed: move(false)
+        function move(on) {
+            var at = Window.activeFocusItem || holder
+            at.nextItemInFocusChain(on).forceActiveFocus(on ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        }
     }
 }

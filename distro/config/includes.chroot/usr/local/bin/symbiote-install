@@ -56,6 +56,15 @@ fi
 mkdir -p /run/user/0
 chmod 700 /run/user/0
 
+# An old disk (MBR) takes four partitions, and Symbiote wants two. Where only
+# one is left the start-up files go inside the main one, as they used to.
+live=$(lsblk -no PKNAME "$(findmnt -no SOURCE /run/live/medium 2>/dev/null)" 2>/dev/null | head -1)
+if lsblk -nro PTTYPE,TYPE,PKNAME | awk -v live="$live" \
+	'$1 == "dos" && $2 == "part" && $3 != live { n[$3]++ } END { for (d in n) if (n[d] == 3) exit 0; exit 1 }'
+then
+	sed -i '/^partitionLayout:/,$d' /etc/calamares/modules/partition.conf
+fi
+
 # English, named as a real locale rather than as C.
 #
 # This said C.UTF-8, and that is why the installer kept opening in a language
@@ -69,7 +78,15 @@ chmod 700 /run/user/0
 # just a string. Verified by running Calamares with it: the window comes up as
 # "Symbiote OS Installer", the welcome page in English, "American English"
 # selected in the language box.
-exec env \
+#
+# Closing the lid half way through would leave a disk that starts nothing, and
+# the screen going dark looks like that is what happened.
+HOLD="systemd-inhibit --what=idle:sleep:handle-lid-switch --mode=block --who=Installer --why=Installing"
+$HOLD true 2>/dev/null || HOLD=""
+# The keyboard chosen in the installer is the one to type on from then on, and
+# what makes it so is a setxkbmap of our own: see there.
+exec $HOLD env \
+	PATH="/usr/share/calamares/helpers/live:$PATH" \
 	XDG_RUNTIME_DIR=/run/user/0 \
 	WAYLAND_DISPLAY="$sock" \
 	QT_QPA_PLATFORM=wayland \

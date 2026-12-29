@@ -24,21 +24,23 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
     for s in ${parts[$name]}; do all+=("$s"); done
 }
 want files "apps/FileWork" "apps/FileJob apps/FileWork"
-want logic "apps/Scan apps/Sums" "apps/Scan apps/Sums apps/Real"
+want logic "apps/Scan apps/Sums AccountService UpdateService" \
+    "apps/Scan apps/Sums apps/Real AccountService UpdateService"
+want backup "apps/Backup" "apps/Backup"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
 want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
     "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
 want slides "office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip})"
-names="files logic sheet paper slides"
+names="files logic backup sheet paper slides"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
-flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui)"
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui Qt6DBus)"
 export flags
 for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
     | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
 for name in $names; do
     these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
-    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Gui) -lmpfr -lgmp -lpthread -lz &
+    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Gui Qt6DBus) -lmpfr -lgmp -lpthread -lz &
 done
 wait
 
@@ -53,7 +55,16 @@ go() {   # name, arguments: in a home of its own
     local home=$work/home-$1
     mkdir "$home"
     [ "$(id -u)" != 0 ] || chown nobody "$home"
-    "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
+    local in=()
+    # Backup in a home like the one of a session started from a stick, where a
+    # file says it is on another disk than its folder. Not everywhere may one
+    # mount things; without it the rest is still tried.
+    if [ "$name" = backup ] && [ "$(id -u)" = 0 ] && unshare -m mount -t tmpfs none "$home" 2>/dev/null; then
+        mkdir "$work/ovl"
+        in=(unshare -m bash -ec 'mount -t tmpfs none "$1"; mkdir "$1"/{u,w}; chown nobody "$1/u"
+            mount -t overlay none -o "lowerdir=$2,upperdir=$1/u,workdir=$1/w" "$2"; exec "${@:3}"' - "$work/ovl" "$home")
+    fi
+    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
 pids=()

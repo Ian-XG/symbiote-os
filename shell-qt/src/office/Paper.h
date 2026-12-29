@@ -68,7 +68,6 @@ public:
     Q_INVOKABLE int position() const { return m_area ? m_back.position() : m_cursor.position(); }
     Q_INVOKABLE QString selectedText() const;
     Q_INVOKABLE QString titleOf() const { return m_model->s.title; }
-    Q_INVOKABLE QStringList fonts() const;
     /** A style's own look: { font, size, weight, italic, color, before, after, line, align }. */
     Q_INVOKABLE QVariantMap styleLook(const QString &id) const;
     Q_INVOKABLE void changeStyle(const QString &id, const QVariantMap &look);

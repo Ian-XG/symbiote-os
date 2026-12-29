@@ -36,19 +36,25 @@ public:
     Q_INVOKABLE void message(const QString &text, bool error);
     /** A picture that was just taken, small, with what can be done with it. */
     Q_INVOKABLE void picture(const QString &path);
-    /** Out of the way, for the next picture. */
-    Q_INVOKABLE void hush() { m_cards.clear(); drop(); }
+    /** Stays until one of `words` is pressed, or it is withdrawn. */
+    Q_INVOKABLE void ask(const QString &id, const QString &text, const QStringList &words);
+    Q_INVOKABLE void withdraw(const QString &id);
+    /** Out of the way, for the next picture. What was asked stays asked. */
+    Q_INVOKABLE void hush() { m_cards.removeIf([](const Card &c) { return c.id.isEmpty(); }); refresh(); }
 
 signals:
     /** "edit", "show", "send" or "delete", for a picture. */
     void wanted(const QString &what, const QString &path);
+    void answered(const QString &id, int which);
 
 private:
     struct Card {
-        QString text, path;
+        QString text, path, id;
+        QStringList words;
         QImage thumb;
         bool error = false;
         int left = 0;               // ms
+        QElapsedTimer since;        // a question, on the screen
         QRectF box;
         QList<QPair<QString, QRectF>> parts;
     };

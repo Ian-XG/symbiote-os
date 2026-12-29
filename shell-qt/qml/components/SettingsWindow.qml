@@ -31,17 +31,19 @@ Item {
     /* Order matters: what people change often at the top, what only reports
        at the bottom. `key` is what the capture harness and Main.qml address. */
     readonly property var sections: [
-        { key: "APPEARANCE", label: "Appearance", glyph: "settings" },
-        { key: "NIGHT",      label: "Night",      glyph: "moon" },
+        { key: "APPEARANCE", label: "Appearance", glyph: "settings", more: "dark light theme glass wallpaper animation" },
+        { key: "NIGHT",      label: "Night",      glyph: "moon", more: "blue light warm dark" },
         { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
-        { key: "SCREENS",    label: "Screens",    glyph: "display" },
-        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume" },
-        { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true },
-        { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth" },
+        { key: "SCREENS",    label: "Screens",    glyph: "display", more: "monitor resolution scale rotate refresh hdmi" },
+        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume", more: "speaker microphone brightness audio" },
+        { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true, more: "wi-fi internet hotspot ethernet password country" },
+        { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
         { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", first: true },
         { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
-        { key: "SECURITY",   label: "Security",   glyph: "shield", first: true },
+        { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
+        { key: "SECURITY",   label: "Security",   glyph: "shield" },
+        { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches" },
         { key: "SYSTEM",     label: "System",     glyph: "pulse" },
         { key: "ABOUT",      label: "About",      glyph: "info" }
     ]
@@ -49,7 +51,7 @@ Item {
     /** Where a row starts. The ones marked `first` open a group: the look, the
         connections, the keys, the machine. */
     function rowTop(index) {
-        var y = 10
+        var y = 8
         for (var i = 0; i <= index; i++)
             y += (i < index ? Theme.navRow : 0) + (sections[i].first ? 11 : 0)
         return y
@@ -62,6 +64,43 @@ Item {
             out.push({ v: String(m), t: Qt.formatTime(new Date(2000, 0, 1, m / 60, m % 60),
                                                       Prefs.clock24 ? "HH:mm" : "h:mm ap") })
         return out
+    }
+
+    /** Every setting whose name, or whose section, has these words in it. Read
+        off the pages themselves, so that a new one is found without a list. */
+    function find(text) {
+        var words = text.toLowerCase().split(/\s+/).filter(function (w) { return w })
+        var out = []
+        if (!words.length) return out
+        function has(s) { return words.every(function (w) { return s.indexOf(w) >= 0 }) }
+        function walk(item, sec) {
+            for (var i = 0; i < item.children.length; i++) {
+                var c = item.children[i]
+                if (c.hint !== undefined && c.stacked !== undefined && c.label
+                        && c.label !== "Last error" && has((c.label + " " + c.hint).toLowerCase()))
+                    out.push({ key: sec.key, label: c.label, where: sec.label, glyph: sec.glyph, item: c,
+                               first: has(c.label.toLowerCase()) })
+                walk(c, sec)
+            }
+        }
+        for (var s = 0; s < sections.length; s++) {
+            var sec = sections[s]
+            if (has((sec.label + " " + (sec.more || "")).toLowerCase()))
+                out.push({ key: sec.key, label: sec.label, where: "", glyph: sec.glyph, item: null, first: true })
+            for (var p = 0; p < pages.children.length; p++)
+                if (pages.children[p].key === sec.key) walk(pages.children[p], sec)
+        }
+        return out.filter(function (r) { return r.first })
+            .concat(out.filter(function (r) { return !r.first })).slice(0, 30)
+    }
+    /** Go to what was found: its section, and as far down as it is. */
+    function show(result) {
+        section = result.key
+        lookFor.clear()
+        if (result.item) Qt.callLater(function () {
+            var y = result.item.mapToItem(pages, 0, 0).y - 40
+            bodyScroll.contentY = Math.max(0, Math.min(y, bodyScroll.contentHeight - bodyScroll.height))
+        })
     }
 
     function indexOfSection(key) {
@@ -182,6 +221,98 @@ Item {
         id: nav
         anchors { left: parent.left; top: titleBar.bottom; bottom: parent.bottom }
         width: 190
+        clip: true
+
+        HudField {
+            id: lookFor
+            anchors { left: parent.left; right: parent.right; top: parent.top
+                      leftMargin: 12; rightMargin: 8; topMargin: 10 }
+            placeholder: "Search"
+            onAccepted: if (found.model.length) root.show(found.model[0])
+            onEscaped: if (text) clear(); else root.closed()
+        }
+        Shortcut {
+            sequence: StandardKey.Find
+            enabled: root.visible
+            onActivated: lookFor.focusInput()
+        }
+
+        // ── what was found ──
+        ListView {
+            id: found
+            anchors { left: parent.left; right: parent.right; top: lookFor.bottom; bottom: foot.top
+                      topMargin: 8; bottomMargin: 8 }
+            visible: lookFor.text.trim() !== ""
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: visible ? root.find(lookFor.text) : []
+            delegate: Item {
+                id: hit
+                required property var modelData
+                required property int index
+                width: found.width
+                height: 40
+                readonly property bool lit: hitHover.hovered || index === 0
+                HoverHandler { id: hitHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.show(hit.modelData) }
+                Rectangle {
+                    x: 12; width: parent.width - 20; height: parent.height - 2
+                    radius: 10
+                    color: Theme.tint(hitHover.hovered ? 0.08 : 0.04)
+                    visible: hit.lit
+                }
+                GlyphIcon {
+                    x: 22; width: Theme.navIcon; height: Theme.navIcon
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: hit.modelData.glyph
+                    stroke: Theme.accent
+                }
+                Column {
+                    anchors { left: parent.left; leftMargin: 22 + Theme.navIcon + Theme.navGap
+                              right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                    Text {
+                        width: parent.width; elide: Text.ElideRight
+                        text: hit.modelData.label
+                        color: Theme.textBody
+                        font { family: Theme.face; pixelSize: Theme.sizeXs }
+                    }
+                    Text {
+                        visible: text !== ""
+                        width: parent.width; elide: Text.ElideRight
+                        text: hit.modelData.where
+                        color: Theme.textMuted
+                        font { family: Theme.face; pixelSize: Theme.size2xs }
+                    }
+                }
+            }
+        }
+        Text {
+            x: 22; y: found.y + 10
+            visible: found.visible && found.count === 0
+            text: "Nothing by that name"
+            color: Theme.textMuted
+            font { family: Theme.face; pixelSize: Theme.sizeXs }
+        }
+
+        /* Scrolls where the window is too low for all of it: the last rows
+           used to lie on top of what is written at the foot. */
+        Flickable {
+            id: navList
+            anchors { left: parent.left; right: parent.right; top: lookFor.bottom; bottom: foot.top
+                      bottomMargin: 8 }
+            visible: !found.visible
+            clip: true
+            contentHeight: root.rowTop(root.sections.length - 1) + Theme.navRow
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            function reach() {
+                var y = root.rowTop(root.indexOfSection(root.section))
+                if (contentHeight <= height) contentY = 0
+                else if (y < contentY) contentY = Math.max(0, y - 8)
+                else if (y + Theme.navRow > contentY + height) contentY = y + Theme.navRow - height
+            }
+            onHeightChanged: reach()
+            Connections { target: root; function onSectionChanged() { navList.reach() } }
 
         /* The marker travels between rows rather than being redrawn on each
            one. It is the same object moving, which is what makes the list feel
@@ -199,7 +330,7 @@ Item {
         }
 
         Item {
-            anchors.fill: parent
+            width: nav.width; height: navList.contentHeight
 
             Repeater {
                 model: root.sections
@@ -246,8 +377,11 @@ Item {
             }
         }
 
+        }
+
         // What this boot actually is, at the foot of the list.
         Column {
+            id: foot
             anchors { left: parent.left; leftMargin: 22; right: parent.right; rightMargin: 12
                       bottom: parent.bottom; bottomMargin: 14 }
             spacing: 3
@@ -258,12 +392,12 @@ Item {
                 font.pixelSize: Theme.size2xs
             }
             StateTag {
-                text: Store.persistent() ? "Persistent" : "Live, not persistent"
+                text: !Medium.live ? "Installed" : Medium.persistent ? "Live, persistent" : "Live, not persistent"
                 /* Marked, not alarmed. Running from the USB without
                    persistence is the ordinary state of a live image, not a
                    fault. It is still worth saying: settings changed here do
                    not survive a reboot. */
-                state_: Store.persistent() ? "idle" : "attention"
+                state_: Medium.live && !Medium.persistent ? "attention" : "idle"
             }
         }
     }
@@ -297,7 +431,7 @@ Item {
 
             // APPEARANCE ───────────────────────────────────────
             Section {
-                shown: root.section === "APPEARANCE"
+                key: "APPEARANCE"
 
                 SettingGroup {
                     title: "Look"
@@ -349,9 +483,8 @@ Item {
                     title: "Motion"
                     SettingRow {
                         label: "Interface animation"
-                        hint: "Reduced keeps the fades and drops the movement. Off is instant — "
-                            + "worth it on a machine with no GPU, where every transition is "
-                            + "rasterised by the processor."
+                        hint: "Reduced keeps the fades and drops the movement. Off is instant, "
+                            + "which helps on an old or slow machine."
                         HudDropdown {
                             options: [{ v: "full", t: "Full" }, { v: "reduced", t: "Reduced" },
                                       { v: "off", t: "Off" }]
@@ -362,9 +495,9 @@ Item {
                     SettingRow {
                         label: "Effects"
                         hint: softwareRender
-                            ? "This machine draws without a GPU, so the glass does not refract and "
+                            ? "No graphics card is in use, so the glass does not bend light and "
                               + "the signal stands still."
-                            : "Light swaps the refracting glass for plain translucent panels and "
+                            : "Light swaps the glass that bends light for plain translucent panels and "
                               + "stops the signal moving."
                         enabled: !softwareRender
                         HudDropdown {
@@ -390,7 +523,7 @@ Item {
 
             // NIGHT ────────────────────────────────────────────
             Section {
-                shown: root.section === "NIGHT"
+                key: "NIGHT"
 
                 SettingGroup {
                     title: "Night mode"
@@ -497,7 +630,7 @@ Item {
 
             // TASKBAR ──────────────────────────────────────────
             Section {
-                shown: root.section === "TASKBAR"
+                key: "TASKBAR"
 
                 SettingGroup {
                     title: "Position"
@@ -588,7 +721,7 @@ Item {
 
             // SOUND & DISPLAY ──────────────────────────────────
             Section {
-                shown: root.section === "SOUND & DISPLAY"
+                key: "SOUND & DISPLAY"
 
                 SettingGroup {
                     title: "Output"
@@ -647,7 +780,7 @@ Item {
                so a laptop plugged into a monitor got whatever arrangement the
                compositor guessed at and no way to change it. */
             Section {
-                shown: root.section === "SCREENS"
+                key: "SCREENS"
 
                 SettingGroup {
                     title: "Attached"
@@ -708,7 +841,7 @@ Item {
                         label: "Arrangement"
                         hint: Displays.manageable
                               ? "Side by side puts them in the order listed above, tops aligned."
-                              : "wlr-randr is not installed, so the layout can only be read, not changed."
+                              : "A program is missing (wlr-randr), so the layout can be read but not changed."
                         separator: false
                         enabled: Displays.manageable && Displays.count > 1
 
@@ -772,7 +905,7 @@ Item {
                everyone else. NetworkManager already runs OpenVPN and
                WireGuard; a profile from anywhere imports here. */
             Section {
-                shown: root.section === "VPN"
+                key: "VPN"
 
                 SettingGroup {
                     title: "Tunnels"
@@ -883,14 +1016,15 @@ Item {
 
             // KEYBOARD ─────────────────────────────────────────
             Section {
-                shown: root.section === "KEYBOARD"
+                key: "KEYBOARD"
 
                 SettingGroup {
                     title: "Layout"
                     SettingRow {
                         label: "Keyboard layout"
-                        hint: "Where the symbols are. On the wrong layout a Wi-Fi password fails "
-                            + "as though it were wrong, because the characters are masked."
+                        hint: "If a password you know is refused, look here first: on the wrong "
+                            + "layout some of its letters come out as others."
+                        separator: false
                         HudDropdown {
                             options: {
                                 var out = []
@@ -899,42 +1033,20 @@ Item {
                                                t: Keyboard.layouts[i].name })
                                 return out
                             }
-                            current: Keyboard.pendingLayout
+                            current: Keyboard.layout
                             onPicked: function (v) { Keyboard.setLayout(v) }
                         }
-                    }
-
-                    /* Stated rather than hidden. A wlroots compositor cannot
-                       change its keymap while running, and a control that
-                       silently does nothing until some later reboot is worse
-                       than one that says so. */
-                    Notice {
-                        visible: Keyboard.restartNeeded
-                        text: "Saved, but not yet in effect. The compositor reads the layout once, "
-                            + "at start. Sign out and back in (Super+L, Log out) to apply it."
                     }
                 }
             }
 
             // SHORTCUTS ────────────────────────────────────────
             Section {
-                shown: root.section === "SHORTCUTS"
+                key: "SHORTCUTS"
 
                 SettingGroup {
                     title: "Keys"
-                    note: "13 bindings"
-
-                    Text {
-                        width: parent.width
-                        topPadding: 4
-                        bottomPadding: 10
-                        text: "Nothing in the interface announced these, so until now they only "
-                            + "existed if somebody told you."
-                        color: Theme.textMuted
-                        font.family: Theme.face
-                        font.pixelSize: Theme.size2xs
-                        wrapMode: Text.WordWrap
-                    }
+                    note: "Super is the key with the logo"
 
                     Repeater {
                         /* Written out by hand, and it has to match Main.qml's
@@ -1004,7 +1116,7 @@ Item {
 
             // NETWORK ──────────────────────────────────────────
             Section {
-                shown: root.section === "NETWORK"
+                key: "NETWORK"
                 NetworkPanel {
                     width: parent.width
                     // All of it: the page scrolls, not a list inside the page.
@@ -1070,7 +1182,7 @@ Item {
 
             // BLUETOOTH ────────────────────────────────────────
             Section {
-                shown: root.section === "BLUETOOTH"
+                key: "BLUETOOTH"
                 BluetoothPanel {
                     width: parent.width
                     height: Math.max(340, bodyScroll.height - 20)
@@ -1079,7 +1191,7 @@ Item {
 
             // SYSTEM ───────────────────────────────────────────
             Section {
-                shown: root.section === "SYSTEM"
+                key: "SYSTEM"
 
                 SettingGroup {
                     title: "Identity"
@@ -1191,25 +1303,265 @@ Item {
                 }
             }
 
+            // ACCOUNT ──────────────────────────────────────────
+            Section {
+                key: "ACCOUNT"
+                onShownChanged: { Account.clear(); pwNow.clear(); pwNew.clear(); pwAgain.clear() }
+
+                SettingGroup {
+                    title: "You"
+                    SettingRow {
+                        label: Account.name
+                        hint: Account.name === Account.user ? "Signs in with this name"
+                                                            : "Signs in as " + Account.user
+                        separator: false
+                        Text {
+                            text: Account.hasPassword === "no" ? "No password" : ""
+                            color: Theme.textBody
+                            font.family: Theme.face
+                            font.pixelSize: Theme.sizeXs
+                        }
+                    }
+                }
+
+                SettingGroup {
+                    title: "Password"
+                    SettingRow {
+                        label: Account.hasPassword === "no" ? "Set a password" : "Change the password"
+                        hint: "Asked for when you sign in, when the screen is locked and by sudo."
+                              + (Updates.live ? " On the live system it lasts until the machine is turned off."
+                                              : " An encrypted disk has its own, which stays as it is.")
+                        stacked: true
+                        separator: false
+
+                        Column {
+                            id: pwForm
+                            width: parent ? parent.width : 300
+                            spacing: 8
+                            function send() { Account.change(pwNow.text, pwNew.text, pwAgain.text) }
+                            // Nobody should find them here later.
+                            onVisibleChanged: if (!visible) { pwNow.clear(); pwNew.clear(); pwAgain.clear() }
+                            Connections {
+                                target: Account
+                                function onChanged() {
+                                    if (!Account.saved) return
+                                    pwNow.clear(); pwNew.clear(); pwAgain.clear()
+                                }
+                            }
+
+                            HudField {
+                                id: pwNow
+                                visible: Account.hasPassword !== "no"
+                                width: Math.min(360, parent.width)
+                                label: "Current"
+                                password: true
+                                onAccepted: pwNew.focusInput()
+                                onEdited: function (t) { if (t) Account.clear() }
+                            }
+                            HudField {
+                                id: pwNew
+                                width: Math.min(360, parent.width)
+                                label: "New"
+                                password: true
+                                onAccepted: pwAgain.focusInput()
+                                onEdited: function (t) { if (t) Account.clear() }
+                            }
+                            HudField {
+                                id: pwAgain
+                                width: Math.min(360, parent.width)
+                                label: "Again"
+                                password: true
+                                onAccepted: pwForm.send()
+                                onEdited: function (t) { if (t) Account.clear() }
+                            }
+                            Row {
+                                spacing: 12
+                                HudButton {
+                                    id: pwSend
+                                    text: Account.hasPassword === "no" ? "Set" : "Change"
+                                    busy: Account.busy
+                                    enabled: pwNew.text !== "" && pwAgain.text !== ""
+                                    onClicked: pwForm.send()
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Account.error || (Account.saved ? "Changed." : "")
+                                    color: Theme.accent
+                                    font.family: Theme.face
+                                    font.pixelSize: Theme.sizeXs
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // UPDATES ──────────────────────────────────────────
+            Section {
+                key: "UPDATES"
+
+                SettingGroup {
+                    title: "System"
+
+                    Notice {
+                        visible: Updates.live
+                        text: "This is the live system: updates are looked for, and installed once "
+                              + "Symbiote is on a disk. Here they would go to memory and be gone at "
+                              + "the next start."
+                    }
+                    Notice {
+                        visible: Updates.restart && Updates.state !== "installing"
+                        alert: true
+                        text: "Restart to finish. What was updated is in use only after that."
+                    }
+
+                    SettingRow {
+                        label: {
+                            switch (Updates.state) {
+                            case "checking":   return "Looking for updates"
+                            case "installing": return "Installing updates"
+                            case "failed":     return "That did not work"
+                            case "done":       return Updates.installed === 1 ? "1 update was installed"
+                                                    : Updates.installed + " updates were installed"
+                            case "ready":      return Updates.count === 0 ? "Everything is up to date"
+                                                    : Updates.count === 1 ? "1 update" : Updates.count + " updates"
+                            }
+                            return "Not looked for yet"
+                        }
+                        hint: {
+                            if (Updates.state === "failed") return Updates.error
+                            if (Updates.busy) return Updates.step || "One moment"
+                            if (Updates.state === "ready" && Updates.count > 0)
+                                return [Updates.security ? Updates.security + " for security" : "",
+                                        Updates.size ? Updates.size + " to download" : ""]
+                                       .filter(function (s) { return s }).join("   ·   ")
+                            if (Updates.checked)
+                                return "Looked for at " + Qt.formatDateTime(new Date(Updates.checked * 1000),
+                                                        Prefs.clock24 ? "HH:mm, d MMM" : "h:mm ap, d MMM")
+                            return "Nothing is asked of the network until you do"
+                        }
+                        separator: Updates.busy || upList.visible
+
+                        Row {
+                            spacing: 8
+                            HudButton {
+                                text: "Restart"
+                                hold: true
+                                visible: Updates.restart && !Updates.busy
+                                onClicked: Leaving.begin("restart")
+                            }
+                            HudButton {
+                                text: Updates.state === "failed" ? "Try again" : "Look"
+                                visible: !Updates.busy
+                                onClicked: Updates.check()
+                            }
+                            HudButton {
+                                text: "Install"
+                                variant: "solid"
+                                visible: !Updates.live && !Updates.busy && Updates.count > 0
+                                         && Updates.state !== "done"
+                                onClicked: Updates.install()
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: Updates.busy
+                        width: parent.width
+                        height: 26
+                        Rectangle {
+                            id: upTrack
+                            anchors { left: parent.left; right: upPart.left; rightMargin: 12
+                                      verticalCenter: parent.verticalCenter }
+                            height: 4; radius: 2
+                            color: Theme.rule
+                            Rectangle {
+                                height: parent.height; radius: 2
+                                color: Theme.accent
+                                width: parent.width * Updates.percent / 100
+                                Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durMed) } }
+                            }
+                        }
+                        Text {
+                            id: upPart
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: Updates.state === "installing" ? Updates.percent + "%" : ""
+                            color: Theme.textMuted
+                            font.family: Theme.face
+                            font.pixelSize: Theme.size2xs
+                        }
+                    }
+
+                    Column {
+                        id: upList
+                        visible: !Updates.busy && Updates.count > 0 && Updates.state !== "done"
+                        width: parent.width
+                        property bool all: false
+                        Repeater {
+                            // What matters first, and the rest when asked: there may be hundreds.
+                            model: {
+                                var l = Updates.list.filter(function (u) { return u.security })
+                                    .concat(Updates.list.filter(function (u) { return !u.security }))
+                                return upList.all ? l : l.slice(0, 8)
+                            }
+                            delegate: FactRow {
+                                required property var modelData
+                                width: upList.width
+                                name: modelData.name
+                                value: modelData.there + (modelData.security ? "   ·   security" : "")
+                            }
+                        }
+                        HudButton {
+                            visible: Updates.list.length > 8
+                            variant: "ghost"
+                            text: upList.all ? "Fewer" : "All " + Updates.list.length
+                            onClicked: upList.all = !upList.all
+                        }
+                    }
+                }
+
+                SettingGroup {
+                    title: "Symbiote OS"
+                    SettingRow {
+                        label: Updates.release ? "Symbiote OS " + Updates.release + " is out" : "Symbiote OS " + System.release
+                        hint: Updates.release
+                              ? "The desktop itself comes with a new image. Keep your files elsewhere before installing it."
+                              : "New versions are looked for together with the updates"
+                        separator: false
+                        HudButton {
+                            visible: Updates.release !== ""
+                            text: "Open the page"
+                            onClicked: Qt.openUrlExternally("https://github.com/Ian-XG/symbiote-os/releases/latest")
+                        }
+                    }
+                }
+            }
+
             // SECURITY ─────────────────────────────────────────
             Section {
-                shown: root.section === "SECURITY"
+                key: "SECURITY"
 
                 SettingGroup {
                     title: "This boot"
-                    note: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
+                    note: Security.okCount + " of " + Security.rows.length + " ok"
 
                     /* States what is actually true of this boot rather than
                        assuming. Settings that quietly evaporate on reboot are
                        worse than settings that tell you they will. */
                     Notice {
-                        alert: !Store.persistent()
-                        text: Store.persistent()
+                        visible: Medium.live
+                        alert: !Medium.persistent
+                        text: Medium.persistent
                             ? "Persistent storage is active. Settings, pinned icons, saved Wi-Fi "
                               + "networks and files written to your home directory survive a reboot."
                             : "No persistent storage. Everything changed this session — settings, "
-                              + "pinned icons, joined networks, saved files — is lost on reboot. To "
-                              + "fix that, open a terminal and run:  sudo symbiote-persist list"
+                              + "pinned icons, joined networks, saved files — is lost on reboot."
+                              + (Medium.canOffer ? "" : " A stick with more room than the image can keep it.")
+                    }
+                    HudButton {
+                        visible: Medium.canOffer
+                        text: "Keep it on this stick, " + Medium.freeHuman + " free…"
+                        onClicked: Medium.openSetup()
                     }
 
                     StatusList {
@@ -1222,7 +1574,7 @@ Item {
 
             // ABOUT ────────────────────────────────────────────
             Section {
-                shown: root.section === "ABOUT"
+                key: "ABOUT"
 
                 SettingGroup {
                     title: "Machine"
@@ -1242,7 +1594,7 @@ Item {
                             { k: "Shell", v: "Symbiote Shell (Qt)" },
                             { k: "Licence", v: "MIT OR GPL-3.0-or-later" },
                             { k: "Settings file", v: Store.path() },
-                            { k: "Persistence", v: Store.persistent()
+                            { k: "Persistence", v: !Medium.live ? "installed on this machine" : Medium.persistent
                                 ? "active" : "none — changes are lost on reboot" }
                         ]
 
@@ -1298,7 +1650,8 @@ Item {
        redraw rather than a move. */
     component Section: Column {
         id: page
-        property bool shown: false
+        property string key: ""
+        property bool shown: root.section === key
 
         width: pages.width
         // Not merely transparent: an invisible section still takes clicks, and

@@ -38,6 +38,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         opacity: tog.enabled ? 1 : 0.35
 
+        // Where Tab has got to.
+        Rectangle {
+            visible: tog.activeFocus
+            anchors { fill: parent; margins: -3 }
+            color: "transparent"
+            border.width: 1; border.color: Theme.textMuted
+        }
         Column {
             anchors { fill: parent; margins: 1 }
             spacing: 2

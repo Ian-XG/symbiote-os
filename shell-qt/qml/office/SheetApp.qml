@@ -28,6 +28,7 @@ AppWindow {
         } else {
             file.start()
         }
+        if (Host.draft) file.takeDraft(Host.draft)
         grid.forceActiveFocus()
     }
 
@@ -56,7 +57,8 @@ AppWindow {
             return ask({ title: "Somebody else has changed this file", text: "Since it was opened here. Saving replaces what they wrote with what you see.",
                          buttons: [{ t: "Save as…", a: "as" }, { t: "Save mine", a: "save", solid: true }],
                          then: function (a) { if (a === "save") win.save(next, true); else if (a === "as") win.saveAs(next) } })
-        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you did is still here, and a copy is kept aside.",
+        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you did is still here, and "
+                          + (file.keepDraft() ? "a copy is kept aside." : "there is no room for a copy: leave this open."),
                              buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }

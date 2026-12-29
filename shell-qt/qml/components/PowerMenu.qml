@@ -64,8 +64,23 @@ Item {
             }
             Text {
                 width: parent.width
-                text: "Hold to log out, restart or shut down."
+                text: "Hold to log out, restart or shut down. What is not saved is asked about first."
+                wrapMode: Text.Wrap
                 color: Theme.textMuted
+                font.family: Theme.face
+                font.pixelSize: Theme.sizeXs
+                bottomPadding: 8
+            }
+
+            // The system refuses to go down meanwhile; without this the buttons
+            // would do nothing and not say why.
+            Text {
+                visible: Updates.state === "installing"
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "Updates are being installed (" + Updates.percent
+                      + "%). Restarting and shutting down wait until that is done."
+                color: Theme.accent
                 font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
                 bottomPadding: 8
@@ -82,17 +97,19 @@ Item {
             HudButton {
                 fill: true; hold: true
                 text: "Log out"
-                onClicked: { root.dismissed(); PowerActions.logOut() }
+                onClicked: { root.dismissed(); Leaving.begin("out") }
             }
             HudButton {
                 fill: true; hold: true
                 text: "Restart"
-                onClicked: { root.dismissed(); PowerActions.restart() }
+                enabled: Updates.state !== "installing"
+                onClicked: { root.dismissed(); Leaving.begin("restart") }
             }
             HudButton {
                 fill: true; hold: true
                 text: "Shut down"
-                onClicked: { root.dismissed(); PowerActions.powerOff() }
+                enabled: Updates.state !== "installing"
+                onClicked: { root.dismissed(); Leaving.begin("off") }
             }
             HudButton {
                 fill: true

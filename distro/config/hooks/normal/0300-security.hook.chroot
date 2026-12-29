@@ -34,3 +34,8 @@ systemctl mask ssh.service 2>/dev/null || true
 # and the tools that use it are still on the image.
 systemctl disable tor.service 2>/dev/null || true
 systemctl disable tor@default.service 2>/dev/null || true
+
+# Lynis audits the machine when somebody runs it. Its package also does so every
+# day by itself, which takes minutes of processor and asks the network about its
+# own version.
+systemctl disable lynis.timer 2>/dev/null || true

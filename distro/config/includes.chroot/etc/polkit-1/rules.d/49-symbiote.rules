@@ -13,6 +13,13 @@
  * a blanket yes.
  */
 polkit.addRule(function (action, subject) {
+    /* The sign-in screen can turn the machine off, as the button on the case
+       can, and nothing else. */
+    if (subject.user === "_greetd")
+        return action.id === "org.freedesktop.login1.power-off"
+            || action.id === "org.freedesktop.login1.reboot"
+             ? polkit.Result.YES : undefined;
+
     if (!subject.isInGroup("sudo"))
         return undefined;
 
@@ -24,8 +31,13 @@ polkit.addRule(function (action, subject) {
 
     /* Mounting removable media. The drive was being detected and listed, and
        then refused to open: udisks2 authorises through polkit exactly as
-       NetworkManager does, and hit the same missing-session wall. */
-    if (action.id.indexOf("org.freedesktop.udisks2.") === 0)
+       NetworkManager does, and hit the same missing-session wall.
+
+       Opening and closing, by name. All of udisks was allowed here once, and
+       all of it includes writing /etc/fstab and opening the system's own disk
+       raw: on an installed system, everything sudo asks a password for. What
+       it mounts for somebody has no setuid programs and no devices. */
+    if (/^org\.freedesktop\.udisks2\.(filesystem-(mount|mount-other-seat|mount-system|unmount-others)|encrypted-(unlock|unlock-other-seat|unlock-system|lock-others)|eject-media|eject-media-other-seat|eject-media-system|power-off-drive|power-off-drive-other-seat)$/.test(action.id))
         return polkit.Result.YES;
 
     /* Shutdown and restart, for the power menu. Without these the only way
@@ -63,6 +75,14 @@ polkit.addRule(function (action, subject) {
     /* The country the Wi-Fi radio is in, chosen in Settings. */
     if (action.id === "org.freedesktop.systemd1.manage-units"
         && /^symbiote-country@([A-Z][A-Z]|auto)\.service$/.test(action.lookup("unit") || "")) {
+        return polkit.Result.YES;
+    }
+
+    /* Looking for updates and installing them, from Settings. What gets
+     * installed is what Debian signed; there is no saying which package. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && action.lookup("verb") === "start"
+        && /^symbiote-update@(check|install)\.service$/.test(action.lookup("unit") || "")) {
         return polkit.Result.YES;
     }
 

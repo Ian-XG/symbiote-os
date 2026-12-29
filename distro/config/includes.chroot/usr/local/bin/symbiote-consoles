@@ -1,0 +1,25 @@
+#!/bin/sh
+# Make the text consoles of the live system ask who it is. Run as root.
+#
+# They open by themselves, as somebody has to be able to get in when the desktop
+# does not start. Once the operator has set a password that would be a way round
+# the lock screen: Ctrl+Alt+F2, and there is a shell.
+#
+# A console in which something is running is left alone.
+set -e
+grep -qw boot=live /proc/cmdline || exit 0
+
+mkdir -p /run/systemd/system/getty@.service.d
+cat > /run/systemd/system/getty@.service.d/zz-symbiote-ask.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty -o '-p -- \\u' --noclear - $TERM
+UNIT
+systemctl daemon-reload
+
+for n in 2 3 4 5 6; do
+	systemctl is-active -q "getty@tty$n.service" || continue
+	# login, its shell, and nothing under that.
+	[ "$(ps -o pid= -t "tty$n" | wc -l)" -le 2 ] || continue
+	systemctl restart "getty@tty$n.service"
+done

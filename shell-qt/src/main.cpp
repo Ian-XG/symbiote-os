@@ -26,12 +26,16 @@
 #include "Lens.h"
 #include "DisplayService.h"
 #include "RegionService.h"
+#include "UpdateService.h"
+#include "AccountService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
 #include "VpnService.h"
 #include "PowerService.h"
 #include "AppLauncher.h"
 #include "PacedAnimationDriver.h"
+#include "Leaving.h"
+#include "Reminder.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
 #include "PrefsStore.h"
@@ -133,11 +137,19 @@ int main(int argc, char *argv[])
     DisplayService displays;
     TimeService timeService;
     RegionService region;
+    UpdateService updates;
+    AccountService account;
     NotificationService notifications;
     VpnService vpn;
     PowerService power;
     AppLauncher apps;
     PowerActions powerActions;
+    // What the security panel says about updates is ten minutes old at most;
+    // after looking, or installing, it is wrong straight away.
+    QObject::connect(&updates, &UpdateService::changed, &security, [&] {
+        if (!updates.busy())
+            security.forgetUpdates();
+    });
     PrefsStore prefsStore;
     ToplevelManager toplevels;
     MediaService media;
@@ -150,6 +162,8 @@ int main(int argc, char *argv[])
     FileManagerService fileManager;
     ClipboardService clipboard;
     Above above;
+    Leaving leaving(&toplevels, &powerActions, &above, &medium);
+    Reminder reminder(&above);
     Recorder recorder;
 
     QQmlApplicationEngine engine;
@@ -164,6 +178,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Displays"), &displays);
     ctx->setContextProperty(QStringLiteral("Clock"), &timeService);
     ctx->setContextProperty(QStringLiteral("Region"), &region);
+    ctx->setContextProperty(QStringLiteral("Updates"), &updates);
+    ctx->setContextProperty(QStringLiteral("Account"), &account);
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);
     ctx->setContextProperty(QStringLiteral("Power"), &power);
@@ -181,6 +197,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("clip"), new ClipProvider(&clipboard));
     ctx->setContextProperty(QStringLiteral("Clipboard"), &clipboard);
     ctx->setContextProperty(QStringLiteral("Above"), &above);
+    ctx->setContextProperty(QStringLiteral("Leaving"), &leaving);
     ctx->setContextProperty(QStringLiteral("Recorder"), &recorder);
     ctx->setContextProperty(QStringLiteral("Themes"), &themeService);
     ctx->setContextProperty(QStringLiteral("uiScale"), scale);
@@ -243,7 +260,7 @@ int main(int argc, char *argv[])
             static bool once = false;
             if (once) return;
             once = true;
-            QFile f(QStringLiteral("/tmp/symbiote-shell-ready"));
+            QFile f(qEnvironmentVariable("SYMBIOTE_READY", QStringLiteral("/tmp/symbiote-shell-ready")));
             f.open(QIODevice::WriteOnly);
             f.close();
         });

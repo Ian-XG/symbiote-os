@@ -24,14 +24,15 @@ AppWindow {
         if (Host.args.length) {
             load(Desk.toPath(Host.args[0]))
             for (var i = 1; i < Math.min(Host.args.length, 8); i++) Desk.app("slides", [Desk.toPath(Host.args[i])])
-        } else if (!file.hasDraft) chooser.mode = "start"
+        } else if (!file.hasDraft && !Host.draft) chooser.mode = "start"
+        if (Host.draft) file.takeDraft(Host.draft)
         canvas.forceActiveFocus()
     }
 
     // ── the file ───────────────────────────────────────────────
     function load(path) {
         var no = file.load(path)
-        if (no) return ask({ title: "It could not be opened", text: no, buttons: [{ t: "All right", a: "y", solid: true }] })
+        if (no) return ask({ title: "It could not be opened", text: no })
         chooser.mode = ""
         canvas.zoom = 0
         canvas.forceActiveFocus()
@@ -48,7 +49,8 @@ AppWindow {
             return ask({ title: "Somebody else has changed this file", text: "Since it was opened here. Saving replaces what they made with what you see.",
                          buttons: [{ t: "Save a copy…", a: "as" }, { t: "Save mine", a: "save", solid: true }],
                          then: function (a) { if (a === "save") win.save(next, true, true); else if (a === "as") win.saveAs(next) } })
-        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you made is still here, and a copy is kept aside.", buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
+        if (no) return ask({ title: "It was not saved", text: no + "\nWhat you made is still here, and "
+                          + (file.keepDraft() ? "a copy is kept aside." : "there is no room for a copy: leave this open."), buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }
     function plainName() { return file.name ? file.name.replace(/\.[^.]*$/, "") : (file.titleOf(0) || "Presentation").replace(/[\/\\:*?"<>|\n]/g, " ").slice(0, 60).trim() }

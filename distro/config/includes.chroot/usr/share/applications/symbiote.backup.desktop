@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Comment=Encrypted copies of your files on a drive, and getting them back
+Exec=symbiote-app backup
+Icon=drive-removable-media
+Terminal=false
+Categories=Utility;Archiving;
+StartupWMClass=symbiote.backup

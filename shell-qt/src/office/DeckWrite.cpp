@@ -836,7 +836,7 @@ QByteArray Writer::write(const QString &kind, QString *why)
         QStringLiteral("<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>") + esc(in.title) + QStringLiteral("</dc:title><dc:subject>") + esc(in.subject)
             + QStringLiteral("</dc:subject><dc:creator>") + esc(in.author) + QStringLiteral("</dc:creator></cp:coreProperties>"),
         "application/vnd.openxmlformats-package.core-properties+xml");
-    put(QStringLiteral("docProps/app.xml"), QStringLiteral("<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>Symbiote Slides</Application><Slides>%1</Slides></Properties>").arg(in.slides.size()),
+    put(QStringLiteral("docProps/app.xml"), QStringLiteral("<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Slides>%1</Slides></Properties>").arg(in.slides.size()),
         "application/vnd.openxmlformats-officedocument.extended-properties+xml");
     Rels top;
     top.add(QStringLiteral("officeDocument"), QStringLiteral("ppt/presentation.xml"));

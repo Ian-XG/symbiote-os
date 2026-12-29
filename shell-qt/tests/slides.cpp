@@ -108,7 +108,7 @@ static void fill(Deck &d, const QString &dir, const QString &theme)
 static void there_and_back(const QString &dir)
 {
     Deck a;
-    fill(a, dir, QStringLiteral("signal"));
+    fill(a, dir, QStringLiteral("mist"));
     const QString path = dir + QStringLiteral("/a.pptx");
     OK(a.save(path, true).isEmpty());
     Deck b;
@@ -152,6 +152,10 @@ static void themes_and_layouts()
         State s = begin(t.key, {960, 540});
         const int n = s.masters[0]->layouts.size();
         OK(n == 10);
+        // A deck belongs to whoever makes it: nothing of ours is drawn on it.
+        for (const Layout &l : s.masters[0]->layouts)
+            for (const Element &e : l.elements)
+                OK(!e.name.contains(QLatin1String("spider"), Qt::CaseInsensitive));
         for (int i = 0; i < n; ++i)
             s.slides << fromLayout(s, 0, i);
         QString why;
@@ -161,6 +165,38 @@ static void themes_and_layouts()
         for (int i = 1; i < qMin(4, back.slides.size()); ++i)
             OK(apart(paintImage(s, i, 160), paintImage(back, i, 160)) < 2);
     }
+}
+
+static void letters_and_grounds(const QString &dir)
+{
+    Deck d;
+    d.start(QStringLiteral("paper"));
+    d.addSlide(2);
+    const quint64 was = d.state().masters[0]->stamp;
+    d.setFonts(QStringLiteral("EB Garamond"), QString());
+    OK(d.state().masters[0]->headFont == QLatin1String("EB Garamond") && d.state().masters[0]->bodyFont == QLatin1String("Inter"));
+    OK(d.state().masters[0]->stamp != was);
+    // The theme itself is as it was: another deck begins with its own letters.
+    OK(makeTheme(QStringLiteral("paper"), d.state().size)->headFont == QLatin1String("Inter Light"));
+    d.setSlide(QStringLiteral("ground"), QStringLiteral("blend:45:#ffffff:#204060"), true);
+    for (int i = 0; i < 2; ++i) {
+        const Fill &g = at(d.state(), i).ground;
+        OK(at(d.state(), i).grounded && g.kind == Fill::Gradient && g.stops.size() == 2 && g.angle == 45);
+    }
+    OK(d.slideInfo().value(QStringLiteral("groundIs")) == QLatin1String("blend:45:#ffffff:#204060"));
+    OK(d.save(dir + QStringLiteral("/f.pptx"), true).isEmpty());
+    Deck b;
+    OK(b.load(dir + QStringLiteral("/f.pptx")).isEmpty());
+    OK(b.state().masters[0]->headFont == QLatin1String("EB Garamond") && at(b.state(), 0).ground.kind == Fill::Gradient);
+    OK(apart(paintImage(d.state(), 0, 320), paintImage(b.state(), 0, 320)) < 1.5);
+    // What makes no sense is no ground, and nothing breaks.
+    for (const char *k : {"blend", "blend:", "blend:x:y", "blend:nan:#fff:#000", "blend:45:#ffffff", "blend:1e99:#fff:#000"}) {
+        d.setSlide(QStringLiteral("ground"), QString::fromLatin1(k));
+        paintImage(d.state(), 0, 64);
+    }
+    d.setSlide(QStringLiteral("ground"), QString());
+    d.undo(); d.undo();
+    d.setFonts(QString(), QString());
 }
 
 static void words()
@@ -320,6 +356,7 @@ int main(int argc, char **argv)
     slides();
     there_and_back(dir.path());
     themes_and_layouts();
+    letters_and_grounds(dir.path());
     hostile(dir.path());
     qInfo("Slides: %s", wrong ? "NOT all right" : "all right");
     return wrong ? 1 : 0;

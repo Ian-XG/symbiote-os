@@ -19,12 +19,24 @@ else
 	echo "W: no branding: line in $SETTINGS — leaving it alone" >&2
 fi
 
-# Two steps of our own around the one that creates the account: see
-# symbiote-prepare and symbiote-finish.
-sed -i '/^- exec:/,/^- show:/ s/^  - users$/  - symbiote-prepare\n  - users\n  - symbiote-finish/' "$SETTINGS"
-[ "$(grep -c '^  - symbiote-' "$SETTINGS")" = 2 ] \
+# Nothing is written to a disk without being asked once more.
+sed -i 's/^prompt-install:.*/prompt-install: true/' "$SETTINGS"
+grep -q '^prompt-install: true$' "$SETTINGS" || { echo "E: $SETTINGS has changed" >&2; exit 1; }
+
+# Steps of our own: one after the disk is laid out, and two around the one that
+# creates the account. See symbiote-luks, symbiote-prepare and symbiote-finish.
+sed -i -e '/^- exec:/,/^- show:/ s/^  - users$/  - shellprocess@prepare\n  - users\n  - shellprocess@finish/' \
+	-e '/^- exec:/,/^- show:/ s/^  - mount$/  - symbiote-luks\n&/' \
+	-e 's/^sequence:$/instances:\n- id: prepare\n  module: shellprocess\n  config: shellprocess-prepare.conf\n- id: finish\n  module: shellprocess\n  config: shellprocess-finish.conf\n\n&/' "$SETTINGS"
+[ "$(grep -cE '^(  - shellprocess@(prepare|finish)|  - symbiote-luks|  config: shellprocess-(prepare|finish)\.conf|instances:)$' "$SETTINGS")" = 6 ] \
 	|| { echo "E: could not add the Symbiote steps to $SETTINGS" >&2; exit 1; }
 chmod 755 /usr/share/calamares/helpers/symbiote-prepare /usr/share/calamares/helpers/symbiote-finish
+
+# The keyboard chosen has to be the one typed on: see helpers/live/setxkbmap.
+# The installer calls it by that name, unless it is told to use another way.
+chmod 755 /usr/share/calamares/helpers/live/setxkbmap
+grep -qa setxkbmap /usr/lib/*/calamares/modules/keyboard/*.so && ! grep -qsE '^(useLocale1|configure):' /etc/calamares/modules/keyboard.conf \
+	|| { echo "E: the installer sets the keyboard in another way now" >&2; exit 1; }
 
 # The password page refused every password: it checks them against a
 # dictionary that is not in the image. Debian's settings ask for no minimum
@@ -39,6 +51,23 @@ PACKAGES=/etc/calamares/modules/packages.conf
 sed -i 's/^  - remove:/  - try_remove:/' "$PACKAGES"
 grep -q '^  - try_remove:' "$PACKAGES" || { echo "E: could not relax $PACKAGES" >&2; exit 1; }
 
+# GRUB goes in through symbiote-grub-install, which makes an installed system
+# start with Secure Boot on. It also writes the fallback in EFI/boot; the
+# installer's own way of doing that would put a GRUB there that the firmware
+# refuses.
+BOOT=/etc/calamares/modules/bootloader.conf
+sed -i 's|^grubInstall:.*|grubInstall: "/usr/share/calamares/helpers/symbiote-grub-install"|;
+	s|^installEFIFallback:.*|installEFIFallback: false|' "$BOOT"
+[ "$(grep -cE '^(grubInstall: .*symbiote-grub-install|installEFIFallback: false)' "$BOOT")" = 2 ] \
+	|| { echo "E: could not set $BOOT" >&2; exit 1; }
+chmod 755 /usr/share/calamares/helpers/symbiote-grub-install
+
+# Where /boot is outside the encryption nobody writes a key file, but every
+# line of crypttab would still be read as if there were one.
+FSTAB=/etc/calamares/modules/fstab.conf
+grep -q '^crypttabOptions:' "$FSTAB" || { echo "E: $FSTAB has changed" >&2; exit 1; }
+grep -q '^partitionLayout:' /etc/calamares/modules/partition.conf
+
 # The bootloader, for symbiote-prepare to install without the internet. Only
 # what the image lacks is fetched: a few megabytes.
 fetch() {
@@ -51,13 +80,22 @@ fetch() {
 	ls "$dir"
 }
 apt-get update
-fetch efi grub-efi efibootmgr
+fetch efi grub-efi efibootmgr shim-signed grub-efi-amd64-signed
 fetch bios grub-pc
 fetch luks cryptsetup-initramfs cryptsetup keyutils
 ls /usr/share/symbiote/install/efi/grub-efi-amd64_*.deb \
+	/usr/share/symbiote/install/efi/shim-signed_*.deb \
+	/usr/share/symbiote/install/efi/grub-efi-amd64-signed_*.deb \
 	/usr/share/symbiote/install/bios/grub-pc_*.deb \
 	/usr/share/symbiote/install/luks/cryptsetup-initramfs_*.deb
 command -v unsquashfs
+
+# The question for the passphrase of an encrypted disk is drawn by a hook that
+# looks for two places in cryptsetup's own script. Without them the disk still
+# opens, with Debian's question; an image that would do that is not wanted.
+[ -x /etc/initramfs-tools/hooks/symbiote-unlock ] && [ -r /usr/share/symbiote/unlock ]
+grep -q '^ *keyscriptarg="Please unlock disk ' /usr/lib/cryptsetup/functions
+grep -q '^cryptsetup_message() {$' /usr/lib/cryptsetup/functions
 
 # The shipped entry says "Install Debian", which is true underneath and
 # confusing on screen.

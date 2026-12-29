@@ -85,8 +85,9 @@ QHeaderView::section {
 QProgressBar {
     border: 1px solid #000000;
     border-radius: 3px;
-    text-align: center;
     min-height: 14px;
+    /* At the far end, so the black does not swallow it half way. */
+    text-align: right;
 }
 QProgressBar::chunk { background-color: #000000; }
 

@@ -170,13 +170,19 @@ Window {
 
         Shortcut { sequences: ["Escape"]; onActivated: win.settingsOpen = false }
     }
-    onLauncherOpenChanged: if (launcherOpen) lift()
-    onWifiOpenChanged: if (wifiOpen) lift()
-    onPowerOpenChanged: if (powerOpen) lift()
-    onMediaOpenChanged: if (mediaOpen) lift()
-    onBtOpenChanged: if (btOpen) lift()
-    onDropOpenChanged: if (dropOpen) lift()
-    onClipOpenChanged: if (clipOpen) lift()
+    /** One of these at a time: opened by a key, two used to lie on each other. */
+    function alone(which) {
+        var all = ["launcherOpen", "wifiOpen", "powerOpen", "mediaOpen", "btOpen", "dropOpen", "clipOpen"]
+        for (var i = 0; i < all.length; i++) if (all[i] !== which && win[all[i]]) win[all[i]] = false
+        lift()
+    }
+    onLauncherOpenChanged: if (launcherOpen) alone("launcherOpen")
+    onWifiOpenChanged: if (wifiOpen) alone("wifiOpen")
+    onPowerOpenChanged: if (powerOpen) alone("powerOpen")
+    onMediaOpenChanged: if (mediaOpen) alone("mediaOpen")
+    onBtOpenChanged: if (btOpen) alone("btOpen")
+    onDropOpenChanged: if (dropOpen) alone("dropOpen")
+    onClipOpenChanged: if (clipOpen) alone("clipOpen")
     readonly property bool frontNeeded: menuUp
     onFrontNeededChanged: if (!frontNeeded) front.visible = false
 
@@ -444,6 +450,7 @@ Window {
             case "files":     win.openEntry("files", true); break
             case "settings":  win.openSettings(); break
             case "session":   win.powerOpen = !win.powerOpen; break
+            case "power":     if (Leaving.pressed()) win.powerOpen = !win.powerOpen; break
             case "wireless":  win.wifiOpen = !win.wifiOpen; break
             case "bluetooth": win.btOpen = !win.btOpen; break
             }
@@ -897,9 +904,7 @@ Window {
             Panel {
                 width: parent.width
                 title: "Security"
-                // "1 checks ok" read as unfinished, which is a bad look on a
-                // panel whose whole job is being trusted.
-                code: Security.okCount + (Security.okCount === 1 ? " check ok" : " checks ok")
+                code: Security.okCount + " of " + Security.rows.length + " ok"
                 /* The mark by the title is the only thing on the rail that says
                    "look here", and it was hardcoded on two panels and off on
                    the other two -- decoration where a signal was implied. It
@@ -1050,7 +1055,6 @@ Window {
         target: Drop
         // Somebody is at the door, or the file manager has something to send.
         function onWanted() {
-            win.launcherOpen = win.wifiOpen = win.mediaOpen = win.btOpen = false
             win.dropOpen = true
         }
         function onFailed(message) { win.notify(message, true) }
@@ -1172,7 +1176,7 @@ Window {
         x: Math.round((win.width + win.insetLeft - win.insetRight - width) / 2)
         y: Math.round((win.height + win.insetTop - win.insetBottom - height) / 2)
         width: Math.min(860 * win.s, win.width - 60)
-        height: Math.min(624 * win.s, win.height - 90)
+        height: Math.min(690 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
     }
@@ -1226,6 +1230,25 @@ Window {
 
     /* Everything that used to happen silently now says so. A launch that fails
        is one of these, not the only one. */
+    Connections { target: Leaving; function onRefused(why) { win.notify(why, true) } }
+    Connections {
+        target: System
+        function onRoomLow(megabytes) {
+            win.notify("Only " + megabytes + " MB left "
+                       + (Medium.live && !Medium.persistent ? "in this session, which lives in memory." : "to save in.")
+                       + " Empty the trash or delete something big.", megabytes < 200)
+        }
+    }
+    Connections {
+        target: Power
+        function onLow(percent, remaining) {
+            win.notify(percent > 5 ? "Battery at " + percent + "%." + (remaining ? " About " + remaining + " left." : "")
+                                   : "Battery at " + percent + "%. Save your work and plug in: soon this shuts down by itself.", percent <= 10)
+        }
+    }
+    // When the desktop has settled: what was not saved the last time.
+    Timer { interval: 3500; running: true; onTriggered: Leaving.offer() }
+
     Connections {
         target: Apps
         function onErrorChanged() {

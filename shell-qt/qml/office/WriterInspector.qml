@@ -69,11 +69,9 @@ Item {
                 Line {}
                 Pair {
                     label: "Font"
-                    HudDropdown {
+                    FontPicker {
                         anchors.right: parent.right; width: 142
-                        options: { var o = [], f = side.paper ? side.paper.fonts() : []; for (var i = 0; i < f.length; i++) o.push({ v: f[i], t: f[i] }); return o }
                         current: side.h.font || ""
-                        placeholder: side.h.font || "—"
                         onPicked: function (v) { side.paper.act("font", v) }
                     }
                 }
@@ -174,7 +172,7 @@ Item {
                     Tool { glyph: "alignright"; tip: "Right"; on: side.h.align === "right"; onClicked: side.paper.act("align", "right") }
                 }
                 Head { text: "In words, for who cannot see it" }
-                HudField { width: parent.width; text: side.h.alt || ""; placeholder: "A map of the network"; onAccepted: function (t) { side.paper.act("alt", t) } }
+                HudField { width: parent.width; text: side.h.alt || ""; settles: true; placeholder: "A map of the network"; onAccepted: function (t) { side.paper.act("alt", t) } }
             }
 
             // ── page ───────────────────────────────────────────

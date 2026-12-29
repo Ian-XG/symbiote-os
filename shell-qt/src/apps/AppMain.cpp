@@ -1,3 +1,4 @@
+#include "../Awake.h"
 #include "Capture.h"
 #include "../office/Book.h"
 #include "../office/Deck.h"
@@ -7,6 +8,7 @@
 #include "../office/PaperView.h"
 #include "AppMain.h"
 
+#include "../Greeter.h"
 #include "../Lens.h"
 #include "../PacedAnimationDriver.h"
 #include "../PixelIcons.h"
@@ -14,10 +16,12 @@
 #include "../SystemMonitor.h"
 #include "Desk.h"
 #include "Document.h"
+#include "Drafts.h"
 #include "FileWork.h"
 #include "Folder.h"
 #include "Pictures.h"
 #include "Scan.h"
+#include "Backup.h"
 #include "Sums.h"
 #include "Tasks.h"
 #include "Thumbs.h"
@@ -29,12 +33,16 @@
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QQuickWindow>
+#include <QSocketNotifier>
 #include <QTimer>
 
+#include <csignal>
 #include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 /* The programs the desktop brings with it: Files, Editor, Pictures, Monitor,
- * Calculator and Scan. The same executable as the desktop, so that they are
+ * Calculator, Scan, Backup. The same executable as the desktop, so that they are
  * drawn by the same code and cost no space of their own, and a process each,
  * so that one falling over is one window gone. */
 
@@ -45,8 +53,11 @@ const Known APPS[] = {
     {"files", "FilesApp", "Files"},       {"editor", "EditorApp", "Editor"},
     {"pictures", "PicturesApp", "Pictures"}, {"monitor", "MonitorApp", "Monitor"},
     {"calculator", "CalculatorApp", "Calculator"}, {"scan", "ScanApp", "Scan"},
+    {"backup", "BackupApp", "Backup"},
     {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
+    // Before there is a desktop: run by symbiote-signin, for greetd.
+    {"signin", "SignIn", "Sign in"},
 };
 
 /** Prefs asks the shell's launcher for icons. In here nobody else has one. */
@@ -65,10 +76,13 @@ class Host : public QObject
     Q_OBJECT
     Q_PROPERTY(QStringList args MEMBER args CONSTANT)
     Q_PROPERTY(QString title MEMBER title CONSTANT)
+    Q_PROPERTY(QString draft MEMBER draft CONSTANT)
 public:
     using QObject::QObject;
     QStringList args;
     QString title;
+    /** Something that was left behind and is to be brought back. */
+    QString draft;
     /** Tell the desktop, which can be seen when this window is gone. */
     Q_INVOKABLE void shell(const QString &what)
     {
@@ -80,13 +94,44 @@ public:
     }
     Q_INVOKABLE void say(const QString &text) { shell(QStringLiteral("say:") + text); }
     Q_INVOKABLE void complain(const QString &text) { qWarning("%s", qPrintable(text)); shell(QStringLiteral("fail:") + text); }
+    /** While `on`, the screen neither locks nor goes dark by itself. */
+    Q_INVOKABLE void stayAwake(bool on, const QString &why)
+    {
+        if (on) m_awake.hold(why); else m_awake.release();
+    }
     /** What is on the window now, for the glass of a menu to bend. */
     Q_INVOKABLE void photograph(QQuickWindow *w)
     {
         if (w && Photos::one())
             Photos::one()->setDesk(w->grabWindow());
     }
+
+private:
+    Awake m_awake{QStringLiteral("Symbiote OS")};
 };
+
+/* Told to end, as when the machine goes down: what is not saved is kept aside
+ * first. A handler may do next to nothing, so it only writes one byte. */
+int endPipe[2] = {-1, -1};
+void onEnd(int) { const char c = 1; const auto n = ::write(endPipe[1], &c, 1); Q_UNUSED(n) }
+
+void mindTheEnd(QGuiApplication &app)
+{
+    if (::pipe2(endPipe, O_CLOEXEC | O_NONBLOCK) != 0)
+        return;
+    auto *n = new QSocketNotifier(endPipe[0], QSocketNotifier::Read, &app);
+    QObject::connect(n, &QSocketNotifier::activated, &app, [n, &app] {
+        n->setEnabled(false);
+        for (const auto &keep : Drafts::endings())
+            keep();
+        app.exit(0);
+    });
+    struct sigaction s = {};
+    s.sa_handler = onEnd;
+    s.sa_flags = SA_RESTART | SA_RESETHAND;     // a second one is meant
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP})
+        ::sigaction(sig, &s, nullptr);
+}
 
 } // namespace
 
@@ -123,6 +168,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Document>("Symbiote.Parts", 1, 0, "Document");
     qmlRegisterType<Tasks>("Symbiote.Parts", 1, 0, "Tasks");
     qmlRegisterType<Scan>("Symbiote.Parts", 1, 0, "Scan");
+    qmlRegisterType<Backup>("Symbiote.Parts", 1, 0, "Backup");
     qmlRegisterType<Sums>("Symbiote.Parts", 1, 0, "Sums");
     qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
@@ -144,9 +190,17 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     std::unique_ptr<SystemMonitor> system;
     if (name == QLatin1String("monitor"))
         system = std::make_unique<SystemMonitor>();
+    std::unique_ptr<Greeter> greeter;
+    if (name == QLatin1String("signin"))
+        greeter = std::make_unique<Greeter>();
     Host host;
     host.title = QString::fromLatin1(which->title);
     host.args = args;
+    if (const qsizetype i = host.args.indexOf(QStringLiteral("--draft")); i >= 0) {
+        host.draft = host.args.value(i + 1);
+        host.args.remove(i, qMin<qsizetype>(2, host.args.size() - i));
+    }
+    mindTheEnd(app);
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
@@ -160,6 +214,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     ctx->setContextProperty(QStringLiteral("Work"), &work);
     ctx->setContextProperty(QStringLiteral("Host"), &host);
     ctx->setContextProperty(QStringLiteral("System"), system.get());
+    ctx->setContextProperty(QStringLiteral("Door"), greeter.get());
     ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);
     ctx->setContextProperty(QStringLiteral("softwareRender"), software);
 

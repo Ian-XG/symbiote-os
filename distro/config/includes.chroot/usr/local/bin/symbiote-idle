@@ -16,22 +16,31 @@ for b in /sys/class/backlight/*/brightness; do
 	[ -w "$b" ] && DIM=yes && break
 done
 
-# Not while the installer runs. It takes longer than ten minutes, nobody touches
-# anything meanwhile, and a lock screen over it looks like it went wrong.
-LOCK='pidof -q calamares || symbiote-lock'
+# Not while something says it is being watched: a presentation, a recording, the
+# installer. They tell logind (see Awake.h, and systemd-inhibit), and it is asked
+# each time. The installer alone takes longer than fifteen minutes with nobody
+# touching anything, and a dark screen then looks like it went wrong.
+if [ "${1:-}" = --unless-watched ]; then
+	busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+		org.freedesktop.login1.Manager ListInhibitors 2>/dev/null \
+		| grep -Eq '"([a-z-]+:)*idle(:[a-z-]+)*" "[^"]*" "[^"]*" "block"' && exit 0
+	shift
+	exec "$@"
+fi
+U='symbiote-idle --unless-watched'
 
 if [ -n "$DIM" ]; then
 	exec swayidle -w \
-		timeout 300  'brightnessctl -s set 10%' \
+		timeout 300  "$U brightnessctl -s set 10%" \
 		     resume  'brightnessctl -r' \
-		timeout 600  "$LOCK" \
-		timeout 900  'wlopm --off "*"' \
+		timeout 600  "$U symbiote-lock" \
+		timeout 900  "$U wlopm --off '*'" \
 		     resume  'wlopm --on "*"' \
 		before-sleep 'symbiote-lock'
 fi
 
 exec swayidle -w \
-	timeout 600  "$LOCK" \
-	timeout 900  'wlopm --off "*"' \
+	timeout 600  "$U symbiote-lock" \
+	timeout 900  "$U wlopm --off '*'" \
 	     resume  'wlopm --on "*"' \
 	before-sleep 'symbiote-lock'

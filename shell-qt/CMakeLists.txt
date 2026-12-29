@@ -112,6 +112,7 @@ qt_add_executable(symbiote-shell-qt
     src/apps/Real.cpp
     src/apps/Sums.cpp
     src/apps/Scan.cpp
+    src/apps/Backup.cpp
     src/apps/Tasks.cpp
     src/apps/Pictures.h
     src/apps/Capture.cpp
@@ -123,11 +124,16 @@ qt_add_executable(symbiote-shell-qt
     src/DisplayService.cpp
     src/TimeService.cpp
     src/RegionService.cpp
+    src/Greeter.cpp
+    src/UpdateService.cpp
+    src/AccountService.cpp
     src/NotificationService.cpp
     src/VpnService.cpp
     src/BluetoothAgent.cpp
     src/PacedAnimationDriver.h
     src/PowerActions.h
+    src/Leaving.h
+    src/Reminder.h
     src/PixelIcons.h
     src/WorkArea.cpp
     src/PrefsStore.h
@@ -253,6 +259,8 @@ set(SYMBIOTE_QML
     qml/apps/CalculatorApp.qml
     qml/apps/CaptureApp.qml
     qml/apps/ScanApp.qml
+    qml/apps/BackupApp.qml
+    qml/apps/SignIn.qml
 )
 # Writer, Sheet and Slides.
 file(GLOB OFFICE_QML RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS qml/office/*.qml)

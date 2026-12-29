@@ -133,6 +133,8 @@ void NetworkService::readProfile(const QString &path)
         // Kept also when it is not for Wi-Fi, or it would be read again each time.
         m_profiles.insert(path, {QString::fromUtf8(ssidOf(all)),
                                  about.value(QStringLiteral("autoconnect"), true).toBool(),
+                                 all.value(QStringLiteral("802-11-wireless"))
+                                     .value(QStringLiteral("assigned-mac-address")).toString().startsWith(QLatin1String("stable")),
                                  about.value(QStringLiteral("timestamp")).toULongLong()});
         rebuild();
     });
@@ -287,6 +289,7 @@ void NetworkService::rebuild()
                   : mhz > 4000 ? QStringLiteral("5 GHz") : QStringLiteral("2.4 GHz");
         n["saved"] = !profile.isEmpty() && !(m_trying && m_try.first && ssid == m_try.ssid);
         n["autoJoin"] = m_profiles.value(profile).autoJoin;
+        n["ownAddress"] = m_profiles.value(profile).ownAddress;
         n["connected"] = ssid == on;
         n["joining"] = ssid == m_joining;
         rows[ssid] = n;
@@ -356,6 +359,7 @@ void NetworkService::rebuild()
                 break;
             }
         m_current["autoJoin"] = m_profiles.value(profileFor(on)).autoJoin;
+        m_current["ownAddress"] = m_profiles.value(profileFor(on)).ownAddress;
     }
 
     const qlonglong scanned = m_nm.value(m_device, WIFI, "LastScan").toLongLong();
@@ -669,6 +673,31 @@ void NetworkService::setAutoJoin(const QString &ssid, bool on)
         all["connection"]["autoconnect"] = on;
         // It has no password in it, and NetworkManager then keeps the one it has.
         call(profile, PROFILE, "Update", {QVariant::fromValue(all)});
+    });
+}
+
+void NetworkService::setOwnAddress(const QString &ssid, bool on)
+{
+    const QString profile = profileFor(ssid);
+    if (profile.isEmpty())
+        return;
+    call(profile, PROFILE, "GetSettings", {}, [this, profile, ssid, on](const QDBusMessage &r) {
+        if (r.type() == QDBusMessage::ErrorMessage || r.arguments().isEmpty())
+            return;
+        auto all = qdbus_cast<BusInterfaces>(r.arguments().at(0));
+        QVariantMap &radio = all["802-11-wireless"];
+        // The same thing under its old name, which would contradict it.
+        radio.remove("cloned-mac-address");
+        radio["assigned-mac-address"] = on ? QStringLiteral("stable-ssid") : QStringLiteral("permanent");
+        call(profile, PROFILE, "Update", {QVariant::fromValue(all)}, [this, ssid](const QDBusMessage &u) {
+            if (u.type() == QDBusMessage::ErrorMessage) {
+                m_lastError = QStringLiteral("%1 could not be changed: %2").arg(ssid, u.errorMessage());
+                emit changed();
+            } else if (m_current.value("ssid").toString() == ssid) {
+                // The address is settled on joining, so join again.
+                connectTo(ssid, QString());
+            }
+        });
     });
 }
 

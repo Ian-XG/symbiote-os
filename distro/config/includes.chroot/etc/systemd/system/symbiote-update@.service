@@ -1,0 +1,15 @@
+# Started by Settings: symbiote-update@check.service looks for updates and
+# symbiote-update@install.service installs them. polkit lets whoever may use
+# sudo start these two alone.
+[Unit]
+Description=System updates: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-update %i
+# If it was stopped halfway, that has to be said too.
+ExecStopPost=/usr/local/bin/symbiote-update ended
+# What it wrote is read after it ends.
+RuntimeDirectory=symbiote-update
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=infinity

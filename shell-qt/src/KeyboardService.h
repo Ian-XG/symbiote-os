@@ -12,26 +12,20 @@
  * masked and the failure looks like a wrong password rather than a wrong
  * layout.
  *
- * labwc reads XKB_DEFAULT_LAYOUT from ~/.config/labwc/environment at startup.
- * There is no way to change a wlroots compositor's layout without restarting
- * it, so this writes the file and says plainly that it takes effect on the
- * next sign-in rather than pretending otherwise.
+ * labwc reads XKB_DEFAULT_LAYOUT from ~/.config/labwc/environment when it
+ * starts, and again when it is told to look at its settings afresh, so a layout
+ * is in use as soon as it is chosen.
  */
 class KeyboardService : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString layout READ layout NOTIFY changed)
-    Q_PROPERTY(QString pendingLayout READ pendingLayout NOTIFY changed)
-    /** True when a different layout is saved but not yet in effect. */
-    Q_PROPERTY(bool restartNeeded READ restartNeeded NOTIFY changed)
-    Q_PROPERTY(QVariantList layouts READ layouts CONSTANT)
+    Q_PROPERTY(QVariantList layouts READ layouts NOTIFY changed)
 
 public:
     explicit KeyboardService(QObject *parent = nullptr);
 
     QString layout() const { return m_active; }
-    QString pendingLayout() const { return m_pending; }
-    bool restartNeeded() const { return m_pending != m_active; }
     QVariantList layouts() const;
 
     Q_INVOKABLE void setLayout(const QString &code);
@@ -42,8 +36,5 @@ signals:
 private:
     QString configPath() const;
 
-    // What the running compositor was given, from the environment it inherited.
     QString m_active;
-    // What the file says, which is what the next session will get.
-    QString m_pending;
 };

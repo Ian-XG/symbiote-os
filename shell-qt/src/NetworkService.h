@@ -29,7 +29,7 @@ class NetworkService : public QObject
     Q_PROPERTY(bool blocked READ blocked NOTIFY changed)
     Q_PROPERTY(QString device READ device NOTIFY changed)
     /* [{ ssid, strength, bars, band, secure, security, label, connected,
-          joining, saved, autoJoin }], one for each name, not for each radio. */
+          joining, saved, autoJoin, ownAddress }], one for each name, not for each radio. */
     Q_PROPERTY(QVariantList networks READ networks NOTIFY changed)
     /* The one in use: { ssid, bars, strength, band, label, speed, address,
        prefix, gateway, dns, address6, mac }. Empty when there is none. */
@@ -86,6 +86,9 @@ public:
     Q_INVOKABLE void setEnabled(bool on);
     Q_INVOKABLE void forget(const QString &ssid);
     Q_INVOKABLE void setAutoJoin(const QString &ssid, bool on);
+    /** Go by an address made up for this network alone, always the same there,
+        in place of the one the radio was made with. */
+    Q_INVOKABLE void setOwnAddress(const QString &ssid, bool on);
 
     /** What is wrong with this as a password for that kind of network, or "". */
     Q_INVOKABLE QString passwordProblem(const QString &security, const QString &password) const;
@@ -109,6 +112,7 @@ private:
     struct Profile {
         QString ssid;
         bool autoJoin = true;
+        bool ownAddress = false;
         quint64 lastUsed = 0;
     };
     /** What somebody asked for and is waiting to see happen. */

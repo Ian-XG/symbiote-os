@@ -17,8 +17,18 @@
 # The first version only handled the exit case, so a hung Electron still left a
 # blank screen with nothing to read. That is what the watchdog is for.
 
+# Under /tmp where the README says, unless they are somebody else's from an
+# earlier session: those cannot be written to, and an old "ready" would hide a
+# desktop that never was.
 LOG=/tmp/symbiote-shell.log
 READY=/tmp/symbiote-shell-ready
+for f in "$LOG" "$READY"; do
+	if [ -e "$f" ] && [ ! -O "$f" ]; then
+		LOG="/tmp/symbiote-shell-$(id -un).log"
+		READY="/tmp/symbiote-shell-ready-$(id -un)"
+	fi
+done
+export SYMBIOTE_READY="$READY"
 WATCHDOG_SECONDS=45
 
 # One shell. The Electron build was carried as a fallback until the Qt port had
@@ -47,6 +57,7 @@ diagnostics() {
 	echo '  symbiote.drm=card1    use a specific GPU'
 }
 
+REPORT="${XDG_RUNTIME_DIR:-/tmp}/symbiote-report.txt"
 open_report() {
 	title="$1"
 	follow="$2"   # "follow" to keep tailing, empty for a one-shot dump
@@ -58,14 +69,14 @@ open_report() {
 		diagnostics
 		echo
 		echo "--- $LOG ---"
-	} > /tmp/symbiote-report.txt
+	} > $REPORT
 	if [ "$follow" = "follow" ]; then
 		foot -T "Symbiote Shell" sh -c \
-			"cat /tmp/symbiote-report.txt; tail -f $LOG 2>/dev/null" &
+			"cat $REPORT; tail -f $LOG 2>/dev/null" &
 		report_pid=$!
 	else
 		foot -T "Symbiote Shell" sh -c \
-			"cat /tmp/symbiote-report.txt; tail -40 $LOG 2>/dev/null; echo; exec \${SHELL:-sh}" &
+			"cat $REPORT; tail -40 $LOG 2>/dev/null; echo; exec \${SHELL:-sh}" &
 		report_pid=$!
 	fi
 }

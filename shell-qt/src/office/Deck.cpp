@@ -20,7 +20,24 @@ constexpr int STEPS = 200;
 
 double num(const QVariant &v, double low, double high) { const double d = v.toDouble(); return std::isfinite(d) ? qBound(low, d, high) : low; }
 
-Fill groundFrom(const QVariant &v) { return Fill::of(inkFrom(v.toString())); }
+/** A colour, or "blend:40:#ffffff:#c0d0e0": an angle and the colours along it. */
+Fill groundFrom(const QVariant &v)
+{
+    const QStringList p = v.toString().split(u':');
+    if (p[0] != QLatin1String("blend"))
+        return Fill::of(inkFrom(v.toString()));
+    Fill f;
+    for (int i = 2; i < p.size() && i < 8; ++i)
+        if (const QColor c(p[i]); c.isValid())
+            f.stops << Fill::Stop{0, Ink::of(c)};
+    if (f.stops.size() < 2)
+        return Fill::of(f.stops.value(0).ink);
+    for (int i = 0; i < f.stops.size(); ++i)
+        f.stops[i].at = float(i) / (f.stops.size() - 1);
+    f.kind = Fill::Gradient;
+    f.angle = std::fmod(p[1].toFloat(), 360.f);
+    return f;
+}
 
 /** Text boxes and shapes the letters of which would be lost on it. */
 Element textBox(const QRectF &box)
@@ -449,6 +466,21 @@ void Deck::setTheme(const QString &key)
     changedAll();
 }
 
+void Deck::setFonts(const QString &head, const QString &body)
+{
+    if (!count())
+        return;
+    mark(QStringLiteral("fonts"));
+    for (MasterP &m : m_state.masters) {
+        m->stamp = newStamp();                          // that is how the small slides know
+        if (!head.isEmpty())
+            m->headFont = head.left(100);
+        if (!body.isEmpty())
+            m->bodyFont = body.left(100);
+    }
+    changedAll();
+}
+
 void Deck::setSlideSize(double w, double h)
 {
     const QSizeF to(qBound(72., w, 4032.), qBound(72., h, 4032.)), from = m_state.size;
@@ -841,6 +873,13 @@ QVariantMap Deck::slideInfo() const
     m[QStringLiteral("grounded")] = s.grounded;
     m[QStringLiteral("ground")] = in.colour(g.kind == Fill::Gradient ? g.stops.value(0).ink : g.ink).name();
     m[QStringLiteral("groundInk")] = s.grounded ? inkText(g.kind == Fill::Gradient ? g.stops.value(0).ink : g.ink) : QString();
+    QString all = m[QStringLiteral("groundInk")].toString();
+    if (s.grounded && g.kind == Fill::Gradient) {
+        all = QStringLiteral("blend:%1").arg(double(g.angle));
+        for (const Fill::Stop &q : g.stops)
+            all += u':' + in.colour(q.ink).name();
+    }
+    m[QStringLiteral("groundIs")] = all;
     m[QStringLiteral("ground2")] = g.kind == Fill::Gradient ? in.colour(g.stops.last().ink).name() : QString();
     QVariantList c;
     for (QRgb rgb : t.colours)
