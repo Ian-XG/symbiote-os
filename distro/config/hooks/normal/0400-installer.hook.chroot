@@ -90,6 +90,13 @@ ls /usr/share/symbiote/install/efi/grub-efi-amd64_*.deb \
 	/usr/share/symbiote/install/luks/cryptsetup-initramfs_*.deb
 command -v unsquashfs
 
+# The question for the passphrase of an encrypted disk is drawn by a hook that
+# looks for two places in cryptsetup's own script. Without them the disk still
+# opens, with Debian's question; an image that would do that is not wanted.
+[ -x /etc/initramfs-tools/hooks/symbiote-unlock ] && [ -r /usr/share/symbiote/unlock ]
+grep -q '^ *keyscriptarg="Please unlock disk ' /usr/lib/cryptsetup/functions
+grep -q '^cryptsetup_message() {$' /usr/lib/cryptsetup/functions
+
 # The shipped entry says "Install Debian", which is true underneath and
 # confusing on screen.
 DESKTOP=/usr/share/applications/calamares-install-debian.desktop

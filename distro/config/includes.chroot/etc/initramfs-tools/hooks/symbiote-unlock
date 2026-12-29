@@ -1,0 +1,36 @@
+#!/bin/sh
+# The question for the passphrase of the disk, as this system asks things.
+#
+# It changes two places in the copy of cryptsetup's functions that goes into the
+# initramfs, never the file on the disk. If that line is not there one day, the
+# question stays as Debian writes it: whatever happens here, the disk opens.
+case "$1" in prereqs) echo cryptroot; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+
+functions="$DESTDIR/lib/cryptsetup/functions"
+ask=/usr/share/symbiote/unlock
+[ -f "$functions" ] && [ -r "$ask" ] || exit 0
+if ! grep -q '^ *keyscriptarg="Please unlock disk ' "$functions" \
+	|| ! grep -q '^cryptsetup_message() {$' "$functions"; then
+	echo "W: symbiote-unlock: cryptsetup asks in another way now, its own question stays" >&2
+	exit 0
+fi
+
+# The keys the question is answered with are put into the initramfs with it, so
+# this is the layout in use there and not the one chosen since.
+XKBLAYOUT=
+[ -r /etc/default/keyboard ] && . /etc/default/keyboard
+keys=$(printf '%s' "${XKBLAYOUT%%,*}" | tr -cd 'a-z' | tr 'a-z' 'A-Z')
+
+# What cryptsetup says after each answer is where the keys are shown again: not
+# after a wrong one, which is asked again at once, and always after the rest, as
+# a shell to repair things with may follow. The question itself says when an
+# answer was wrong, and a disk that opened needs no words.
+sed "s/@KEYBOARD@/$keys/" "$ask" > "$DESTDIR/lib/cryptsetup/symbiote-ask" \
+	&& chmod 0755 "$DESTDIR/lib/cryptsetup/symbiote-ask" \
+	&& sed -i 's|^\( *\)keyscriptarg="Please unlock disk .*|\1keyscript=/lib/cryptsetup/symbiote-ask|
+/^cryptsetup_message() {$/a\
+    case "$*" in *"failed, bad password or options?") return 0 ;; esac\
+    stty echo < /dev/console 2>/dev/null\
+    case "$*" in *": set up successfully") return 0 ;; esac' "$functions"
+exit 0

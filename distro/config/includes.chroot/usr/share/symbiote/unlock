@@ -1,0 +1,93 @@
+#!/bin/sh
+# Asks for the passphrase of the disk, before the system is there. Runs in the
+# initramfs in place of cryptsetup's askpass (see hooks/symbiote-unlock), and
+# leaves the reading to it: what is typed goes from there to cryptsetup and is
+# not seen here. Standard output is the passphrase, so nothing else goes there.
+askpass=/lib/cryptsetup/askpass
+keyboard="@KEYBOARD@"
+
+# Which disk, when there is more than one to open.
+which=
+[ "$(grep -c '^[^#]' /cryptroot/crypttab 2>/dev/null)" -gt 1 ] 2>/dev/null && which=" ($CRYPTTAB_SOURCE)"
+
+# A second question for the same disk means the first answer was wrong, also
+# after cryptsetup has given up and started again.
+again=
+[ -e "/cryptroot/asked-$CRYPTTAB_NAME" ] && again=yes
+: > "/cryptroot/asked-$CRYPTTAB_NAME" 2>/dev/null
+
+size=$(stty size < /dev/console 2>/dev/null)
+rows=${size% *} cols=${size#* }
+# A serial line, or something that is not a screen: only the question.
+if ! [ "$rows" -ge 14 ] 2>/dev/null || ! [ "$cols" -ge 62 ] 2>/dev/null; then
+	[ -z "$again" ] || echo "That is not the one. Try again." > /dev/console
+	"$askpass" "Passphrase for the encrypted disk$which: "
+	said=$?
+	stty -echo < /dev/console 2>/dev/null
+	exit $said
+fi
+
+say() { printf "$@" > /dev/console 2>/dev/null; }
+# at ROW TEXT: in the middle of the line
+at() { say '\033[%d;%dH\033[2K%s' "$1" $(( (cols - ${#2}) / 2 + 1 )) "$2"; }
+
+# Black on white, like the rest. The bright colours are for messages, which have
+# to be read on white too: 0 is the paper, 7 and F the ink, 8 the grey.
+say '\033]P0ffffff\033]P7000000\033]PF000000\033]P8767676\033]P2007a2e\033]PA007a2e\033]P38a6500\033]PE8a6500\033]P6006a80\033]PB006a80'
+say '\033[0m\033[2J'
+
+if [ "$rows" -ge 28 ]; then
+	top=$(( (rows - 26) / 2 + 1 ))
+	left=$(( (cols - 30) / 2 + 1 ))
+	while IFS= read -r line; do
+		say '\033[%d;%dH%s' "$top" "$left" "$line"
+		top=$(( top + 1 ))
+	done <<-'SPIDER'
+	      ▀▄              ▄▀
+	       █              █
+	        █            █
+	        ▀▄          ▄▀
+	 ▀▄▄     █▄        ▄█     ▄▄▀
+	    ▀▄    █▄      ▄█    ▄▀
+	      ▀▄  ▀█▄█▄▄█▄█▀  ▄▀
+	        ▀██▄██████▄██▀
+	          ▄████████▄
+	     ▄▄█▀▀▀████████▀▀▀█▄▄
+	   ▄█▀    █▀██████▀█    ▀█▄
+	  ▀     ▄█▀ ██████ ▀█▄     ▀
+	       ▄█   ▀████▀   █▄
+	       █      ▀▀      █
+	      █▀              ▀█
+	     ▄▀                ▀▄
+	     █                  █
+	    █                    █
+	SPIDER
+	top=$(( top + 2 ))
+else
+	top=$(( rows / 2 - 3 ))
+fi
+
+at "$top" "symbiote os"
+if [ -n "$again" ]; then
+	at $(( top + 4 )) "That is not the one. Try again."
+else
+	say '\033[90m'
+	at $(( top + 4 )) "It opens the disk$which. Nothing shows while you type."
+	say '\033[0m'
+fi
+[ -z "$keyboard" ] || say '\033[%d;3H\033[90mKeyboard  %s\033[0m' $(( rows - 1 )) "$keyboard"
+
+say '\033[%d;%dH' $(( top + 2 )) $(( (cols - 13) / 2 + 1 ))
+"$askpass" "Passphrase: "
+said=$?
+# askpass shows the keys again when it ends, and somebody who saw the mistake is
+# already typing the passphrase once more. They stay hidden until cryptsetup has
+# answered: see hooks/symbiote-unlock, which turns them on again.
+stty -echo < /dev/console 2>/dev/null
+
+# Opening takes some seconds, on purpose: it is what makes guessing slow.
+at $(( top + 2 )) ""
+at $(( top + 4 )) "Opening the disk"
+# Whatever is said next goes to the corner, where it moves nothing.
+say '\033[H'
+exit $said
