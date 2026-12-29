@@ -20,7 +20,8 @@ where. Being written is not enough.
 - [x] A whole disk, encrypted — virtual machine
 - [x] Its passphrase is asked for on the keyboard that was chosen, and a mistake
       can be made — virtual machine, with symbols in it
-- [ ] The same on the screen that asks for it now, installed from the image
+- [x] The same on the screen that asks for it now, in a system installed from
+      the image — virtual machine
 - [x] The installer types on the keyboard chosen in it, so that the password and
       the passphrase are the ones on the keys — virtual machine
 - [ ] Beside another system that is already there
