@@ -28,9 +28,8 @@ where. Being written is not enough.
       the other one the same afterwards and both in the menu — virtual machine,
       on a disk laid out as Windows leaves it
 - [ ] The same beside a real Windows
-- [x] The menu of an installed system is ours — virtual machine, put there by
-      hand
-- [ ] The same, put there by the installer of an image
+- [x] The menu of an installed system is ours, put there by the installer, and
+      black and white where it is only text — virtual machine
 - [x] The installed system starts with Secure Boot on — virtual machine
 - [x] It asks who you are, and signs out and in again — virtual machine
 - [x] The password is changed from Settings, and the lock screen takes the new
