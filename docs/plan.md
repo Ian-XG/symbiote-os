@@ -64,7 +64,8 @@ where. Being written is not enough.
 - [ ] The same on an installed machine with Debian's own servers
 - [x] Permissions given one action at a time — 32 cases against the rules
 - [x] The desktop updates itself too, from the releases, if they are signed —
-      53 checks on a copy of the system, with 13 things that must be refused
+      53 checks on a copy of the system, with 13 things that must be refused,
+      and once on the running 2.8 image, started by the ordinary user
 - [ ] The signing key is made and kept by the owner: see docs/signing.md. Until
       then a new version is announced and not installed.
 
