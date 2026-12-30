@@ -285,7 +285,8 @@ starts from are on a partition of their own outside the encryption.
 An installed system asks who you are on a screen of its own, and Settings →
 Updates looks for what Debian has fixed and installs it. It looks when you press
 the button and never by itself: a machine that is used to look at networks
-should not talk on one without being asked.
+should not talk on one without being asked. A newer Symbiote OS is installed
+from the same page, without touching your files, if it is signed by the project.
 
 **Next to Windows.** Choose *Install alongside*, press the partition to make
 smaller in the first bar and move the divider in the second. Windows stays in
@@ -339,7 +340,7 @@ quietly evaporate are worse than settings that tell you they will.
 - AppArmor profiles are enabled.
 - SSH is masked. There is no remote entry point.
 - polkit grants the operator NetworkManager, BlueZ, mounting and ejecting
-  drives, installing Debian's updates, and shutdown — action by action, not a
+  drives, installing signed updates, and shutdown — action by action, not a
   blanket yes. Without it the desktop could scan for Wi-Fi networks and never
   join one, because greetd starts the session through seatd rather than logind
   and polkit saw no active session.

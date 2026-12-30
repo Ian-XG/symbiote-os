@@ -12,11 +12,15 @@ on:
     paths:
       - "shell-qt/**"
       - "Dockerfile.build"
+      - "packaging/**"
+      - "distro/config/includes.chroot/**"
       - ".github/workflows/shell.yml"
   pull_request:
     paths:
       - "shell-qt/**"
       - "Dockerfile.build"
+      - "packaging/**"
+      - "distro/config/includes.chroot/**"
       - ".github/workflows/shell.yml"
   workflow_dispatch:
 
@@ -58,6 +62,13 @@ jobs:
         run: |
           docker run --rm -v "$PWD":/build -w /build symbiote-build \
             bash -euo pipefail -c 'bash shell-qt/tests/run.sh'
+
+      # A newer desktop going in over an older one, and everything that must be
+      # refused: another key, a changed file, an old version under a new name.
+      - name: Test the updates
+        run: |
+          docker run --rm -e THROWAWAY=1 -v "$PWD":/build:ro -w /build symbiote-build \
+            packaging/test-update.sh
 
       # The screenshots in the README are generated, not drawn. Rendering them
       # on every change is how a layout bug gets noticed by a person looking at

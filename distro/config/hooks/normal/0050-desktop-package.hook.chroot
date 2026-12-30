@@ -1,0 +1,12 @@
+#!/bin/sh
+# Our own files, already in place, are handed to dpkg as the package they are,
+# so that a newer version of it can replace them. See packaging/desktop.sh.
+#
+# Before the other hooks: those that change one of these files should not find
+# it changed back.
+set -e
+
+DEB=$(ls /var/cache/symbiote/symbiote-desktop_*.deb)
+DEBIAN_FRONTEND=noninteractive dpkg -i "$DEB"
+rm -rf /var/cache/symbiote
+dpkg-query -W -f='I: ${Package} ${Version} ${Status}\n' symbiote-desktop

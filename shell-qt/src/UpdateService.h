@@ -32,6 +32,10 @@ class UpdateService : public QObject
     Q_PROPERTY(double checked READ checked NOTIFY changed)
     /** A Symbiote OS newer than this one, or "". */
     Q_PROPERTY(QString release READ release NOTIFY changed)
+    /** That one can be installed from here, and not only downloaded. */
+    Q_PROPERTY(bool reachable READ reachable NOTIFY changed)
+    /** The Symbiote OS that was just installed, or "". */
+    Q_PROPERTY(QString desktop READ desktop NOTIFY changed)
     /** Running from the medium: there is nothing to update. */
     Q_PROPERTY(bool live READ live CONSTANT)
     /** [{ name, here, there, security }] */
@@ -52,11 +56,14 @@ public:
     bool restart() const { return m_said.value(QStringLiteral("restart")) == QLatin1String("yes"); }
     double checked() const { return m_said.value(QStringLiteral("checked")).toDouble(); }
     QString release() const;
+    bool reachable() const { return !m_live && m_said.value(QStringLiteral("reachable")) == QLatin1String("yes"); }
+    QString desktop() const { return m_said.value(QStringLiteral("desktop")); }
     bool live() const { return m_live; }
     QVariantList list() const { return m_list; }
 
     Q_INVOKABLE void check() { start(QStringLiteral("check")); }
     Q_INVOKABLE void install() { start(QStringLiteral("install")); }
+    Q_INVOKABLE void installDesktop() { start(QStringLiteral("desktop")); }
 
     /** Whether version a comes after version b: "2.10" after "2.9". */
     static bool newer(const QString &a, const QString &b);

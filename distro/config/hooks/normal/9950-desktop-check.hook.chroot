@@ -1,0 +1,16 @@
+#!/bin/sh
+# Every file of the desktop package is as it was packed. One that a hook
+# changed would be changed back by the next version, on installed systems only
+# and without a word.
+set -e
+
+changed=$(dpkg --verify symbiote-desktop)
+if [ -n "$changed" ]; then
+	printf 'E: changed after it was packed:\n%s\n' "$changed" >&2
+	exit 1
+fi
+# What the updater needs to tell that a version is ours.
+for tool in ssh-keygen jq curl; do
+	command -v "$tool" >/dev/null || { echo "E: the updater needs $tool" >&2; exit 1; }
+done
+echo "I: the desktop package is whole"

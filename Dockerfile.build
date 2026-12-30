@@ -21,6 +21,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl \
       git \
       rsync \
+      dpkg-dev \
+      openssh-client \
+      jq \
       python3 \
       make \
       g++ \

@@ -31,7 +31,8 @@ Item {
     readonly property bool live: enabled && !busy
     readonly property bool lit: live && (hover.hovered || variant === "solid") && !hold
 
-    implicitWidth: label.implicitWidth + 28
+    // Whole pixels, or the last one of the outline is cut off.
+    implicitWidth: Math.ceil(label.implicitWidth) + 28
     implicitHeight: Theme.ctrlHeight
     width: fill ? (parent ? parent.width : implicitWidth) : implicitWidth
     height: implicitHeight

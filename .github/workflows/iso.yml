@@ -230,6 +230,30 @@ jobs:
             fi
           } > "$GITHUB_WORKSPACE/release-notes.md"
 
+      # The desktop by itself, for systems already installed. They take it only
+      # with a signature by the owner's key, so without the key there is nothing
+      # to publish: they are told of the version and pointed at the image.
+      - name: Sign the desktop package
+        env:
+          KEY: ${{ secrets.SYMBIOTE_SIGNING_KEY }}
+          SIGNERS: distro/config/includes.chroot/usr/share/symbiote/release-signers
+        run: |
+          set -euo pipefail
+          deb=$(ls distro/symbiote-desktop_*_amd64.deb)
+          if [ -z "$KEY" ]; then
+            echo "::warning::No SYMBIOTE_SIGNING_KEY: this release cannot be installed from Settings"
+            exit 0
+          fi
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key"' EXIT
+          # Pasted in a browser: with other line ends, or without the last one.
+          printf '%s\n' "$KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          ssh-keygen -Y sign -f "$RUNNER_TEMP/key" -n symbiote-desktop < "$deb" > "$deb.sig"
+          # By the key the image knows, or every system would refuse it.
+          ssh-keygen -Y verify -f "$SIGNERS" -I release@symbiote -n symbiote-desktop -s "$deb.sig" < "$deb" \
+            || { echo "::error::The key is not the one in $SIGNERS"; exit 1; }
+          install -m 644 "$deb" "$deb.sig" out/
+
       # The artifact keeps the WHOLE, unsplit ISO — one download, no
       # reassembly, for anyone with repo access. It is the fast path; the
       # release parts are the durable, shareable, non-expiring one.

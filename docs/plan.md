@@ -63,8 +63,10 @@ where. Being written is not enough.
       stand-in for apt
 - [ ] The same on an installed machine with Debian's own servers
 - [x] Permissions given one action at a time — 32 cases against the rules
-- [ ] The desktop shell updates itself too: today a new shell means a new image.
-      It needs a package repository and a signing key, kept by the owner.
+- [x] The desktop updates itself too, from the releases, if they are signed —
+      53 checks on a copy of the system, with 13 things that must be refused
+- [ ] The signing key is made and kept by the owner: see docs/signing.md. Until
+      then a new version is announced and not installed.
 
 ## 5. The kit
 

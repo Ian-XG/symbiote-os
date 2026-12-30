@@ -1,0 +1,4 @@
+# Who may sign a new version of the desktop, in the format of ssh-keygen -Y:
+#   release@symbiote namespaces="symbiote-desktop" ssh-ed25519 AAAA...
+# The other half of the key is with the owner of the project. As long as there
+# is no line here, Settings says that a version is out and does not install it.

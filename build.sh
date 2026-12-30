@@ -117,6 +117,15 @@ if ! grep -q "versionedName:.*$VER" "$DESC"; then
 	exit 1
 fi
 
+step "Packing the desktop"
+# What is ours, as one package. The image installs it over the same files, and
+# an installed system is brought to a newer version with a newer one.
+DEB_DIR="$WORK/distro/config/includes.chroot/var/cache/symbiote"
+rm -rf "$DEB_DIR" "$WORK/deb"
+bash "$SRC/packaging/desktop.sh" "$WORK/distro/config/includes.chroot" "$VER" "$WORK/deb"
+mkdir -p "$DEB_DIR"
+cp "$WORK/deb/"symbiote-desktop_*.deb "$DEB_DIR/"
+
 step "Configuring live-build"
 cd "$WORK/distro"
 chmod +x auto/config
@@ -136,7 +145,7 @@ if [ -z "$ISO" ]; then
 	echo "E: live-build produced no ISO" >&2
 	exit 1
 fi
-cp "$ISO" "$SRC/distro/"
+cp "$ISO" "$WORK/deb/"symbiote-desktop_*.deb "$SRC/distro/"
 ls -lh "$SRC/distro/$(basename "$ISO")"
 
 step "Done"

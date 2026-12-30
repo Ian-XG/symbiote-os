@@ -10,6 +10,7 @@ distro/*.files
 distro/*.packages
 distro/*.log
 *.iso
+*.deb
 
 # Electron shell: dependencies and generated bundles. The shell itself is kept
 # for now — the Qt port replaced it, but it is not retired until Qt is proven

@@ -1421,7 +1421,8 @@ Item {
                             case "checking":   return "Looking for updates"
                             case "installing": return "Installing updates"
                             case "failed":     return "That did not work"
-                            case "done":       return Updates.installed === 1 ? "1 update was installed"
+                            case "done":       return Updates.desktop ? "Symbiote OS " + Updates.desktop + " is installed"
+                                                    : Updates.installed === 1 ? "1 update was installed"
                                                     : Updates.installed + " updates were installed"
                             case "ready":      return Updates.count === 0 ? "Everything is up to date"
                                                     : Updates.count === 1 ? "1 update" : Updates.count + " updates"
@@ -1525,13 +1526,23 @@ Item {
                     SettingRow {
                         label: Updates.release ? "Symbiote OS " + Updates.release + " is out" : "Symbiote OS " + System.release
                         hint: Updates.release
-                              ? "The desktop itself comes with a new image. Keep your files elsewhere before installing it."
+                              ? (Updates.reachable ? "The desktop, its apps and its settings. Your files stay where they are."
+                                 : "This one comes with a new image. Keep your files elsewhere before installing it.")
                               : "New versions are looked for together with the updates"
                         separator: false
-                        HudButton {
-                            visible: Updates.release !== ""
-                            text: "Open the page"
-                            onClicked: Qt.openUrlExternally("https://github.com/Ian-XG/symbiote-os/releases/latest")
+                        Row {
+                            spacing: 8
+                            HudButton {
+                                visible: Updates.release !== ""
+                                text: Updates.reachable ? "What is new" : "Open the page"
+                                onClicked: Qt.openUrlExternally("https://github.com/Ian-XG/symbiote-os/releases/latest")
+                            }
+                            HudButton {
+                                visible: Updates.release !== "" && Updates.reachable && !Updates.busy
+                                text: "Install"
+                                variant: "solid"
+                                onClicked: Updates.installDesktop()
+                            }
                         }
                     }
                 }
