@@ -72,6 +72,21 @@ AppWindow {
         folder.path = path
         view.forceActiveFocus()
     }
+    /** A drive that was taken out, or a folder that somebody deleted. */
+    Connections {
+        target: folder
+        function onStateChanged() { if (!folder.loading && !folder.count) Qt.callLater(win.follow) }
+    }
+    function follow() {
+        var gone = folder.path
+        if (folder.loading || folder.count || trash || !gone || Desk.isFolder(gone)) return
+        var p = gone
+        while (p !== "/" && !Desk.isFolder(p)) p = Desk.parentOf(p)
+        // Where drives are put there is nothing else to see.
+        settle(p === "/" || /^\/(run\/)?media(\/|$)/.test(p) ? Desk.home : p)
+        back = back.filter(function (b) { return b !== gone })
+        say("“" + Desk.nameOf(gone) + "” is no longer there")
+    }
     function goBack() {
         if (searching) { search.text = ""; folder.search = ""; return }
         if (!back.length) return
@@ -959,7 +974,7 @@ AppWindow {
                 Text {
                     visible: !progress.visible && !emptying.visible
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (folder.count, Desk.size(Desk.freeSpace(folder.path))) + " free"
+                    text: (folder.count, Desk.size(Math.max(0, Desk.freeSpace(folder.path)))) + " free"
                     color: Theme.textMuted
                     font.family: Theme.face; font.pixelSize: Theme.sizeXs
                 }

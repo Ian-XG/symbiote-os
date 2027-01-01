@@ -183,7 +183,7 @@ QVariantList Disks::parse(const Objects &all, const QSet<QString> &system)
         const QString label = ib.value(s("IdLabel")).toString(), role = purpose(p.value(s("Type")).toString());
         const qint64 size = b.value(s("Size")).toLongLong();
         return QVariantMap{{"key", path}, {"inner", open}, {"device", device(path)}, {"fs", fs}, {"label", label}, {"role", role},
-            {"what", !label.isEmpty() ? label : !role.isEmpty() ? role : fs == s("swap") ? s("Swap") : ours && at.contains(s("/")) ? s("Symbiote OS") : fs.isEmpty() && !box ? s("Nothing on it") : ::size(size)},
+            {"what", !label.isEmpty() ? label : !role.isEmpty() ? role : fs == s("swap") ? s("Swap") : ours && at.contains(s("/")) ? s("Symbiote OS") : fs.isEmpty() && !box ? s("Empty, or not known") : ::size(size)},
             {"kind", fs.isEmpty() && box ? fsName(b.value(s("IdType")).toString()) : fsName(fs) + (box && !open.isEmpty() ? s(", encrypted") : QString())},
             {"size", double(size)}, {"offset", double(p.value(s("Offset")).toLongLong())}, {"at", at.value(0)}, {"mounts", at}, {"locked", box && open.isEmpty()}, {"box", box},
             {"ours", ours}, {"free", false}, {"system", b.value(s("HintSystem")).toBool()}, {"opens", in.contains(U + s(".Filesystem"))}, {"number", p.value(s("Number")).toInt()}};

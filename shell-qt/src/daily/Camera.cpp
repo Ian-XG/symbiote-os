@@ -80,6 +80,12 @@ static QString called(quint32 f)
     return f == V4L2_PIX_FMT_YUYV ? s("yuyv422") : f == V4L2_PIX_FMT_UYVY ? s("uyvy422") : f == V4L2_PIX_FMT_NV12 ? s("nv12") : f == V4L2_PIX_FMT_YUV420 ? s("yuv420p")
          : f == V4L2_PIX_FMT_RGB24 ? s("rgb24") : f == V4L2_PIX_FMT_BGR24 ? s("bgr24") : f == V4L2_PIX_FMT_GREY ? s("gray") : QString();
 }
+/** And what it is called in a file. */
+static QByteArray tag(quint32 f)
+{
+    return f == V4L2_PIX_FMT_YUYV ? "YUY2" : f == V4L2_PIX_FMT_UYVY ? "UYVY" : f == V4L2_PIX_FMT_NV12 ? "NV12" : f == V4L2_PIX_FMT_YUV420 ? "I420"
+         : f == V4L2_PIX_FMT_RGB24 ? "RGB\x18" : f == V4L2_PIX_FMT_BGR24 ? "BGR\x18" : "Y800";
+}
 
 // ── which there are, and what they can do ──────────────────────
 
@@ -143,6 +149,8 @@ Camera::Camera(QObject *parent) : QObject(parent)
     m_watch.setInterval(600);       // a moment for its rights to be set
     connect(dev, &QFileSystemWatcher::directoryChanged, &m_watch, qOverload<>(&QTimer::start));
     connect(&m_watch, &QTimer::timeout, this, &Camera::look);
+    m_mic.setStandardErrorFile(QProcess::nullDevice());
+    connect(&m_mic, &QProcess::readyReadStandardOutput, this, [this] { const QByteArray b = m_mic.readAllStandardOutput(); if (m_filming) m_pcm += b; });
     m_tick.setInterval(500);
     connect(&m_tick, &QTimer::timeout, this, &Camera::filmChanged);
 }
@@ -150,10 +158,12 @@ Camera::Camera(QObject *parent) : QObject(parent)
 Camera::~Camera()
 {
     delete m_tap;
+    m_mic.disconnect(this);
+    m_mic.kill();
+    m_mic.waitForFinished(500);
     if (m_maker) {
         m_maker->disconnect(this);
         m_maker->closeWriteChannel();
-        if (m_maker->processId() > 0) ::kill(pid_t(m_maker->processId()), SIGINT);
         m_maker->waitForFinished(5000);
     }
 }
@@ -342,6 +352,34 @@ QString Camera::placeFor(const QString &folder, const QString &ending)
     return at;
 }
 
+/* What ffmpeg is given: pictures and sound in one stream, each with the moment
+ * it was of. Just enough Matroska for that. */
+namespace Mkv {
+static QByteArray whole(quint64 v) { QByteArray b; do { b.prepend(char(v & 255)); v >>= 8; } while (v); return b; }
+static QByteArray size(quint64 n) { QByteArray b(8, 0); for (int i = 7; i > 0; --i) { b[i] = char(n & 255); n >>= 8; } b[0] = 1; return b; }
+static QByteArray put(quint32 id, const QByteArray &in) { return whole(id) + size(quint64(in.size())) + in; }
+static QByteArray put(quint32 id, quint64 v) { return put(id, whole(v)); }
+static QByteArray real(double d) { quint64 v; memcpy(&v, &d, 8); QByteArray b(8, 0); for (int i = 7; i >= 0; --i) { b[i] = char(v & 255); v >>= 8; } return b; }
+static QByteArray block(int track, int at, const QByteArray &in)
+{
+    QByteArray b = whole(0xA3) + size(quint64(in.size()) + 4);
+    b.reserve(b.size() + in.size() + 4);
+    b += char(0x80 | track); b += char((at >> 8) & 255); b += char(at & 255); b += char(0x80);
+    return b += in;
+}
+static QByteArray cluster(qint64 at, const QByteArray &blocks) { return put(0x1F43B675, put(0xE7, quint64(at)) + blocks); }
+static QByteArray head(const QByteArray &tag, const QSize &is, int rate)
+{
+    QByteArray video = put(0xB0, quint64(is.width())) + put(0xBA, quint64(is.height()));
+    if (!tag.isEmpty()) video += put(0x2EB524, tag);
+    QByteArray tracks = put(0xAE, put(0xD7, 1) + put(0x73C5, 1) + put(0x83, 1) + put(0x86, tag.isEmpty() ? QByteArray("V_MJPEG") : QByteArray("V_UNCOMPRESSED")) + put(0xE0, video));
+    if (rate) tracks += put(0xAE, put(0xD7, 2) + put(0x73C5, 2) + put(0x83, 2) + put(0x86, QByteArray("A_PCM/INT/LIT")) + put(0xE1, put(0xB5, real(rate)) + put(0x9F, 2) + put(0x6264, 16)));
+    // As long as it takes: how long is not known.
+    return put(0x1A45DFA3, put(0x4282, QByteArray("matroska")) + put(0x4287, 4) + put(0x4285, 2)) + whole(0x18538067) + QByteArray("\x01\xff\xff\xff\xff\xff\xff\xff", 8)
+        + put(0x1549A966, put(0x2AD7B1, 1000000) + put(0x4D80, QByteArray("Camera")) + put(0x5741, QByteArray("Camera"))) + put(0x1654AE6B, tracks);
+}
+}
+
 void Camera::arrived(const Shot &shot)
 {
     if (shot.data.isEmpty()) return;
@@ -364,21 +402,65 @@ void Camera::arrived(const Shot &shot)
     if (!m_filming) return;
     if (!m_maker) startFilm(shot);
     if (!m_maker || shot.format != m_filmFormat || shot.size != m_filmSize) return;
+    const qint64 at = m_since.elapsed();
+    QByteArray block = sound(at);
     // Rather a picture less than all the memory there is.
-    if (m_maker->bytesToWrite() > 48 << 20) return;
-    if (packed(shot.format)) { m_maker->write(shot.data); return; }
-    const int w = shot.size.width(), h = shot.size.height(), line = called(shot.format).contains(s("422")) ? w * 2 : called(shot.format).contains(s("24")) ? w * 3 : w;
-    if (shot.stride <= line) { m_maker->write(shot.data); return; }
-    for (int y = 0; y < h; ++y) m_maker->write(shot.data.constData() + qsizetype(y) * shot.stride, line);
-    if (shot.format == V4L2_PIX_FMT_NV12) for (int y = 0; y < h / 2; ++y) m_maker->write(shot.data.constData() + qsizetype(h + y) * shot.stride, line);
-    if (shot.format == V4L2_PIX_FMT_YUV420) for (int y = 0; y < h; ++y) m_maker->write(shot.data.constData() + qsizetype(h) * shot.stride + qsizetype(y) * (shot.stride / 2), line / 2);
+    if (m_maker->bytesToWrite() < 48 << 20) {
+        if (packed(shot.format)) block += Mkv::block(1, 0, shot.data);
+        else {
+            const int w = shot.size.width(), h = shot.size.height(), line = called(shot.format).contains(s("422")) ? w * 2 : called(shot.format).contains(s("24")) ? w * 3 : w;
+            QByteArray plain;
+            const auto lines = [&](qsizetype from, int count, int step, int wide) {
+                if (step == wide) { plain.append(shot.data.constData() + from, qsizetype(count) * wide); return; }
+                for (int y = 0; y < count; ++y) plain.append(shot.data.constData() + from + qsizetype(y) * step, wide);
+            };
+            const int step = qMax(shot.stride, line);
+            lines(0, h, step, line);
+            if (shot.format == V4L2_PIX_FMT_NV12) lines(qsizetype(h) * step, h / 2, step, line);
+            if (shot.format == V4L2_PIX_FMT_YUV420) lines(qsizetype(h) * step, h / 2 * 2, step / 2, line / 2);
+            block += Mkv::block(1, 0, plain);
+        }
+    }
+    if (!block.isEmpty()) m_maker->write(Mkv::cluster(at, block));
+}
+
+/* What the microphone said until `at`, in thousandths since the film began. It
+ * is taken here and not by ffmpeg, which waits for ever for a microphone that
+ * is there and says nothing: silence is put where there is none. */
+QByteArray Camera::sound(qint64 at)
+{
+    if (!m_sound) return {};
+    const qint64 due = at * Rate / 1000;
+    QByteArray &p = m_pcm;
+    if (m_deaf && !p.isEmpty()) {
+        // Its first word is as late as it took it to wake up.
+        m_deaf = false;
+        const qint64 late = due - m_told - p.size() / 4;
+        if (late > 0) p.prepend(QByteArray(late * 4, 0));
+    } else if (m_told + p.size() / 4 < due - Rate / 2) {
+        p.append(QByteArray((due - Rate / 10 - m_told - p.size() / 4) * 4, 0));
+        if (m_deaf && at > 2500 && !m_warned) { m_warned = true; emit failed(s("No microphone answers, so the film has no sound")); }
+    }
+    // Its clock and this one are not the same, and neither is right.
+    const qint64 over = m_told + p.size() / 4 - due - Rate / 4;
+    if (over > 0) p.chop(qMin<qint64>(over * 4, p.size() / 4 * 4));
+    const QByteArray now = p.left(p.size() / 4 * 4);
+    if (now.isEmpty()) return {};
+    p.remove(0, now.size());
+    const QByteArray b = Mkv::block(2, int(qBound(qint64(-30000), m_told * 1000 / Rate - at, qint64(30000))), now);
+    m_told += now.size() / 4;
+    return b;
 }
 
 void Camera::film(bool sound)
 {
     if (m_filming || m_finishing || !m_live) return;
     m_sound = sound;
-    m_again = false;
+    m_deaf = true;
+    m_warned = false;
+    m_told = 0;
+    m_pcm.clear();
+    if (sound) m_mic.start(s("pw-record"), {s("--format"), s("s16"), s("--rate"), QString::number(Rate), s("--channels"), s("2"), s("--latency"), s("60ms"), s("--raw"), s("-")});
     m_filming = true;
     m_since.start();
     m_tick.start();
@@ -392,19 +474,17 @@ void Camera::startFilm(const Shot &shot)
     m_film = placeFor(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + s("/Camera"), s(".mkv"));
     m_filmFormat = shot.format;
     m_filmSize = shot.size;
-    QStringList a{s("-hide_banner"), s("-loglevel"), s("error"), s("-nostats"), s("-thread_queue_size"), s("64"), s("-use_wallclock_as_timestamps"), s("1")};
-    if (packed(shot.format)) a << s("-f") << s("mjpeg");
-    else a << s("-f") << s("rawvideo") << s("-pixel_format") << called(shot.format) << s("-video_size") << s("%1x%2").arg(shot.size.width()).arg(shot.size.height());
-    a << s("-i") << s("pipe:0");
-    if (m_sound) a << s("-thread_queue_size") << s("2048") << s("-f") << s("pulse") << s("-i") << s("default") << s("-c:a") << s("aac") << s("-b:a") << s("160k") << s("-af") << s("aresample=async=1");
+    QStringList a{s("-hide_banner"), s("-loglevel"), s("error"), s("-nostats"), s("-f"), s("matroska"), s("-i"), s("pipe:0"), s("-map"), s("0:v")};
+    if (m_sound) a << s("-map") << s("0:a") << s("-c:a") << s("aac") << s("-b:a") << s("160k");
     a << s("-vf") << s("fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p") << s("-c:v") << s("libx264") << s("-preset") << s("veryfast") << s("-crf") << s("21") << s("-f") << s("matroska") << m_film;
     m_heard.clear();
     m_maker = new QProcess(this);
     m_maker->setStandardOutputFile(QProcess::nullDevice());
     connect(m_maker, &QProcess::readyReadStandardError, this, [this] { m_heard = (m_heard + QString::fromUtf8(m_maker->readAllStandardError())).right(2000); });
-    connect(m_maker, &QProcess::finished, this, [this](int code) { endFilm(code); });
-    connect(m_maker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) { m_heard = s("nothing"); endFilm(-1); } });
+    connect(m_maker, &QProcess::finished, this, [this] { endFilm(); });
+    connect(m_maker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) { m_heard = s("nothing"); endFilm(); } });
     m_maker->start(s("ffmpeg"), a);
+    m_maker->write(Mkv::head(packed(shot.format) ? QByteArray() : tag(shot.format), shot.size, m_sound ? Rate : 0));
 }
 
 void Camera::stop()
@@ -412,30 +492,25 @@ void Camera::stop()
     if (!m_filming) return;
     m_filming = false;
     m_tick.stop();
+    m_mic.kill();
     if (m_maker) {
         m_finishing = true;
-        // The sound has no end of its own: this is how it is told to stop.
         m_maker->closeWriteChannel();
-        QTimer::singleShot(150, m_maker, [m = m_maker] { if (m->processId() > 0) ::kill(pid_t(m->processId()), SIGINT); });
+        // What there is by then is better than waiting for ever.
+        QTimer::singleShot(120000, m_maker, [m = m_maker] { m->kill(); });
     }
     emit filmChanged();
 }
 
-void Camera::endFilm(int code)
+void Camera::endFilm()
 {
     m_maker->deleteLater();
     m_maker = nullptr;
     const QString at = m_film;
     if (m_filming) {
-        // It ended by itself. With no microphone there is a film with no sound.
+        // It ended by itself.
+        m_mic.kill();
         if (QFileInfo(at).size() < 4096) QFile::remove(at);
-        if (m_sound && !m_again && m_since.elapsed() < 8000 && code != -1) {
-            m_again = true;
-            m_sound = false;
-            m_since.restart();
-            emit failed(s("No microphone answers, so the film has no sound"));
-            return;
-        }
         m_filming = false;
         m_tick.stop();
         emit filmChanged();

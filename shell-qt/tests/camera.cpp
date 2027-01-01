@@ -74,13 +74,31 @@ int main(int argc, char **argv)
     yes(heard.startsWith("+") && heard.endsWith(".jpg") && heard.contains("/Camera/"), "a picture is kept"); { QFile f(heard.mid(1)); yes(f.open(QIODevice::ReadOnly) && f.readAll() == packed.data, "as it came"); }
     const QString first = heard; c.photo(); c.arrived(made(Y, 320, 240)); yes(heard != first && near(QImage(heard.mid(1)).pixelColor(20, 20), Qt::red, 12), "another, in the same second");
     if (QStandardPaths::findExecutable("ffmpeg").isEmpty()) { printf("  not tried: films, there is no ffmpeg\n"); }
-    else for (const Shot &s : {packed, made(Y, 320, 240), made(V4L2_PIX_FMT_NV12, 320, 240, 64)}) {
-        heard.clear(); c.arrived(s); c.film(s.format == Y);      // that one with sound, and there is no microphone here
-        feed(s, s.format == Y ? 3500 : 1500); yes(c.filming(), "filming"); if (s.format == Y) is(heard, "-No microphone answers, so the film has no sound", "no microphone");
-        heard.clear(); c.stop(); yes(c.finishing(), "it is being finished"); feed(s, 15000, [&] { return !c.finishing(); });
-        yes(heard.startsWith("=") && heard.endsWith(".mp4"), "a film"); const QString film = heard.mid(1); yes(!QFile::exists(film.chopped(4) + ".mkv"), "and only that");
-        QProcess p; p.start("ffmpeg", {"-v", "error", "-i", film, "-frames:v", "20", "-update", "1", "-y", film + ".png"}); p.waitForFinished(20000); const QImage i(film + ".png");
-        yes(i.size() == QSize(320, 240) && near(i.pixelColor(20, 20), Qt::red, 16) && near(i.pixelColor(300, 220), Qt::blue, 16), "with what was seen in it");
+    else {
+        // The microphones: none at all, one that says nothing and one that whistles.
+        const QString bin = QDir::homePath() + "/bin", mic = bin + "/pw-record", path = qEnvironmentVariable("PATH");
+        QDir().mkpath(bin);
+        const auto microphone = [&](const char *does) { QFile::remove(mic); if (!*does) return; QFile f(mic); f.open(QIODevice::WriteOnly); f.write("#!/bin/sh\n"); f.write(does); f.close(); f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); };
+        qputenv("PATH", (bin + ":" + path).toUtf8());
+        const char *whistle = "sleep 1.2; exec ffmpeg -v error -re -f lavfi -i sine=1000:sample_rate=48000 -af volume=10dB -ac 2 -f s16le -\n";
+        const auto probe = [&](const QString &film, const QStringList &how) { QProcess p; p.setProcessChannelMode(QProcess::MergedChannels); p.start("ffmpeg", QStringList{"-hide_banner", "-i", film} + how); p.waitForFinished(20000); return QString::fromUtf8(p.readAll()); };
+        struct Try { Shot shot; const char *mic; bool sound; };
+        for (const Try &t : {Try{packed, "", false}, Try{made(Y, 320, 240), "", true}, Try{made(V4L2_PIX_FMT_NV12, 320, 240, 64), "sleep 60\n", true}, Try{packed, whistle, true}, Try{made(V4L2_PIX_FMT_YUV420, 320, 240), "", false}, Try{made(V4L2_PIX_FMT_UYVY, 320, 240, 32), "", false},
+                             Try{made(V4L2_PIX_FMT_RGB24, 320, 240), "", false}, Try{made(V4L2_PIX_FMT_BGR24, 320, 240, 16), "", false}}) {
+            const Shot &s = t.shot;
+            microphone(t.mic);
+            heard.clear(); c.arrived(s); c.film(t.sound);
+            feed(s, t.sound ? 3500 : 1000); yes(c.filming(), "filming"); is(heard, t.sound && t.mic != whistle ? "-No microphone answers, so the film has no sound" : "", "what is said of the microphone");
+            heard.clear(); c.stop(); yes(c.finishing(), "it is being finished"); feed(s, 15000, [&] { return !c.finishing(); });
+            yes(heard.startsWith("=") && heard.endsWith(".mp4"), "a film"); const QString film = heard.mid(1); yes(!QFile::exists(film.chopped(4) + ".mkv"), "and only that");
+            probe(film, {"-frames:v", "20", "-update", "1", "-y", film + ".png"}); const QImage i(film + ".png");
+            yes(i.size() == QSize(320, 240) && near(i.pixelColor(20, 20), Qt::red, 16) && near(i.pixelColor(300, 220), Qt::blue, 16), "with what was seen in it");
+            const QString about = probe(film, {"-map", "0:a?", "-af", "silencedetect=n=-40dB:d=0.2,volumedetect", "-f", "null", "-"});
+            yes(about.contains("Audio: aac") == t.sound, "sound only when it was asked for");
+            const QStringList d = about.section("Duration: ", 1).section(',', 0, 0).split(':'); const double is_ = d.value(2).toDouble(), want = t.sound ? 3.5 : 1;
+            yes(is_ > want - 0.3 && is_ < want + 0.4, qPrintable(QString("as long as it took, %1").arg(is_)));
+            if (t.mic == whistle) { yes(about.contains("silence_start: 0\n") || about.contains("silence_start: -0") || about.contains("silence_start: 0"), "its first word is late"); const double end = about.section("silence_end: ", 1).section(' ', 0, 0).toDouble(); yes(end > 0.3 && end < 1.7 && about.count("silence_start") == 1, qPrintable(QString("by as much as it was, %1, and then it does not stop").arg(end))); }
+        }
     }
     printf("%d checks, %d failed\n", count, bad);
     return bad ? 1 : 0;

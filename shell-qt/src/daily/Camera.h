@@ -117,20 +117,25 @@ signals:
 private:
     void start();
     void startFilm(const Shot &s);
-    void endFilm(int code);
+    void endFilm();
+    QByteArray sound(qint64 at);
+    static constexpr int Rate = 48000;
     QVariantList m_cameras;
     QString m_device, m_why, m_film, m_heard;
     QList<CameraMode> m_modes;
     QSize m_want;
     CameraTap *m_tap = nullptr;
     QProcess *m_maker = nullptr;
+    QProcess m_mic;
+    QByteArray m_pcm;       // heard and not yet in the film
+    qint64 m_told = 0;      // how much of it is, in samples
     QImage m_seen;
     QElapsedTimer m_since;
     QTimer m_tick, m_watch;
     double m_shape = 16.0 / 9;
     quint32 m_filmFormat = 0;
     QSize m_filmSize;
-    bool m_wanted = false, m_live = false, m_due = false, m_filming = false, m_finishing = false, m_sound = true, m_again = false;
+    bool m_wanted = false, m_live = false, m_due = false, m_filming = false, m_finishing = false, m_sound = true, m_deaf = true, m_warned = false;
 };
 
 /* Where it is seen. */
