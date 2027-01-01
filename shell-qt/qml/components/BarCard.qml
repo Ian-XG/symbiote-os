@@ -61,8 +61,8 @@ Window {
 
     Item {
         id: card
-        width: strip.rich ? 264 : label.implicitWidth + 24
-        height: strip.rich ? body.height + 16 : 26
+        width: strip.rich ? 300 : label.implicitWidth + 24
+        height: strip.rich ? body.height + 20 : 26
         readonly property int off: 4
         x: Math.round(strip.edge === "left" ? off : strip.edge === "right" ? strip.width - width - off
            : Math.max(6, Math.min(strip.width - width - 6, strip.at - width / 2)))
@@ -76,7 +76,7 @@ Window {
         Behavior on y { enabled: card.opacity > 0.5 && strip.vertical && Prefs.motionMoves
                         NumberAnimation { duration: Prefs.dur(Theme.durFast); easing.type: Theme.easeOut } }
 
-        Glass { radius: strip.rich ? 14 : 13; clarity: Math.min(0.3, Prefs.clarity) }
+        Glass { radius: strip.rich ? 18 : 13; clarity: Math.min(0.3, Prefs.clarity) }
         HoverHandler { id: cardHover; enabled: strip.shown && strip.rich }
 
         Text {
@@ -93,70 +93,102 @@ Window {
         Column {
             id: body
             visible: strip.rich
-            x: 8; y: 8
-            width: parent.width - 16
+            x: 10; y: 10
+            width: parent.width - 20
+            spacing: 6
 
-            // Whose windows they are.
+            /* Whose windows they are: its icon, its name, and under it what the
+               one window is called or what it is doing. */
             Item {
+                id: head
                 width: parent.width
-                height: 28
-                AppIcon {
-                    id: badge
-                    x: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.navIcon; height: width
-                    glyph: strip.glyph
-                    source: strip.icon
-                }
-                Text {
-                    anchors { left: badge.right; leftMargin: 9
-                              right: strip.only ? onlyTools.left : tally.left; rightMargin: 8
-                              verticalCenter: parent.verticalCenter }
-                    text: strip.name
-                    textFormat: Text.PlainText
-                    color: Theme.accent
-                    font.family: Theme.face
-                    font.pixelSize: Theme.navText
-                    font.weight: Font.Medium
-                    elide: Text.ElideRight
-                }
-                Text {
-                    id: tally
-                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    text: strip.list.length > 1 ? strip.list.length + " windows" : ""
-                    color: Theme.textMuted
-                    font.family: Theme.face
-                    font.pixelSize: Theme.size2xs
-                }
-                WindowTools {
-                    id: onlyTools
-                    visible: !!strip.only
-                    of: strip.only
-                }
+                height: 40
+                HoverHandler { id: headHover; enabled: !!strip.only; cursorShape: Qt.PointingHandCursor }
                 // Its name is a way to it as well.
                 TapHandler { enabled: !!strip.only; onTapped: strip.raise(strip.only.key) }
-            }
-            Text {
-                visible: !!strip.only && strip.only.title !== strip.name
-                x: 6
-                width: parent.width - 12
-                topPadding: 2; bottomPadding: 5
-                text: strip.only ? strip.only.title : ""
-                textFormat: Text.PlainText
-                color: Theme.textMuted
-                font.family: Theme.face
-                font.pixelSize: Theme.sizeXs
-                font.weight: Font.Normal
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                TapHandler { enabled: !!strip.only; acceptedButtons: Qt.MiddleButton; onTapped: strip.shut(strip.only.key) }
+                Rectangle {
+                    id: badge
+                    width: 40; height: 40
+                    radius: 12
+                    color: headHover.hovered ? Theme.tint(0.1) : Theme.sunk
+                    border { width: 1; color: Theme.line }
+                    Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
+                    AppIcon {
+                        anchors.centerIn: parent
+                        width: Theme.navIcon; height: width
+                        glyph: strip.glyph
+                        source: strip.icon
+                    }
+                }
+                Column {
+                    anchors { left: badge.right; leftMargin: 11; right: does.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    spacing: 1
+                    Text {
+                        width: parent.width
+                        text: strip.name
+                        textFormat: Text.PlainText
+                        color: Theme.accent
+                        font.family: Theme.face
+                        font.pixelSize: Theme.sizeMd
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: !strip.only ? strip.list.length + " windows"
+                            : strip.only.title !== strip.name ? strip.only.title
+                            : strip.only.minimized ? "Put away" : strip.only.activated ? "In front" : "Open"
+                        textFormat: Text.PlainText
+                        color: Theme.textMuted
+                        font.family: Theme.face
+                        font.pixelSize: Theme.sizeXs
+                        elide: Text.ElideRight
+                    }
+                }
+                // The same capsule the windows themselves have.
+                Rectangle {
+                    id: does
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: (strip.only ? onlyTools.width : all.width) + 6
+                    height: 34
+                    radius: 17
+                    color: "transparent"
+                    border { width: 1; color: Theme.line }
+                    WindowTools {
+                        id: onlyTools
+                        anchors.centerIn: parent
+                        visible: !!strip.only
+                        of: strip.only
+                    }
+                    Item {
+                        id: all
+                        visible: !strip.only
+                        anchors.centerIn: parent
+                        width: allWords.implicitWidth + 24
+                        height: 28
+                        HoverHandler { id: allHover; cursorShape: Qt.PointingHandCursor }
+                        Rectangle { anchors.fill: parent; radius: 14; color: allHover.hovered ? Theme.accent : "transparent"
+                                    Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } } }
+                        Text {
+                            id: allWords
+                            anchors.centerIn: parent
+                            text: "Close all"
+                            color: allHover.hovered ? Theme.paper : Theme.accent
+                            font.family: Theme.face
+                            font.pixelSize: Theme.sizeXs
+                        }
+                        MouseArea { anchors.fill: parent
+                                    onClicked: strip.list.map(function (w) { return w.key }).forEach(function (k) { strip.shut(k) }) }
+                    }
+                }
             }
 
             ListView {
                 id: rows
                 visible: !strip.only
                 width: parent.width
-                height: Math.min(contentHeight, 8 * 30)
+                height: Math.min(contentHeight, 7 * 34)
                 clip: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
                 model: strip.only ? [] : strip.list
@@ -164,7 +196,7 @@ Window {
                     id: row
                     required property var modelData
                     width: rows.width
-                    height: 30
+                    height: 34
 
                     HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: strip.raise(row.modelData.key) }
@@ -173,19 +205,21 @@ Window {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 9
+                        radius: 12
                         color: rowHover.hovered ? Theme.tint(0.07) : "transparent"
                     }
-                    // The same mark the bar puts under the one in front.
+                    // In front is filled, open is a ring, put away is a dash.
                     Rectangle {
-                        visible: row.modelData.activated
-                        x: 0
+                        readonly property var of: row.modelData
+                        x: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 2; height: 14
-                        color: Theme.accent
+                        width: 8; height: of.minimized ? 2 : 8
+                        radius: of.minimized ? 0 : 4
+                        color: of.activated ? Theme.accent : of.minimized ? Theme.textMuted : "transparent"
+                        border { width: of.activated || of.minimized ? 0 : 1; color: Theme.textMuted }
                     }
                     Text {
-                        anchors { left: parent.left; leftMargin: 10
+                        anchors { left: parent.left; leftMargin: 51
                                   right: rowHover.hovered ? tools.left : state.left; rightMargin: 6
                                   verticalCenter: parent.verticalCenter }
                         text: row.modelData.title
@@ -200,13 +234,14 @@ Window {
                         id: state
                         visible: !rowHover.hovered
                         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        text: row.modelData.minimized ? "Minimised" : ""
+                        text: row.modelData.minimized ? "Put away" : ""
                         color: Theme.textMuted
                         font.family: Theme.face
                         font.pixelSize: Theme.size2xs
                     }
                     WindowTools {
                         id: tools
+                        anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
                         visible: rowHover.hovered
                         of: row.modelData
                     }
@@ -217,19 +252,18 @@ Window {
 
     // What can be done to a window from here.
     component WindowTools: Row {
-        id: does
+        id: kit
         property var of: null
-        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
         WindowButton {
-            kind: does.of && does.of.minimized ? "restore" : "minimise"
-            onClicked: does.of.minimized ? strip.raise(does.of.key) : strip.lower(does.of.key)
+            kind: kit.of && kit.of.minimized ? "restore" : "minimise"
+            onClicked: kit.of.minimized ? strip.raise(kit.of.key) : strip.lower(kit.of.key)
         }
         WindowButton {
-            kind: does.of && does.of.maximized ? "restore" : "maximise"
+            kind: kit.of && kit.of.maximized ? "restore" : "maximise"
             // Settings has the one size.
-            visible: !(does.of && (does.of.minimized || does.of.key === "settings"))
-            onClicked: strip.maximise(does.of.key)
+            visible: !(kit.of && (kit.of.minimized || kit.of.key === "settings"))
+            onClicked: strip.maximise(kit.of.key)
         }
-        WindowButton { kind: "close"; onClicked: strip.shut(does.of.key) }
+        WindowButton { onClicked: strip.shut(kit.of.key) }
     }
 }

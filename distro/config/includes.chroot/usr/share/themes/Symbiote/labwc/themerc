@@ -11,11 +11,11 @@
 
 border.width: 1
 window.titlebar.padding.width: 9
-window.titlebar.padding.height: 5
+window.titlebar.padding.height: 6
 window.button.width: 27
 window.button.height: 27
-window.button.spacing: 3
-window.button.hover.bg.corner-radius: 9
+window.button.spacing: 1
+window.button.hover.bg.corner-radius: 13
 window.label.text.justify: left
 
 window.active.border.color: #a6a6a6

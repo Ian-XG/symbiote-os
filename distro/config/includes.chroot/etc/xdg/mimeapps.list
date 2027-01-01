@@ -132,6 +132,7 @@ application/zstd=org.gnome.FileRoller.desktop
 
 # Fonts
 font/ttf=org.gnome.font-viewer.desktop
+font/sfnt=org.gnome.font-viewer.desktop
 font/otf=org.gnome.font-viewer.desktop
 font/collection=org.gnome.font-viewer.desktop
 font/woff=org.gnome.font-viewer.desktop

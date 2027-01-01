@@ -127,20 +127,9 @@ Window {
         visible: !win.bare
         anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: 10 }
         pad: 4
-        component Control: Item {
-            id: control
-            property string glyph: ""
-            signal pressed()
-            width: 28; height: 28
-            Rectangle { anchors.fill: parent; radius: 14; color: at.hovered ? Theme.accent : "transparent"
-                        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } } }
-            GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: control.glyph; stroke: at.hovered ? Theme.paper : Theme.accent }
-            HoverHandler { id: at }
-            TapHandler { onTapped: control.pressed() }
-        }
-        Control { glyph: "minus"; onPressed: win.showMinimized() }
-        Control { glyph: "app"; onPressed: win.fill() }
-        Control { glyph: "close"; onPressed: win.close() }
+        WindowButton { kind: "minimise"; onClicked: win.showMinimized() }
+        WindowButton { kind: win.filling ? "restore" : "maximise"; onClicked: win.fill() }
+        WindowButton { onClicked: win.close() }
     }
     // The edges, for making it larger and smaller.
     Repeater {

@@ -991,6 +991,7 @@ Item {
                 // The way to close it, where every tab has it.
                 WindowButton {
                     id: shut
+                    side: 24
                     readonly property bool shown: winHover.hovered && !winButton.iconOnly
                                                   && !winButton.starting && !root.dragging
                                                   // In a narrow one it would be all there is to hit.

@@ -25,6 +25,7 @@ import Symbiote
 Item {
     id: root
     signal closed()
+    signal lowered()
     /** Something to be said where messages are. */
     signal told(string text, bool bad)
 
@@ -155,7 +156,7 @@ Item {
     Item {
         id: titleBar
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: 46
+        height: 54
 
         MouseArea {
             anchors.fill: parent
@@ -173,46 +174,41 @@ Item {
             onDoubleClicked: { root.dragX = 0; root.dragY = 0 }
         }
 
+        // Where you are, without having to find the highlighted row.
         Row {
-            anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space4
-
+            id: where
+            readonly property var of: root.sections[root.indexOfSection(root.section)]
+            anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: 10
+            GlyphIcon { anchors.verticalCenter: parent.verticalCenter; width: Theme.navIcon; height: width; glyph: where.of.glyph; stroke: Theme.accent }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: where.of.label
+                color: Theme.accent
+                font.family: Theme.face
+                font.pixelSize: Theme.sizeMd
+                font.weight: Font.Medium
+            }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Settings"
-                color: Theme.accent
+                color: Theme.textMuted
                 font.family: Theme.face
                 font.pixelSize: Theme.sizeXs
             }
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1; height: 12
-                color: Theme.line
-            }
-            // Says where you are without making you find the highlighted row.
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.sections[root.indexOfSection(root.section)].label
-                color: Theme.textMuted
-                font.family: Theme.face
-                font.pixelSize: Theme.size2xs
-            }
         }
 
-        Item {
-            width: 28; height: 28
-            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.closed() }
-            ScanFill {
-                level: closeHover.hovered ? 1 : 0
-                Behavior on level { NumberAnimation { duration: Prefs.dur(180) } }
-            }
-            GlyphIcon {
-                anchors.fill: parent
-                anchors.margins: 9
-                glyph: "close"
-                stroke: closeHover.hovered ? Theme.paper : Theme.accent
+        Rectangle {
+            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            width: marks.width + 6; height: 34
+            radius: 17
+            color: "transparent"
+            border { width: 1; color: Theme.line }
+            Row {
+                id: marks
+                anchors.centerIn: parent
+                WindowButton { kind: "minimise"; onClicked: root.lowered() }
+                WindowButton { onClicked: root.closed() }
             }
         }
 

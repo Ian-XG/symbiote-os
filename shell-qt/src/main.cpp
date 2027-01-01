@@ -37,6 +37,7 @@
 #include "VpnService.h"
 #include "PowerService.h"
 #include "AppLauncher.h"
+#include "Authority.h"
 #include "PacedAnimationDriver.h"
 #include "Leaving.h"
 #include "Reminder.h"
@@ -148,6 +149,7 @@ int main(int argc, char *argv[])
     Sound sound;
     Hardware hardware;
     AccountService account;
+    Authority authority;
     NotificationService notifications;
     VpnService vpn;
     PowerService power;
@@ -194,6 +196,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Sound"), &sound);
     ctx->setContextProperty(QStringLiteral("Hardware"), &hardware);
     ctx->setContextProperty(QStringLiteral("Account"), &account);
+    ctx->setContextProperty(QStringLiteral("Authority"), &authority);
+    authority.enrol();
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);
     ctx->setContextProperty(QStringLiteral("Power"), &power);

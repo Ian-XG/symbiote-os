@@ -1,55 +1,40 @@
 import QtQuick
 import Symbiote
 
-/* Minimise, maximise, restore, close: the title bar's marks, for the places
- * outside a title bar that can do the same. Drawn on whole pixels. */
+/* Minimise, maximise, restore, close. The one set for every place that has
+ * them: the windows of our own programs, Settings, and the card of the taskbar.
+ * The title bars of the rest are drawn to match by branding/window_buttons.py. */
 Item {
     id: root
     property string kind: "close"
-    property color ink: Theme.textBody
+    property real side: 28
     readonly property alias hovered: hover.hovered
     signal clicked()
 
-    width: 24
-    height: 24
+    width: side
+    height: side
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    Rectangle {
+        anchors.fill: parent
+        radius: width / 2
+        color: hover.hovered ? Theme.accent : "transparent"
+        scale: press.pressed ? 0.88 : 1
+        Behavior on color { ColorAnimation { duration: Prefs.dur(Theme.durInstant) } }
+        Behavior on scale { NumberAnimation { duration: Prefs.dur(Theme.durInstant) } }
+    }
+    GlyphIcon {
+        x: Math.round((parent.width - 11) / 2)
+        y: x
+        width: 11; height: 11
+        glyph: root.kind === "minimise" ? "minus" : root.kind === "maximise" ? "grow" : root.kind === "restore" ? "ungrow" : "close"
+        stroke: hover.hovered ? Theme.paper : Theme.accent
+    }
     // Takes the press for itself, so that what it sits on does not get it too.
     // A little taller than it looks: just missing it would raise the window.
-    MouseArea { anchors { fill: parent; topMargin: -3; bottomMargin: -3 }
-                onClicked: root.clicked() }
-
-    Rectangle {
-        anchors { fill: parent; margins: 2 }
-        radius: 7
-        color: hover.hovered ? Theme.tint(0.12) : "transparent"
-    }
-    Item {
-        x: Math.round((parent.width - 8) / 2)
-        y: x
-        width: 8; height: 8
-        Rectangle { visible: root.kind === "minimise"; y: 6; width: 8; height: 1; color: root.ink }
-        Rectangle {
-            visible: root.kind === "maximise"
-            width: 8; height: 8; color: "transparent"
-            border { width: 1; color: root.ink }
-        }
-        Rectangle {
-            visible: root.kind === "restore"
-            y: 2; width: 6; height: 6; color: "transparent"
-            border { width: 1; color: root.ink }
-        }
-        Rectangle { visible: root.kind === "restore"; x: 2; width: 6; height: 1; color: root.ink }
-        Rectangle { visible: root.kind === "restore"; x: 7; width: 1; height: 6; color: root.ink }
-        Repeater {
-            model: root.kind === "close" ? 16 : 0
-            Rectangle {
-                required property int index
-                x: index % 8
-                y: index < 8 ? x : 7 - x
-                width: 1; height: 1
-                color: root.ink
-            }
-        }
+    MouseArea {
+        id: press
+        anchors { fill: parent; topMargin: -3; bottomMargin: -3 }
+        onClicked: root.clicked()
     }
 }

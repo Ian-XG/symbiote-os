@@ -127,6 +127,7 @@ qt_add_executable(symbiote-shell-qt
     src/RegionService.cpp
     src/Greeter.cpp
     src/UpdateService.cpp
+    src/Authority.cpp
     src/Printers.cpp
     src/Defaults.cpp
     src/Sound.cpp
@@ -221,6 +222,7 @@ set(SYMBIOTE_QML
     qml/components/ClipboardPopup.qml
     qml/components/BluetoothPopup.qml
     qml/components/BluetoothQuestion.qml
+    qml/components/PasswordWindow.qml
     qml/components/BatteryGauge.qml
     qml/components/PowerMenu.qml
     qml/components/AppIcon.qml

@@ -24,7 +24,7 @@ DARK = SHARE / "themes/Symbiote-Dark/labwc"
 
 SIDE = 27               # window.button.width and .height in themerc
 GRID = 11
-RADIUS = 9
+RADIUS = 13.5           # round, as in the windows the shell draws
 
 ICONS = {
     "iconify": """

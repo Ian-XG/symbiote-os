@@ -4,6 +4,7 @@
 #include "../src/UpdateService.h"
 #include "../src/Printers.h"
 #include "../src/Defaults.h"
+#include "../src/Authority.h"
 #include "../src/Hardware.h"
 #include "../src/Sound.h"
 #include "../src/daily/Hours.h"
@@ -179,6 +180,16 @@ int main(int argc, char **argv)
     for (const QVariant &v : board_)
         parts << v.toMap()["kind"].toString() + '/' + v.toMap()["title"].toString() + '/' + v.toMap()["state"].toString();
     is(parts.join(" | "), "Graphics/Intel Iris Xe Graphics/ok | Sound/Intel Tiger Lake-LP Smart Sound Technology Audio Controller/firmware | Wi-Fi/Broadcom BCM43602 802.11ac Wireless LAN SoC/none", "what each part needs");
+
+    // What polkit's helper says, and whose password is asked for.
+    QString kind;
+    is(Authority::line("PAM_PROMPT_ECHO_OFF Password: ", &kind) + kind, "Password:PAM_PROMPT_ECHO_OFF", "a prompt");
+    is(Authority::line("PAM_TEXT_INFO Contrase\\303\\261a\\n\\\"x\\\"", &kind), "Contrase\u00f1a\n\"x\"", "escaped as C does");
+    is(Authority::line("SUCCESS", &kind) + kind, "SUCCESS", "one word");
+    const auto user = [](uint uid) { return Authority::Party{"unix-user", {{"uid", uid}}}; };
+    is(Authority::whom({user(0), user(65534)}, 1234), "nobody", "somebody before root");
+    is(Authority::whom({user(65534), user(0)}, 0), "root", "oneself before anybody");
+    is(Authority::whom({{"unix-group", {{"gid", 0u}}}}, 0), "", "a group has no password");
 
     // Alarms. 1 January 2027 is a Friday.
     const QDateTime fri(QDate(2027, 1, 1), QTime(7, 30));

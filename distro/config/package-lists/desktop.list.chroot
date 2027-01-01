@@ -26,6 +26,8 @@ wireplumber
 # Without this one headphones pair, connect and stay silent: it is what gives
 # PipeWire the Bluetooth audio profiles, and nothing above pulls it in.
 libspa-0.2-bluetooth
+# Cameras of recent Intel laptops, which are not USB ones inside.
+libspa-0.2-libcamera
 # Where the speakers and the microphone are, for each model of laptop. Debian
 # only recommends these two, recommendations are off in this build, and without
 # them most laptops since about 2019 have a sound card with nothing on it: the

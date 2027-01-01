@@ -56,6 +56,12 @@
     <windowRule identifier="symbiote-shell" title="Symbiote Menus">
       <action name="ToggleAlwaysOnBottom"/>
     </windowRule>
+    <!-- The administrator's password goes the other way, over everything: it
+         is what the program in front is waiting for. -->
+    <windowRule identifier="symbiote-shell" title="Symbiote Password">
+      <action name="ToggleAlwaysOnBottom"/>
+      <action name="ToggleAlwaysOnTop"/>
+    </windowRule>
 
     <!-- No rule for everything else, on purpose. One used to force a title bar
          on every window, and a program that draws its own (Files, the text
