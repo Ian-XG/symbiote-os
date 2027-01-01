@@ -130,6 +130,7 @@ qt_add_executable(symbiote-shell-qt
     src/Authority.cpp
     src/Printers.cpp
     src/Defaults.cpp
+    src/Playing.cpp
     src/Sound.cpp
     src/Hardware.cpp
     src/AccountService.cpp

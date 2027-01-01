@@ -59,8 +59,8 @@ class MprisPlayer : public QDBusAbstractAdaptor
 public:
     MprisPlayer(QObject *on, Player *p) : QDBusAbstractAdaptor(on), m_p(p)
     {
-        connect(p, &Player::stateChanged, this, [this] { tell({{QStringLiteral("PlaybackStatus"), status()}, {QStringLiteral("CanPlay"), open()}, {QStringLiteral("CanPause"), open()}, {QStringLiteral("CanSeek"), open()}}); });
-        const auto about = [this] { tell({{QStringLiteral("Metadata"), metadata()}, {QStringLiteral("CanGoNext"), hasNext()}}); };
+        connect(p, &Player::stateChanged, this, [this] { tell({{QStringLiteral("PlaybackStatus"), status()}, {QStringLiteral("CanPlay"), open()}, {QStringLiteral("CanGoPrevious"), open()}, {QStringLiteral("CanGoNext"), hasNext()}, {QStringLiteral("CanPause"), open()}, {QStringLiteral("CanSeek"), open()}}); });
+        const auto about = [this] { tell({{QStringLiteral("Metadata"), metadata()}, {QStringLiteral("CanGoNext"), hasNext()}, {QStringLiteral("CanGoPrevious"), open()}}); };
         connect(p, &Player::aboutChanged, this, about);
         connect(p, &Player::lengthChanged, this, about);
         connect(p, &Player::listChanged, this, about);

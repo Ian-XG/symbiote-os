@@ -30,6 +30,7 @@
 #include "Printers.h"
 #include "Defaults.h"
 #include "Hardware.h"
+#include "Playing.h"
 #include "Sound.h"
 #include "AccountService.h"
 #include "TimeService.h"
@@ -147,6 +148,7 @@ int main(int argc, char *argv[])
     UpdateService updates;
     Printers printers;
     Defaults defaults;
+    Playing playing;
     Sound sound;
     Hardware hardware;
     AccountService account;
@@ -195,6 +197,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Updates"), &updates);
     ctx->setContextProperty(QStringLiteral("Printing"), &printers);
     ctx->setContextProperty(QStringLiteral("Defaults"), &defaults);
+    ctx->setContextProperty(QStringLiteral("Playing"), &playing);
     ctx->setContextProperty(QStringLiteral("Sound"), &sound);
     ctx->setContextProperty(QStringLiteral("Hardware"), &hardware);
     ctx->setContextProperty(QStringLiteral("Account"), &account);

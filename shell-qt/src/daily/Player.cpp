@@ -185,6 +185,8 @@ void Player::drain()
             const auto *end = static_cast<Mpv::EndFile *>(e->data);
             if (end->reason == Mpv::EndError) {
                 const QString name = m_path.isEmpty() ? s("That") : QFileInfo(m_path).fileName();
+                // -14 is that there is nowhere for the sound to go: it is not the file.
+                if (end->error == -14) { emit said(s("No speakers answer. Settings, Sound says what there is.")); run({s("stop"), s("keep-playlist")}); continue; }
                 emit said(s("%1 could not be played").arg(name));
                 // A list of things that are not music is not gone through for ever.
                 if (++m_failed > 20 && !m_again.isEmpty()) setAgain({});

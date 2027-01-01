@@ -19,6 +19,7 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
         [ -f "$s" ] || "$moc" "src/$h.h" -o "$s"
         parts[$name]+=" $s"
     done
+    ! grep -q "\"$name.moc\"" "tests/$name.cpp" || "$moc" "tests/$name.cpp" -o "$work/$name.moc"
     parts[$name]+=" tests/$name.cpp"
     for s in $3; do parts[$name]+=" src/$s.cpp"; done
     for s in ${parts[$name]}; do all+=("$s"); done
@@ -37,10 +38,11 @@ want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob
 want fonts "daily/Fonts" "daily/Fonts"
 want disks "daily/Disks" "daily/Disks"
 want camera "daily/Camera" "daily/Camera"
-names="files logic backup shop sheet paper slides reader archive fonts disks camera"
+want playing "Playing" "Playing"
+names="files logic backup shop sheet paper slides reader archive fonts disks camera playing"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
-flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
 export flags
 for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
     | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
@@ -73,9 +75,9 @@ go() {   # name, arguments: in a home of its own
     fi
     # Taking a program out with its data asks the session's bus, and putting one
     # in asks the system's whether this person may: one stands in for both. Disks
-    # has made-up drives on it.
+    # has made-up drives on it, and what is playing made-up players.
     local bus=()
-    [[ "$1" != shop && "$1" != disks ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
+    [[ "$1" != shop && "$1" != disks && "$1" != playing ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
     "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }

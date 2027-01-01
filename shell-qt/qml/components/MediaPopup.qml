@@ -37,6 +37,47 @@ Item {
                       leftMargin: 17; rightMargin: 17; topMargin: 17 }
             spacing: 18
 
+            /* What plays, in whichever program. */
+            Item {
+                visible: Playing.there
+                width: parent.width
+                height: 36
+                Column {
+                    anchors { left: parent.left; right: keys.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    spacing: 2
+                    component Words: Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; font.family: Theme.face }
+                    Words { text: Playing.title; color: Theme.accent; font.pixelSize: Theme.sizeSm }
+                    Words { visible: text !== ""; text: Playing.by; color: Theme.textMuted; font.pixelSize: Theme.sizeXs }
+                }
+                MouseArea {
+                    anchors { left: parent.left; right: keys.left; top: parent.top; bottom: parent.bottom }
+                    enabled: Playing.canRaise
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: { Playing.raise(); root.dismissed() }
+                }
+                Row {
+                    id: keys
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    spacing: 2
+                    component Key: Item {
+                        id: key
+                        property string glyph: ""
+                        property bool can: true
+                        signal pressed()
+                        width: 30; height: 30
+                        opacity: can ? 1 : 0.3
+                        Rectangle { anchors.fill: parent; radius: 10; color: Theme.accent; opacity: over.hovered && key.can ? 0.08 : 0 }
+                        GlyphIcon { anchors.centerIn: parent; width: 14; height: 14; glyph: key.glyph; stroke: Theme.accent }
+                        HoverHandler { id: over; cursorShape: key.can ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        TapHandler { enabled: key.can; onTapped: key.pressed() }
+                    }
+                    Key { glyph: "before"; can: Playing.canBack; onPressed: Playing.back() }
+                    Key { glyph: Playing.playing ? "pause" : "play"; onPressed: Playing.toggle() }
+                    Key { glyph: "next"; can: Playing.canNext; onPressed: Playing.next() }
+                }
+            }
+            Rectangle { visible: Playing.there; width: parent.width; height: 1; color: Theme.rule }
+
             HudSlider {
                 width: parent.width
                 label: "Volume"
