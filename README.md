@@ -111,12 +111,13 @@ the program, ends before it was; shutting down asks about it first.
 - **Calculator**: basic, scientific, programmer and conversions, exact to
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.
-- **Pictures** and **Monitor**, for looking at images and at processes.
+- **Pictures**, which also reads HEIC, AVIF and camera raw, and **Monitor**.
 - **Store**: programs that do not come with the system, from
   [Flathub](https://flathub.org): Discord, Spotify, Steam, Chrome and a few
   thousand more. Each goes into your own folder, in a box that says what it may
   reach. Opening an installer made for another system finds the same program
-  made for this one.
+  made for this one, and opening a file that nothing here knows finds what opens
+  it.
 - **Backup**: encrypted copies of the home folder on any drive, made by
   [restic](https://restic.net). One file comes back, or everything, or only what
   is missing, and never over something you have now. When the drive is plugged
