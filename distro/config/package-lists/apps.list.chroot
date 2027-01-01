@@ -7,9 +7,8 @@ firefox-esr
 foot
 
 # Files, pictures, text, sums, processes and scanning are the desktop's own:
-# shell-qt/src/apps. Nautilus stays, out of the launcher, for what those do not
-# do, which is folders on other machines.
-nautilus
+# shell-qt/src/apps.
+#
 # What the picture viewer reads besides what Qt does by itself: webp, tiff, ico.
 qt6-image-formats-plugins
 # And what phones and cameras make: HEIC, AVIF, JPEG XL, the raw formats, and
@@ -45,8 +44,9 @@ libpam-gnome-keyring
 hunspell-en-us
 hunspell-es
 
-# Removable storage. Nautilus lists a drive it cannot mount without these:
-# udisks2 does the mounting, gvfs is how Nautilus asks it, and the filesystem
+# Removable storage. udisks2 does the mounting. gvfs opens what is not a drive,
+# which Files shows as folders: phones, cameras, and other computers with SSH,
+# Windows shares, WebDAV or FTP. The filesystem
 # drivers are what a disk from another computer actually uses. Without
 # them an external SSD appears and refuses to open, or never appears.
 udisks2

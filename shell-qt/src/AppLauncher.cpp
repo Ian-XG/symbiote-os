@@ -431,7 +431,6 @@ void AppLauncher::scanDesktopEntries()
        and Firefox ESR. Matched on the whole command, so an entry that opens
        something else in the same program still gets its tile. */
     static const QSet<QString> builtIn = {
-        QStringLiteral("nautilus --new-window"), QStringLiteral("nautilus"),
         QStringLiteral("foot"), QStringLiteral("firefox"), QStringLiteral("firefox-esr"),
         QStringLiteral("symbiote-install"), QStringLiteral("foot -T PentAI pentai"),
         QStringLiteral("foot -T Hermes hermes"),

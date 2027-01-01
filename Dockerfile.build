@@ -39,6 +39,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       qt6-shader-baker \
       libwayland-dev \
       libmpfr-dev \
+      libglib2.0-dev \
       libpoppler-qt6-dev \
       7zip \
       xz-utils \

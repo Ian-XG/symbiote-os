@@ -21,7 +21,10 @@
  *  - what is moved to another drive is taken away from here once the copy has
  *    been written out, and only if all of it was;
  *  - links are copied and deleted as links. What they point at is not touched;
- *  - deleting does not go into another drive mounted further down. */
+ *  - deleting does not go into another drive mounted further down.
+ *
+ * A phone or a camera cannot keep the first one, as it has no names to change:
+ * what was begun there and not finished is taken away again. */
 class FileJob
 {
 public:
@@ -58,6 +61,9 @@ public:
     static QString origin(const QString &trashed, qint64 *when = nullptr);
     /** Why this must not be deleted or moved, or nothing. */
     static QString precious(const QString &path);
+    /** What GVfs calls the phone, camera or other computer this is on, or
+     *  nothing when it is on a drive of this one. */
+    static QString away(const QString &path);
 
 private:
     void say(const QString &path);
@@ -68,6 +74,7 @@ private:
     bool shift(const QString &src, const QString &dst, bool replace);
     bool copyTree(const QString &src, const QString &dst, bool replace, int depth = 0);
     bool copyFile(const QString &src, const QString &dst, bool replace);
+    bool carry(const QString &src, const QString &dst, bool replace);
     bool copyLink(const QString &src, const QString &dst, bool replace);
     bool remove(const QString &path, dev_t dev, int depth = 0);
     void restore(const QString &path);

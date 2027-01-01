@@ -32,6 +32,7 @@
 #include <grp.h>
 #include <pwd.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 
 static const QString GNOME = QStringLiteral("x-special/gnome-copied-files");
@@ -501,6 +502,8 @@ bool Desk::sameDrive(const QString &a, const QString &b) const
     // The folder a file is in is asked, not the file: in a session started from a
     // stick files say they are on another disk than the folder they are in.
     struct stat x, y;
+    if (FileJob::away(a) != FileJob::away(b))
+        return false;
     const QFileInfo f(a);
     const QString at = f.isDir() && !f.isSymLink() ? a : f.path();
     return ::lstat(QFile::encodeName(at).constData(), &x) == 0
@@ -519,8 +522,15 @@ QString Desk::toPath(const QString &typed) const
     return p.isEmpty() ? p : QDir::cleanPath(QDir(home()).absoluteFilePath(p));
 }
 
+bool Desk::away(const QString &path) const { return !FileJob::away(path).isEmpty(); }
+
 qint64 Desk::freeSpace(const QString &path) const
 {
+    if (away(path)) {
+        // Each says its own, and a server may say nothing at all.
+        struct statvfs s;
+        return ::statvfs(QFile::encodeName(path).constData(), &s) == 0 && s.f_blocks ? qint64(s.f_bavail) * qint64(s.f_frsize) : -1;
+    }
     return QStorageInfo(path == QLatin1String("trash:") ? home() : path).bytesAvailable();
 }
 

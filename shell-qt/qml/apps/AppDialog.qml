@@ -8,6 +8,7 @@ import Symbiote
  *   secret   true when the box is for a password
  *   value    what is in the box, of which the first `stem` letters are selected
  *   rows     [{ t, v }] to read
+ *   picks    words to choose one of: the answer is which, as "0", "1"…
  *   buttons  [{ t, a, solid, hold }], the last one being what Enter does
  *   then     function (a, text): called with "" when it was closed without an
  *            answer. Words it returns are why not, and it stays open. */
@@ -131,6 +132,35 @@ FocusScope {
                             font.family: Theme.face; font.pixelSize: Theme.sizeXs; font.weight: Font.Normal
                         }
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.rule }
+                    }
+                }
+            }
+            Flickable {
+                visible: (root.q.picks || []).length > 0
+                width: parent.width
+                height: Math.min(list.height, 220)
+                contentHeight: list.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: list
+                    width: parent.width
+                    Repeater {
+                        model: root.q.picks || []
+                        Rectangle {
+                            id: pick
+                            required property string modelData
+                            required property int index
+                            width: parent.width; height: 32; radius: 10
+                            activeFocusOnTab: true
+                            color: over.hovered || activeFocus ? Theme.tint(0.1) : "transparent"
+                            Text { x: 12; width: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText
+                                   text: pick.modelData; color: Theme.accent; font.family: Theme.face; font.pixelSize: Theme.sizeSm }
+                            HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.answer(String(pick.index)) }
+                            Keys.onReturnPressed: root.answer(String(index))
+                            Keys.onEnterPressed: root.answer(String(index))
+                        }
                     }
                 }
             }

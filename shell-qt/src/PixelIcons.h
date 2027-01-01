@@ -389,6 +389,18 @@ private:
              "..X..X.X.X./"
              "..X...XXX../"
              ".......X..."},
+            {"network",
+             "...XXXXX.../"
+             "...X...X.../"
+             "...X...X.../"
+             "...XXXXX.../"
+             ".....X...../"
+             ".....X...../"
+             "XXXXXXXXXXX/"
+             ".X...X...X./"
+             "XXX.XXX.XXX/"
+             "X.X.X.X.X.X/"
+             "XXX.XXX.XXX"},
             {"phone",
              "..XXXXXXX../"
              "..X.....X../"

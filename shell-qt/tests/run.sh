@@ -39,16 +39,17 @@ want fonts "daily/Fonts" "daily/Fonts"
 want disks "daily/Disks" "daily/Disks"
 want camera "daily/Camera" "daily/Camera"
 want playing "Playing" "Playing"
-names="files logic backup shop sheet paper slides reader archive fonts disks camera playing"
+want elsewhere "apps/Elsewhere" "apps/Elsewhere"
+names="files logic backup shop sheet paper slides reader archive fonts disks camera playing elsewhere"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
-flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"
 export flags
 for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
     | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
 for name in $names; do
     these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
-    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Quick Qt6DBus) -lmpfr -lgmp -lpthread -lz &
+    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Quick Qt6DBus gio-2.0) -lmpfr -lgmp -lpthread -lz &
 done
 g++ -shared $flags src/pdf/Poppler.cpp -o "$work/symbiote-pdf.so" $(pkg-config --cflags --libs poppler-qt6 Qt6Gui) &
 wait

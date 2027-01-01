@@ -1,3 +1,5 @@
+#include <gio/gio.h>
+
 #include "FileJob.h"
 
 #include <QDateTime>
@@ -132,6 +134,8 @@ int FileJob::renameKeeping(const QString &from, const QString &to)
 QString FileJob::precious(const QString &path)
 {
     const QString p = QDir::cleanPath(path);
+    if (const QString a = away(p); !a.isEmpty() && p.endsWith(QLatin1String("/gvfs/") + a))
+        return QStringLiteral("it is a whole phone, camera or computer. Close it instead");
     if (p == QLatin1String("/") || p == QDir::homePath())
         return QStringLiteral("that is where everything else is");
     struct stat a, b;
@@ -139,6 +143,19 @@ QString FileJob::precious(const QString &path)
         && a.st_dev != b.st_dev)
         return QStringLiteral("a drive is mounted there. Eject it instead");
     return {};
+}
+
+QString FileJob::away(const QString &path)
+{
+    static const QString top = qEnvironmentVariable("XDG_RUNTIME_DIR", QStringLiteral("/run/user/%1").arg(::getuid())) + QStringLiteral("/gvfs/");
+    return path.startsWith(top) ? path.mid(top.size()).section(QLatin1Char('/'), 0, 0) : QString();
+}
+
+/** Something that is handed whole files and asked for whole files. */
+static bool gadget(const QString &path)
+{
+    const QString a = FileJob::away(path);
+    return a.startsWith(QLatin1String("mtp:")) || a.startsWith(QLatin1String("gphoto2:")) || a.startsWith(QLatin1String("afc:"));
 }
 
 // ── how much there is ──────────────────────────────────────────
@@ -159,8 +176,59 @@ void FileJob::measure(const QString &path, int depth)
 
 // ── copying ────────────────────────────────────────────────────
 
+/* To and from a phone or a camera. Through the folder GVfs shows them in, a
+ * file is asked for and given in pieces, which many of them cannot do. */
+bool FileJob::carry(const QString &src, const QString &dst, bool replace)
+{
+    const bool there_ = gadget(dst);
+    QByteArray temp = raw(parentOf(dst)) + "/.symbiote-XXXXXX";
+    if (!there_) {
+        const int fd = ::mkostemp(temp.data(), O_CLOEXEC);
+        if (fd < 0) {
+            fail(dst, errno);
+            return false;
+        }
+        ::close(fd);
+    }
+    const bool had = there(dst);
+    struct Going { FileJob *job; GCancellable *off; qint64 from; } going{this, g_cancellable_new(), done};
+    GFile *a = g_file_new_for_path(raw(src).constData());
+    GFile *b = g_file_new_for_path(there_ ? raw(dst).constData() : temp.constData());
+    GError *e = nullptr;
+    const bool ok = g_file_copy(a, b, GFileCopyFlags(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_TARGET_DEFAULT_PERMS | (!there_ || replace ? G_FILE_COPY_OVERWRITE : 0)), going.off,
+        +[](goffset now, goffset, void *data) {
+            auto *g = static_cast<Going *>(data);
+            g->job->done = g->from + now;
+            if (g->job->stop)
+                g_cancellable_cancel(g->off);
+        }, &going, &e);
+    const bool taken = g_error_matches(e, G_IO_ERROR, G_IO_ERROR_EXISTS);
+    int err = 0;
+    if (!ok && !stop)
+        fail(src, taken ? QStringLiteral("something has that name already")
+                  : g_error_matches(e, G_IO_ERROR, G_IO_ERROR_NO_SPACE) ? QStringLiteral("it is full")
+                  : g_error_matches(e, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED) ? QStringLiteral("it does not let files be put there")
+                  : QString::fromUtf8(e->message));
+    if (ok && !there_ && !stop) {
+        err = replace ? (::rename(temp.constData(), raw(dst).constData()) == 0 ? 0 : errno) : renameKeeping(QFile::decodeName(temp), dst);
+        if (err)
+            fail(src, err);
+    }
+    if (!there_ && (!ok || stop || err))
+        ::unlink(temp.constData());
+    else if (there_ && !ok && !had && !taken)
+        g_file_delete(b, nullptr, nullptr);
+    g_clear_error(&e);
+    g_object_unref(a);
+    g_object_unref(b);
+    g_object_unref(going.off);
+    return ok && !err && !(stop && !there_);
+}
+
 bool FileJob::copyFile(const QString &src, const QString &dst, bool replace)
 {
+    if (gadget(src) || gadget(dst))
+        return carry(src, dst, replace);
     // Not blocking: what was a file a moment ago may be a pipe by now.
     const int in = ::open(raw(src).constData(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (in < 0) {
@@ -347,14 +415,17 @@ bool FileJob::shift(const QString &src, const QString &dst, bool replace)
         done += S_ISREG(a.st_mode) ? qint64(a.st_size) : 0;
         return true;
     }
-    if (err != EXDEV) {
+    // From one of those that GVfs shows to another: to the system all are one drive.
+    const bool apart = err == EXDEV || ((err == EOPNOTSUPP || err == ENOSYS || err == EINVAL || err == EIO) && away(src) != away(dst))
+                       || (err == EOPNOTSUPP && gadget(src));
+    if (!apart) {
         fail(src, err);
         return false;
     }
     const int before = failed;
     if (!copyTree(src, dst, replace) || failed != before)
         return false;
-    if (!settle(parentOf(dst))) {
+    if (!settle(parentOf(dst)) && away(dst).isEmpty()) {
         fail(src, QStringLiteral("copied, but the drive did not confirm it. The original was kept"));
         return false;
     }
@@ -586,7 +657,9 @@ void FileJob::run()
         } else {
             say(p);
             QString now;
-            if (QFile::moveToTrash(p, &now))
+            if (!away(p).isEmpty())
+                fail(p, QStringLiteral("there is no trash there. It can only be deleted for good"));
+            else if (QFile::moveToTrash(p, &now))
                 moved.append({p, now});
             else
                 fail(p, QStringLiteral("this drive has no trash. It can only be deleted for good"));

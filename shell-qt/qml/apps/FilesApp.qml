@@ -9,12 +9,19 @@ AppWindow {
     width: 980
     height: 620
     minimumWidth: 560
-    title: trash ? "Trash" : folder.path === Desk.home ? "Home" : Desk.nameOf(folder.path) || "Computer"
-    extra: look.visible
+    title: trash ? "Trash" : folder.path === Desk.home ? "Home" : far && folder.path === far.path ? far.t : Desk.nameOf(folder.path) || "Computer"
+    extra: look.visible || letIn.visible
 
     readonly property bool trash: folder.path === "trash:"
     readonly property bool searching: folder.search !== ""
     readonly property bool canWrite: !trash && !searching && (folder.count, Desk.writable(folder.path))
+    /** The phone or the other computer this is in, if it is in one. */
+    readonly property var far: {
+        var l = Elsewhere.list
+        for (var i = 0; i < l.length; i++)
+            if (l[i].path && (folder.path === l[i].path || folder.path.indexOf(l[i].path + "/") === 0)) return l[i]
+        return null
+    }
     property bool grid: Desk.recall("files/grid", false)
     onGridChanged: Desk.remember("files/grid", grid)
     readonly property Flickable view: grid ? cells : rows
@@ -83,9 +90,9 @@ AppWindow {
         var p = gone
         while (p !== "/" && !Desk.isFolder(p)) p = Desk.parentOf(p)
         // Where drives are put there is nothing else to see.
-        settle(p === "/" || /^\/(run\/)?media(\/|$)/.test(p) ? Desk.home : p)
+        settle(p === "/" || /^\/(run\/)?media(\/|$)/.test(p) || /\/gvfs$/.test(p) ? Desk.home : p)
         back = back.filter(function (b) { return b !== gone })
-        say("“" + Desk.nameOf(gone) + "” is no longer there")
+        say("“" + Desk.nameOf(gone).replace(/^[a-z-]+:.*$/, "What was open") + "” is no longer there")
     }
     function goBack() {
         if (searching) { search.text = ""; folder.search = ""; return }
@@ -102,7 +109,8 @@ AppWindow {
         settle(p)
     }
     function up() {
-        if (trash || folder.path === "/") return
+        // Above a phone or a server there is only the place where they are put.
+        if (trash || folder.path === "/" || (far && folder.path === far.path)) return
         var from = folder.path
         go(Desk.parentOf(from))
         arrivals = [from]
@@ -159,13 +167,13 @@ AppWindow {
     function toTrash() {
         var s = folder.selected()
         if (!s.length) return
-        if (trash) return eraseForGood()
+        if (trash || Desk.away(s[0])) return eraseForGood()
         Work.trash(s)
     }
     function eraseForGood() {
         var s = folder.selected()
         if (!s.length) return
-        ask({ title: "Delete " + names(s) + " for good?", text: "Not to the trash. There is no way back from this.",
+        ask({ title: "Delete " + names(s) + " for good?", text: Desk.away(s[0]) ? "There is no trash there, and no way back from this." : "Not to the trash. There is no way back from this.",
               buttons: [{ t: "Hold to delete", a: "yes", hold: true }], then: function (a) { if (a) Work.erase(s) } })
     }
     function emptyTrash() {
@@ -232,6 +240,37 @@ AppWindow {
     }
 
     Connections {
+        target: Elsewhere
+        function onOpened(path) { win.go(path) }
+        function onClosed(path) { if (folder.path.indexOf(path) === 0) win.follow() }
+        function onFailed(why) { letIn.shut(); win.say(why) }
+        function onAsked(what) { letIn.ask(what) }
+        // A computer that was not seen before, or that is not the one it was.
+        function onQuestioned(text, choices) {
+            var given = false
+            win.ask({ title: "Is it the one you mean?", text: text,
+                buttons: [{ t: choices[0] || "Yes", a: "0", solid: true }],
+                then: function (a) { if (given) return ""; given = true; if (a === "") Elsewhere.cancel(); else Elsewhere.choose(Number(a)); return "" } })
+        }
+        function onShares(server, which) {
+            win.ask({ title: "Which folder of " + server + "?", picks: which.map(function (w) { return w.t }),
+                then: function (a) { if (a !== "") Elsewhere.connectTo(which[Number(a)].uri); return "" } })
+        }
+    }
+    function connect() {
+        ask({ title: "Connect to a computer", field: "nas/photos",
+            text: "A Windows or network folder: \\\\nas\\photos. A computer with SSH: me@host. Or an address that starts with sftp, ftp, https or smb.",
+            buttons: [{ t: "Connect", a: "yes", solid: true }],
+            then: function (a, t) {
+                if (a === "") return ""
+                if (!Elsewhere.fits(t)) return "That is not the address of a computer."
+                win.say("Connecting…")
+                Elsewhere.connectTo(t)
+                return ""
+            } })
+    }
+
+    Connections {
         target: Desk
         function onWeighed(bytes, items, finished) {
             if (!win.about.length) return
@@ -263,11 +302,14 @@ AppWindow {
     property var openers: []
     property point menuAt: Qt.point(0, 0)
 
+    Timer { id: late; interval: 1300; onTriggered: folder.refresh() }
     Connections {
         target: Work
         function onFinished(summary, errors, made) {
             if (made.length && Desk.parentOf(made[0]) === folder.path) win.arrivals = made
             folder.refresh()
+            // What was put on a phone is seen a second later.
+            if (win.far) late.restart()
             if (errors.length)
                 win.ask({ title: summary || (errors.length === 1 ? "That did not work" : errors.length + " things did not work"),
                           text: errors.slice(0, 8).join("\n") + (errors.length > 8 ? "\nand more" : "") })
@@ -311,7 +353,7 @@ AppWindow {
             if (one) e.push({ label: "Rename…", action: "rename" })
             if (one && one.glyph === "archive") e.push({ label: "Extract here", action: "extract" })
             e.push({ label: "Compress…", action: "compress" }, { label: "Send with Drop…", action: "drop" }, { separator: true },
-                   { label: "Move to trash", action: "trash", danger: true }, { separator: true }, { label: "About", action: "facts" })
+                   { label: far ? "Delete for good…" : "Move to trash", action: "trash", danger: true }, { separator: true }, { label: "About", action: "facts" })
         }
         popup(item, x, y, e)
     }
@@ -772,7 +814,7 @@ AppWindow {
                 id: ways
                 ToolButton { glyph: "left"; tip: "Back"; enabled: win.back.length > 0 || win.searching; onClicked: win.goBack() }
                 ToolButton { glyph: "right"; tip: "Forward"; enabled: win.ahead.length > 0; onClicked: win.goAhead() }
-                ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/"; onClicked: win.up() }
+                ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/" && !(win.far && folder.path === win.far.path); onClicked: win.up() }
             }
 
             // Where this is; each part goes there, and the empty end is to type in.
@@ -787,6 +829,12 @@ AppWindow {
                 readonly property var parts: {
                     if (win.trash) return [{ t: "Trash", p: "trash:" }]
                     var out = [], p = folder.path
+                    if (win.far) {
+                        var d = win.far.path
+                        out.push({ t: win.far.t, p: d })
+                        p.slice(d.length).split("/").forEach(function (s) { if (s) { d += "/" + s; out.push({ t: s, p: d }) } })
+                        return out
+                    }
                     var inHome = p === Desk.home || p.indexOf(Desk.home + "/") === 0
                     var at = inHome ? Desk.home : ""
                     out.push(inHome ? { t: "Home", p: Desk.home } : { t: "Computer", p: "/" })
@@ -903,14 +951,16 @@ AppWindow {
                     text: place.it.t || ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    opacity: place.drive && place.it.path === "" && !place.here ? 0.6 : 1
+                    opacity: (place.drive || place.it.kind) && !place.it.path && !place.here ? 0.6 : 1
                     color: place.here ? Theme.paper : Theme.accent
                     font.family: Theme.face; font.pixelSize: Theme.sizeSm; font.weight: Font.Normal
                 }
                 HoverHandler { id: on; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     onTapped: {
-                        if (place.it.path) win.go(place.it.path)
+                        if (place.it.act) win.connect()
+                        else if (place.it.kind) { if (!place.it.open) win.say("Opening “" + place.it.t + "”…"); Elsewhere.open(place.it.id) }
+                        else if (place.it.path) win.go(place.it.path)
                         else if (place.it.locked) win.unlock(place.it.device, place.it.t, "")
                         else Desk.mount(place.it.device)
                     }
@@ -919,18 +969,21 @@ AppWindow {
                            onDropped: function (d) { win.dropped(d, place.it.path) } }
                 Item {
                     id: out
-                    visible: place.drive && place.it.path !== "" && place.it.device !== "" && !side.narrow
+                    readonly property bool old: place.it.kind === "server" && !place.it.open
+                    visible: !side.narrow && (place.drive ? place.it.path !== "" && place.it.device !== "" : !!place.it.kind && (place.it.open || (old && on.hovered)))
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 24; height: 24
                     Rectangle { anchors.fill: parent; radius: 8; color: press.hovered ? (place.here ? Qt.rgba(Theme.paper.r, Theme.paper.g, Theme.paper.b, 0.25) : Theme.tint(0.12)) : "transparent" }
-                    GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: "eject"; stroke: place.here ? Theme.paper : Theme.accent }
+                    GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: out.old ? "close" : "eject"; stroke: place.here ? Theme.paper : Theme.accent }
                     HoverHandler { id: press }
                     TapHandler {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: {
                             // It cannot be let go of from inside.
-                            if (folder.path.indexOf(place.it.path) === 0) win.go(Desk.home)
-                            Desk.eject(place.it.device)
+                            if (place.it.path && folder.path.indexOf(place.it.path) === 0) win.go(Desk.home)
+                            if (out.old) Elsewhere.forget(place.it.id)
+                            else if (place.it.kind) Elsewhere.close(place.it.id)
+                            else Desk.eject(place.it.device)
                         }
                     }
                 }
@@ -947,6 +1000,11 @@ AppWindow {
                     Item { width: 1; height: 10 }
                     Text { visible: !side.narrow; leftPadding: 12; bottomPadding: 4; text: "Drives"; color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
                     Repeater { model: Desk.drives; Place { required property var modelData; it: modelData; drive: true } }
+                    Repeater { model: Elsewhere.list.filter(function (e) { return e.kind !== "server" }); Place { required property var modelData; it: modelData } }
+                    Item { width: 1; height: 10 }
+                    Text { visible: !side.narrow; leftPadding: 12; bottomPadding: 4; text: "Network"; color: Theme.textMuted; font.family: Theme.face; font.pixelSize: Theme.size2xs }
+                    Repeater { model: Elsewhere.list.filter(function (e) { return e.kind === "server" }); Place { required property var modelData; it: modelData } }
+                    Place { it: ({ t: "Connect…", glyph: "plus", path: "", act: true }) }
                 }
             }
         }
@@ -974,7 +1032,8 @@ AppWindow {
                 Text {
                     visible: !progress.visible && !emptying.visible
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (folder.count, Desk.size(Math.max(0, Desk.freeSpace(folder.path)))) + " free"
+                    readonly property real room: (folder.count, Desk.freeSpace(folder.path))
+                    text: win.far && room < 0 ? "On another device" : Desk.size(Math.max(0, room)) + " free"
                     color: Theme.textMuted
                     font.family: Theme.face; font.pixelSize: Theme.sizeXs
                 }
@@ -1017,6 +1076,9 @@ AppWindow {
 
     // ── a closer look, without opening it ──────────────────────
     front: Item {
+      anchors.fill: parent
+      ConnectForm { id: letIn; anchors.fill: parent }
+      Item {
         id: look
         visible: false
         anchors.fill: parent
@@ -1066,5 +1128,6 @@ AppWindow {
             HudButton { id: bigOpen; anchors { right: parent.right; bottom: parent.bottom; margins: 14 } text: "Open"
                         onClicked: { look.visible = false; win.openSelected() } }
         }
+      }
     }
 }

@@ -30,6 +30,8 @@ pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr)
 # The files of the office programs are zip archives.
 pkg_check_modules(ZLIB REQUIRED IMPORTED_TARGET zlib)
+# Phones, and folders of other computers.
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 
 set(WLR_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-foreign-toplevel-management-unstable-v1.xml")
@@ -105,6 +107,8 @@ qt_add_executable(symbiote-shell-qt
     src/Lens.cpp
     src/apps/AppMain.cpp
     src/apps/FileJob.cpp
+    src/apps/Elsewhere.cpp
+    src/apps/Elsewhere.h
     src/apps/FileWork.cpp
     src/apps/Folder.cpp
     src/apps/Desk.cpp
@@ -255,6 +259,7 @@ set(SYMBIOTE_QML
     qml/components/NetworkPanel.qml
     qml/apps/AppWindow.qml
     qml/apps/AppDialog.qml
+    qml/apps/ConnectForm.qml
     qml/apps/PrintDialog.qml
     qml/apps/Scroller.qml
     qml/apps/ScanPaper.qml
@@ -306,6 +311,7 @@ target_link_libraries(symbiote-shell-qt PRIVATE
     PkgConfig::WAYLAND_CLIENT
     PkgConfig::MPFR
     PkgConfig::ZLIB
+    PkgConfig::GIO
 )
 
 # What reads PDF. A file of its own, which only the reader opens: this program is

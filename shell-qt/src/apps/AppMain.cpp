@@ -26,6 +26,7 @@
 #include "../PrefsStore.h"
 #include "../SystemMonitor.h"
 #include "Desk.h"
+#include "Elsewhere.h"
 #include "Document.h"
 #include "Drafts.h"
 #include "FileWork.h"
@@ -254,6 +255,9 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     std::unique_ptr<Greeter> greeter;
     if (name == QLatin1String("signin"))
         greeter = std::make_unique<Greeter>();
+    std::unique_ptr<Elsewhere> elsewhere;
+    if (name == QLatin1String("files"))
+        elsewhere = std::make_unique<Elsewhere>();
     Host host;
     Printers printers;
     host.title = QString::fromLatin1(which->title);
@@ -286,6 +290,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     ctx->setContextProperty(QStringLiteral("Work"), &work);
     ctx->setContextProperty(QStringLiteral("Host"), &host);
     ctx->setContextProperty(QStringLiteral("Printing"), &printers);
+    ctx->setContextProperty(QStringLiteral("Elsewhere"), elsewhere.get());
     ctx->setContextProperty(QStringLiteral("System"), system.get());
     ctx->setContextProperty(QStringLiteral("Door"), greeter.get());
     ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);

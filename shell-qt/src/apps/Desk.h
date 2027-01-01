@@ -64,6 +64,8 @@ public:
     Q_INVOKABLE QString toPath(const QString &typed) const;
     Q_INVOKABLE QString toUrl(const QString &path) const;
     Q_INVOKABLE QStringList toPaths(const QList<QUrl> &urls) const;
+    /** On a phone or another computer, and not on a drive of this one. */
+    Q_INVOKABLE bool away(const QString &path) const;
     Q_INVOKABLE qint64 freeSpace(const QString &path) const;
     /** Rows of { t, v } about one file. */
     Q_INVOKABLE QVariantList facts(const QString &path) const;

@@ -105,7 +105,8 @@ Drawn with the same glass as the desktop, each in a process of its own. What is
 not saved yet is kept aside every few seconds and offered back if the machine, or
 the program, ends before it was; shutting down asks about it first.
 
-- **Files**: search, archives, drives and checksums; moving, renaming and the
+- **Files**: search, archives, drives, phones, cameras, folders of other
+  computers and checksums; moving, renaming and the
   trash can be undone.
 - **Editor**: highlighting, find and replace.
 - **Calculator**: basic, scientific, programmer and conversions, exact to
