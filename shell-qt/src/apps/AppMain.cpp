@@ -2,7 +2,10 @@
 #include "Capture.h"
 #include "../daily/Diary.h"
 #include "../daily/Hours.h"
+#include "../daily/Mpris.h"
 #include "../daily/Notes.h"
+#include "../daily/Player.h"
+#include "../daily/Screen.h"
 #include "../office/Book.h"
 #include "../office/Deck.h"
 #include "../office/DeckView.h"
@@ -34,6 +37,7 @@
 #include <QImageReader>
 #include <QQmlApplicationEngine>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QQmlContext>
 #include <QQmlExpression>
@@ -62,7 +66,7 @@ const Known APPS[] = {
     {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
     {"clock", "ClockApp", "Clock"},       {"notes", "NotesApp", "Notes"},
-    {"calendar", "CalendarApp", "Calendar"},
+    {"calendar", "CalendarApp", "Calendar"}, {"player", "PlayerApp", "Player"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -182,6 +186,10 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
     qmlRegisterType<Clock>("Symbiote.Parts", 1, 0, "Clock");
     qmlRegisterType<Diary>("Symbiote.Parts", 1, 0, "Diary");
+    qmlRegisterType<Player>("Symbiote.Parts", 1, 0, "Player");
+    qmlRegisterType<Mpris>("Symbiote.Parts", 1, 0, "Mpris");
+    qmlRegisterType<Screen>("Symbiote.Parts", 1, 0, "Screen");
+    qmlRegisterType<SoftScreen>("Symbiote.Parts", 1, 0, "SoftScreen");
     qmlRegisterType<Notes>("Symbiote.Parts", 1, 0, "Notes");
     qmlRegisterType<Paper>("Symbiote.Parts", 1, 0, "Paper");
     qmlRegisterType<PaperView>("Symbiote.Parts", 1, 0, "PaperView");
@@ -213,6 +221,16 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
         host.args.remove(i, qMin<qsizetype>(2, host.args.size() - i));
     }
     mindTheEnd(app);
+    // One player is enough: what is opened while it is there is played in it.
+    if (name == QLatin1String("player") && args.size() == 1 && QDBusConnection::sessionBus().interface()->isServiceRegistered(Mpris::service())) {
+        QDBusMessage m = QDBusMessage::createMethodCall(Mpris::service(), QStringLiteral("/org/mpris/MediaPlayer2"),
+                                                        QStringLiteral("org.mpris.MediaPlayer2.Player"), QStringLiteral("OpenUri"));
+        m << QString::fromUtf8(QUrl::fromLocalFile(desk.toPath(args[0])).toEncoded());
+        if (QDBusConnection::sessionBus().call(m, QDBus::Block, 3000).type() != QDBusMessage::ErrorMessage) {
+            host.shell(QStringLiteral("start:player"));
+            return 0;
+        }
+    }
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);

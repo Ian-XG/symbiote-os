@@ -62,7 +62,7 @@ Maintainer: Symbiote OS <noreply@github.com>
 Section: x11
 Priority: optional
 Installed-Size: $(du -sk --exclude=DEBIAN "$PKG" | cut -f1)
-Depends: $libs, labwc, foot, jq, curl, openssh-client
+Depends: $libs, labwc, foot, jq, curl, openssh-client, libmpv2
 Homepage: https://github.com/Ian-XG/symbiote-os
 Description: Desktop of Symbiote OS
  The shell, its apps, the look of everything around them, and the settings the

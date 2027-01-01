@@ -24,6 +24,8 @@ Window {
     /** Pictures hides everything when it fills the screen. */
     property bool bare: false
     property bool thins: true
+    /** What the app shows hides the paper, all of it. */
+    property bool covered: false
 
     // The frame is this window's own; labwc draws none round it.
     flags: Qt.Window | Qt.FramelessWindowHint
@@ -52,6 +54,8 @@ Window {
     /** New rows for the question that is being shown. */
     function tell(rows) { dialog.rows = rows }
     /** Say something in passing; `act` is a word to press, and `then` what it does. */
+    /** How tall what stands at the foot of the window is: words go above it. */
+    property real foot: 0
     function say(text, act, then) {
         if (!text) return
         toast.text = text
@@ -79,7 +83,7 @@ Window {
         id: under
         anchors.fill: parent
         Rectangle { anchors.fill: parent; radius: win.filling ? 0 : 16; color: Theme.bgVoid }
-        ScanPaper { anchors { fill: parent; margins: win.filling ? 0 : 1 } }
+        ScanPaper { visible: !win.covered; anchors { fill: parent; margins: win.filling ? 0 : 1 } }
         Item { id: body; anchors.fill: parent }
         // What goes up under the bar thins out before it reaches the edge.
         Rectangle {
@@ -100,7 +104,7 @@ Window {
         id: ground
         sourceItem: Fx.rich ? under : null
         textureSize: Qt.size(Math.max(1, win.width), Math.max(1, win.height))
-        live: true
+        live: !win.bare         // nothing is there to bend it
         mipmap: true
         smooth: true
         visible: false
@@ -168,7 +172,7 @@ Window {
         property bool up: false
         z: 50
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - height - 44 + (up ? 0 : Theme.slide)
+        y: parent.height - height - 44 - win.foot + (up ? 0 : Theme.slide)
         width: Math.min(parent.width - 40, words.implicitWidth + (act ? deed.width + 14 : 0) + 32)
         height: words.implicitHeight + 16
         opacity: up ? 1 : 0

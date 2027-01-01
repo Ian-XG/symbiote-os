@@ -115,6 +115,13 @@ Item {
                         color: Theme.line
                     }
 
+                    // The one of several that it is now.
+                    Rectangle {
+                        visible: entry.modelData.on === true
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        width: 4; height: 4
+                        color: root.over === entry.index ? Theme.paper : Theme.accent
+                    }
                     Text {
                         visible: !entry.modelData.separator
                         anchors { left: parent.left; leftMargin: 15

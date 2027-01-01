@@ -18,7 +18,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus ShaderTools)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Quick Qml DBus OpenGL ShaderTools)
 
 # ── Wayland: what windows are open ─────────────────────────────────────────
 # The taskbar could only ever show what had been pinned to it, because nothing
@@ -200,6 +200,7 @@ qt_add_shaders(symbiote-shell-qt "shaders"
     FILES
         shaders/ground.frag
         shaders/glass.frag
+        shaders/round.frag
 )
 
 set(SYMBIOTE_QML
@@ -299,7 +300,7 @@ qt_add_qml_module(symbiote-shell-qt
 )
 
 target_link_libraries(symbiote-shell-qt PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::DBus
+    Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::DBus Qt6::OpenGL
     Qt6::GuiPrivate
     PkgConfig::WAYLAND_CLIENT
     PkgConfig::MPFR

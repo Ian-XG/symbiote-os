@@ -23,9 +23,8 @@ libglib2.0-bin
 # video, a PDF or an archive did nothing at all — the file manager had no
 # handler to hand them to.
 #
-# mpv rather than a full media application: it is small, plays everything, and
-# its on-screen controls can be recoloured.
-mpv
+# What Player plays with. Player itself is ours and opens this when it starts.
+libmpv2
 papers
 file-roller
 # What file-roller opens 7z and RAR with, those with a password too.

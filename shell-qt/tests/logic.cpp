@@ -10,10 +10,14 @@
 #include "../src/daily/Diary.h"
 #include "../src/daily/Hours.h"
 #include "../src/daily/Notes.h"
+#include "../src/daily/Player.h"
 #include "../src/daily/Tones.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
 
+#include <QFile>
+#include <QDir>
+#include <QTemporaryDir>
 #include <QCoreApplication>
 #include <cstdio>
 
@@ -273,6 +277,19 @@ int main(int argc, char **argv)
     refused("Current password: New password: Retype new password: The password has not been changed.\n", "That is the password you have now.");
     refused("New password: Retype new password: Bad: new password is too simple\n", "That is too easy to guess, or too close to the one you have now.");
     is(AccountService::plain("no idea"), "The password was not changed.", "anything else");
+
+    // The player: times, and what of a folder is played and in which order.
+    is(Player::clock(0), "0:00", "the start"); is(Player::clock(65.9), "1:05", "a minute"); is(Player::clock(3725), "1:02:05", "an hour"); is(Player::clock(-3), "0:00", "before the start");
+    {
+        QTemporaryDir t;
+        QDir(t.path()).mkdir("disc 2");
+        for (const char *n : {"10 ten.mp3", "2 two.flac", "cover.jpg", "notes.txt", "1 one.OGG", "disc 2/a.mp3"}) { QFile f(t.filePath(n)); f.open(QIODevice::WriteOnly); }
+        QStringList got;
+        for (const QString &p : Player::playable({t.path()})) got << QDir(t.path()).relativeFilePath(p);
+        is(got.join("|"), "1 one.OGG|2 two.flac|10 ten.mp3|disc 2/a.mp3", "a folder is played in its order");
+        is(Player::playable({t.filePath("notes.txt")}).size() == 1 ? "1" : "0", "1", "what is chosen is tried");
+        is(Player::isSubtitle("x.SRT") && !Player::isVideo("x.srt") ? "1" : "0", "1", "subtitles");
+    }
 
     std::printf("%d checks, %d failed\n", tried, bad);
     return bad ? 1 : 0;

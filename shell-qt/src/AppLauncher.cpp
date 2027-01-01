@@ -63,6 +63,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"clock", {"symbiote-app", {"clock"}}},
         {"notes", {"symbiote-app", {"notes"}}},
         {"calendar", {"symbiote-app", {"calendar"}}},
+        {"player", {"symbiote-app", {"player"}}},
         /* Ollama has no interface of its own; the terminal client is the
            interface. Listing the models first turns an empty prompt into
            something you can act on. */
@@ -92,7 +93,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
              {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"}, {"symbiote.store", "store"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"},
-             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}})
+             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     m_ownWindows = m_byWindow;

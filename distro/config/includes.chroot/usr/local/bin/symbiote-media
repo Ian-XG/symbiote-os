@@ -1,0 +1,20 @@
+#!/bin/sh
+# symbiote-media play|next|previous|stop
+#
+# The keys with a triangle on them, here and on a headset. They go to whatever
+# is playing; if nothing is, to what was paused, and our own player first.
+case "$1" in
+    play) what=PlayPause ;; next) what=Next ;; previous) what=Previous ;; stop) what=Stop ;;
+    *) echo "symbiote-media play|next|previous|stop" >&2; exit 2 ;;
+esac
+at=/org/mpris/MediaPlayer2 face=org.mpris.MediaPlayer2.Player
+paused= any=
+for who in $(busctl --user list --acquired --no-legend 2>/dev/null | awk '$1 ~ /^org\.mpris\.MediaPlayer2\./ { print $1 }' | sort); do
+    case "$(busctl --user --timeout=1 get-property "$who" $at $face PlaybackStatus 2>/dev/null)" in
+        *Playing*) exec busctl --user --timeout=2 call "$who" $at $face "$what" ;;
+        *Paused*) case "$who" in *.symbiote*) paused=$who ;; *) paused=${paused:-$who} ;; esac ;;
+        ?*) any=${any:-$who} ;;
+    esac
+done
+who=${paused:-$any}
+[ -z "$who" ] || exec busctl --user --timeout=2 call "$who" $at $face "$what"

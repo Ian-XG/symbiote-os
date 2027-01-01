@@ -176,22 +176,37 @@
          silent because nobody was listening. wpctl and brightnessctl are the
          same tools the shell's own controls use, so the tray reading and the
          key agree. -->
-    <keybind key="XF86AudioRaiseVolume">
+    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes">
       <action name="Execute"><command>wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+</command></action>
     </keybind>
-    <keybind key="XF86AudioLowerVolume">
+    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes">
       <action name="Execute"><command>wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-</command></action>
     </keybind>
-    <keybind key="XF86AudioMute">
+    <keybind key="XF86AudioMute" allowWhenLocked="yes">
       <action name="Execute"><command>wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle</command></action>
     </keybind>
-    <keybind key="XF86AudioMicMute">
+    <keybind key="XF86AudioMicMute" allowWhenLocked="yes">
       <action name="Execute"><command>wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle</command></action>
     </keybind>
-    <keybind key="XF86MonBrightnessUp">
+    <keybind key="XF86AudioPlay" allowWhenLocked="yes">
+      <action name="Execute"><command>symbiote-media play</command></action>
+    </keybind>
+    <keybind key="XF86AudioPause" allowWhenLocked="yes">
+      <action name="Execute"><command>symbiote-media play</command></action>
+    </keybind>
+    <keybind key="XF86AudioNext" allowWhenLocked="yes">
+      <action name="Execute"><command>symbiote-media next</command></action>
+    </keybind>
+    <keybind key="XF86AudioPrev" allowWhenLocked="yes">
+      <action name="Execute"><command>symbiote-media previous</command></action>
+    </keybind>
+    <keybind key="XF86AudioStop" allowWhenLocked="yes">
+      <action name="Execute"><command>symbiote-media stop</command></action>
+    </keybind>
+    <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes">
       <action name="Execute"><command>brightnessctl set 5%+</command></action>
     </keybind>
-    <keybind key="XF86MonBrightnessDown">
+    <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes">
       <!-- Never to zero: a dark panel hides the control that would undo it. -->
       <action name="Execute"><command>brightnessctl set 5%- -n 5</command></action>
     </keybind>

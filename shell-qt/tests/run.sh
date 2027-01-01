@@ -24,8 +24,8 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
     for s in ${parts[$name]}; do all+=("$s"); done
 }
 want files "apps/FileWork" "apps/FileJob apps/FileWork"
-want logic "apps/Scan apps/Sums AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes daily/Diary" \
-    "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes daily/Diary daily/Ics"
+want logic "apps/Scan apps/Sums AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes daily/Diary daily/Player" \
+    "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes daily/Diary daily/Ics daily/Player"
 want backup "apps/Backup" "apps/Backup"
 want shop "apps/Shop" "apps/Shop"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"

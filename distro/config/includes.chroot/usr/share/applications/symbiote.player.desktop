@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Player
+Comment=Films and music
+Exec=symbiote-app player %F
+Icon=multimedia-player
+Terminal=false
+Categories=AudioVideo;Audio;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;audio/mpeg;audio/flac;audio/x-wav;audio/ogg;audio/mp4;audio/x-m4a;audio/aac;audio/opus;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/x-flac+ogg;audio/x-ms-wma;audio/x-aiff;audio/webm;audio/x-matroska;audio/AMR;video/x-ms-wmv;video/x-flv;video/3gpp;video/mp2t;video/ogg;video/x-theora+ogg;video/vnd.avi;application/vnd.rn-realmedia;
+StartupWMClass=symbiote.player
