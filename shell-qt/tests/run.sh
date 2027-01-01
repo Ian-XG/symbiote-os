@@ -27,11 +27,12 @@ want files "apps/FileWork" "apps/FileJob apps/FileWork"
 want logic "apps/Scan apps/Sums AccountService UpdateService" \
     "apps/Scan apps/Sums apps/Real AccountService UpdateService"
 want backup "apps/Backup" "apps/Backup"
+want shop "apps/Shop" "apps/Shop"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
 want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
     "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
 want slides "office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip})"
-names="files logic backup sheet paper slides"
+names="files logic backup shop sheet paper slides"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui Qt6DBus)"
@@ -64,8 +65,12 @@ go() {   # name, arguments: in a home of its own
         in=(unshare -m bash -ec 'mount -t tmpfs none "$1"; mkdir "$1"/{u,w}; chown nobody "$1/u"
             mount -t overlay none -o "lowerdir=$2,upperdir=$1/u,workdir=$1/w" "$2"; exec "${@:3}"' - "$work/ovl" "$home")
     fi
+    # Taking a program out with its data asks the session's bus, and putting one
+    # in asks the system's whether this person may: one stands in for both.
+    local bus=()
+    [ "$1" != shop ] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
     "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
-        ASAN_OPTIONS=detect_leaks=0 timeout 200 "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
+        ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
 pids=()
 for name in $names; do

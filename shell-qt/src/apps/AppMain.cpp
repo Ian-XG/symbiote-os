@@ -22,6 +22,7 @@
 #include "Pictures.h"
 #include "Scan.h"
 #include "Backup.h"
+#include "Shop.h"
 #include "Sums.h"
 #include "Tasks.h"
 #include "Thumbs.h"
@@ -42,7 +43,7 @@
 #include <unistd.h>
 
 /* The programs the desktop brings with it: Files, Editor, Pictures, Monitor,
- * Calculator, Scan, Backup. The same executable as the desktop, so that they are
+ * Calculator, Scan, Backup, Store. The same executable as the desktop, so that they are
  * drawn by the same code and cost no space of their own, and a process each,
  * so that one falling over is one window gone. */
 
@@ -53,7 +54,7 @@ const Known APPS[] = {
     {"files", "FilesApp", "Files"},       {"editor", "EditorApp", "Editor"},
     {"pictures", "PicturesApp", "Pictures"}, {"monitor", "MonitorApp", "Monitor"},
     {"calculator", "CalculatorApp", "Calculator"}, {"scan", "ScanApp", "Scan"},
-    {"backup", "BackupApp", "Backup"},
+    {"backup", "BackupApp", "Backup"}, {"store", "StoreApp", "Store"},
     {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
@@ -169,6 +170,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Tasks>("Symbiote.Parts", 1, 0, "Tasks");
     qmlRegisterType<Scan>("Symbiote.Parts", 1, 0, "Scan");
     qmlRegisterType<Backup>("Symbiote.Parts", 1, 0, "Backup");
+    qmlRegisterType<Shop>("Symbiote.Parts", 1, 0, "Shop");
     qmlRegisterType<Sums>("Symbiote.Parts", 1, 0, "Sums");
     qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");

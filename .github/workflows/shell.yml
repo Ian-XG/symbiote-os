@@ -90,7 +90,7 @@ jobs:
                   timeout 60 /tmp/build/symbiote-shell-qt >/dev/null 2>&1 || true
                 test -f "/build/shots/$name.png" || { echo "no shot for ${open:-desktop}"; exit 1; }
               done
-              for app in files editor writer sheet slides pictures monitor calculator scan; do
+              for app in files editor writer sheet slides pictures monitor calculator scan store; do
                 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
                 SYMBIOTE_SCALE=1 SYMBIOTE_SHOT="/build/shots/app-$app.png" \
                 SYMBIOTE_SHOT_DELAY=3000 \

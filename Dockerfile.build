@@ -40,6 +40,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libwayland-dev \
       libmpfr-dev \
       restic \
+      flatpak \
+      dbus-daemon \
+      bsdutils \
       zlib1g-dev \
       wayland-protocols \
     && rm -rf /var/lib/apt/lists/*

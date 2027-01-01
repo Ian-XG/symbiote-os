@@ -13,6 +13,8 @@ xwayland
 # Graphics and input
 libgl1-mesa-dri
 mesa-vulkan-drivers
+# Lets the graphics card unpack video, which is hours of battery.
+mesa-va-drivers
 libinput10
 
 # Audio
@@ -250,6 +252,12 @@ wlopm
 # rather than each needing compositor privileges.
 xdg-desktop-portal-wlr
 xdg-desktop-portal
+# And the other half of it: choosing a file, opening a link, light or dark. A
+# program from the Store has no other way to ask for any of them.
+xdg-desktop-portal-gtk
+
+# Where the Store gets its programs from, and the box each of them runs in.
+flatpak
 
 # Drop: the code a phone scans to reach the page that sends and receives.
 qrencode

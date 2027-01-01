@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+Comment=Find programs, install them and take them out again
+Exec=symbiote-app store %f
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+MimeType=application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-ms-dos-executable;application/x-dosexec;application/x-msi;application/vnd.debian.binary-package;application/x-deb;application/x-rpm;application/x-apple-diskimage;application/vnd.flatpak.ref;
+StartupWMClass=symbiote.store

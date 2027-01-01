@@ -4,6 +4,7 @@
 #   symbiote-app files [--select] [PATH...]
 #   symbiote-app editor|pictures [FILE...]
 #   symbiote-app monitor|calculator|backup
+#   symbiote-app store [INSTALLER]
 #   symbiote-app scan [TARGET]
 #   symbiote-app capture [PICTURE]
 #   symbiote-app writer|sheet|slides [FILE]

@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include <csignal>
+#include <utility>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -19,6 +20,18 @@
    "started" while the user still sees nothing is the failure this exists to
    prevent, and an indicator that lingers is cheaper than one that lies. */
 static constexpr int STARTING_GRACE_MS = 12000;
+
+/** Where programs say that they are there, the first one first. */
+static QStringList entryDirs()
+{
+    return {
+        QDir::homePath() + QStringLiteral("/.local/share/applications"),
+        QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/applications"),
+        QStringLiteral("/var/lib/flatpak/exports/share/applications"),
+        QStringLiteral("/usr/local/share/applications"),
+        QStringLiteral("/usr/share/applications")
+    };
+}
 
 AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
 {
@@ -43,6 +56,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"calculator", {"symbiote-app", {"calculator"}}},
         {"scan",       {"symbiote-app", {"scan"}}},
         {"backup",     {"symbiote-app", {"backup"}}},
+        {"store",      {"symbiote-app", {"store"}}},
         {"writer", {"symbiote-app", {"writer"}}},
         {"sheet", {"symbiote-app", {"sheet"}}},
         {"slides", {"symbiote-app", {"slides"}}},
@@ -73,12 +87,23 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"calamares", "install"}, {"io.calamares.calamares", "install"},
              {"symbiote.files", "files"}, {"symbiote.editor", "editor"},
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
-             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"},
+             {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"}, {"symbiote.store", "store"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
+    m_ownWindows = m_byWindow;
     scanDesktopEntries();
     scanCommandLineTools();
+
+    /* Programs come and go while the desktop is up: from the Store, from apt,
+       from an installer of their own. They come in many steps, so it waits for
+       the last one. */
+    auto *settle = new QTimer(this);
+    settle->setSingleShot(true);
+    settle->setInterval(900);
+    connect(settle, &QTimer::timeout, this, &AppLauncher::refresh);
+    connect(&m_entries, &QFileSystemWatcher::directoryChanged, settle, qOverload<>(&QTimer::start));
+    watchEntries();
 
     /* What programs print goes to files in memory. One that never stops
        talking must not fill it. */
@@ -91,6 +116,26 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         }
     });
     sweep->start(60000);
+}
+
+void AppLauncher::watchEntries()
+{
+    for (const QString &dir : entryDirs())
+        if (QFileInfo::exists(dir) && !m_entries.directories().contains(dir))
+            m_entries.addPath(dir);
+}
+
+void AppLauncher::refresh()
+{
+    const QVariantList apps = std::exchange(m_discovered, {});
+    const QVariantList tools = std::exchange(m_tools, {});
+    m_toolCategories.clear();
+    m_byWindow = m_ownWindows;
+    scanDesktopEntries();
+    scanCommandLineTools();
+    watchEntries();     // the Store's is not there before its first program
+    if (apps != m_discovered || tools != m_tools)
+        emit catalogChanged();
 }
 
 /* ── how the launcher decides what something is ────────────────────────────
@@ -264,7 +309,10 @@ QString AppLauncher::findIcon(const QString &name) const
     static const QStringList roots = {
         QStringLiteral("/usr/share/icons"),
         QStringLiteral("/usr/local/share/icons"),
-        QDir::homePath() + QStringLiteral("/.local/share/icons")
+        QDir::homePath() + QStringLiteral("/.local/share/icons"),
+        // What the Store brought.
+        QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/icons"),
+        QStringLiteral("/var/lib/flatpak/exports/share/icons")
     };
 
     for (const QString &root : roots) {
@@ -366,11 +414,7 @@ void AppLauncher::scanDesktopEntries()
        meant the system copy was already registered by the time the override
        was read. Every user override was silently ignored — including the ones
        whose whole purpose is to say NoDisplay=true and hide an entry. */
-    const QStringList dirs = {
-        QDir::homePath() + QStringLiteral("/.local/share/applications"),
-        QStringLiteral("/usr/local/share/applications"),
-        QStringLiteral("/usr/share/applications")
-    };
+    const QStringList dirs = entryDirs();
 
     /* Programs the shell already has a tile for, under its own name and drawing.
        Their desktop entries put a second one beside it: Files and Files, Firefox
@@ -496,7 +540,7 @@ void AppLauncher::scanDesktopEntries()
             row["glyph"] = glyphFor(bin, categories, name);
             // Empty when the theme has nothing: QML falls back to the glyph.
             row["icon"] = findIcon(iconName);
-            row["code"] = bin.left(8).toUpper();
+            row["code"] = bin.section(QLatin1Char('/'), -1).left(8).toUpper();
 
             const QString cat = toolCategory(bin, categories, name);
             row["kind"] = cat.isEmpty() ? QStringLiteral("app") : QStringLiteral("tool");
@@ -505,7 +549,9 @@ void AppLauncher::scanDesktopEntries()
             m_discovered.append(row);
             claim(wmClass, row);
             claim(id, row);
-            claim(bin.section(QLatin1Char('/'), -1), row);
+            // Of what the Store brought, all are started by the same program.
+            if (bin.section(QLatin1Char('/'), -1) != QLatin1String("flatpak"))
+                claim(bin.section(QLatin1Char('/'), -1), row);
         }
     }
 

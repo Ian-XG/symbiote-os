@@ -749,6 +749,18 @@ private:
              ".X...X...X./"
              ".X.......X./"
              ".XXXXXXXXX."},
+            {"store",
+             "...XXXXX.../"
+             "...X...X.../"
+             "XXXXXXXXXXX/"
+             "X..X...X..X/"
+             "X.........X/"
+             "X....X....X/"
+             "X....X....X/"
+             "X..X.X.X..X/"
+             "X...XXX...X/"
+             "X....X....X/"
+             "XXXXXXXXXXX"},
             {"save",
              "XXXXXXXXXX./"
              "X..X...X.XX/"

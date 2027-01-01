@@ -24,6 +24,9 @@ export MOZ_ENABLE_WAYLAND=1
 export ADW_DISABLE_PORTAL=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 
+# What the Store installs says here that it is there, its icons too.
+export XDG_DATA_DIRS="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share"
+
 # Debian leaves these out for ordinary users, and john, arp-scan and tcpdump
 # live there: "command not found" for tools that are installed.
 case ":$PATH:" in

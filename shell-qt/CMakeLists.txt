@@ -113,6 +113,7 @@ qt_add_executable(symbiote-shell-qt
     src/apps/Sums.cpp
     src/apps/Scan.cpp
     src/apps/Backup.cpp
+    src/apps/Shop.cpp
     src/apps/Tasks.cpp
     src/apps/Pictures.h
     src/apps/Capture.cpp
@@ -260,6 +261,7 @@ set(SYMBIOTE_QML
     qml/apps/CaptureApp.qml
     qml/apps/ScanApp.qml
     qml/apps/BackupApp.qml
+    qml/apps/StoreApp.qml
     qml/apps/SignIn.qml
 )
 # Writer, Sheet and Slides.

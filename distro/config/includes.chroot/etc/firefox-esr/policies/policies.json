@@ -7,7 +7,6 @@
       "toolkit.legacyUserProfileCustomizations.stylesheets": { "Value": true, "Status": "locked" },
       "widget.gtk.non-native-titlebar-buttons.enabled": { "Value": true, "Status": "default" }
     },
-    "DisableProfileImport": true,
     "DisableTelemetry": true,
     "DisableFirefoxStudies": true,
     "DisablePocket": true,

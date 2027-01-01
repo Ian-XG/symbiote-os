@@ -112,6 +112,11 @@ the program, ends before it was; shutting down asks about it first.
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.
 - **Pictures** and **Monitor**, for looking at images and at processes.
+- **Store**: programs that do not come with the system, from
+  [Flathub](https://flathub.org): Discord, Spotify, Steam, Chrome and a few
+  thousand more. Each goes into your own folder, in a box that says what it may
+  reach. Opening an installer made for another system finds the same program
+  made for this one.
 - **Backup**: encrypted copies of the home folder on any drive, made by
   [restic](https://restic.net). One file comes back, or everything, or only what
   is missing, and never over something you have now. When the drive is plugged
@@ -287,6 +292,8 @@ Updates looks for what Debian has fixed and installs it. It looks when you press
 the button and never by itself: a machine that is used to look at networks
 should not talk on one without being asked. A newer Symbiote OS is installed
 from the same page, without touching your files, if it is signed by the project.
+
+[Coming from Windows](docs/from-windows.md) goes through the whole move, step by step.
 
 **Next to Windows.** Choose *Install alongside*, press the partition to make
 smaller in the first bar and move the divider in the second. Windows stays in

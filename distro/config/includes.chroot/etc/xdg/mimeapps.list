@@ -77,6 +77,19 @@ application/x-xz-compressed-tar=org.gnome.FileRoller.desktop
 application/x-7z-compressed=org.gnome.FileRoller.desktop
 application/vnd.rar=org.gnome.FileRoller.desktop
 
+# Installers, this system's own and other systems'. The Store looks for the same
+# program made for here.
+application/vnd.microsoft.portable-executable=symbiote.store.desktop
+application/x-msdownload=symbiote.store.desktop
+application/x-ms-dos-executable=symbiote.store.desktop
+application/x-dosexec=symbiote.store.desktop
+application/x-msi=symbiote.store.desktop
+application/vnd.debian.binary-package=symbiote.store.desktop
+application/x-deb=symbiote.store.desktop
+application/x-rpm=symbiote.store.desktop
+application/x-apple-diskimage=symbiote.store.desktop
+application/vnd.flatpak.ref=symbiote.store.desktop
+
 # Web
 text/html=firefox-esr.desktop
 application/xhtml+xml=firefox-esr.desktop

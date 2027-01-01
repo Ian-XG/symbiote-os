@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QFileSystemWatcher>
 #include <QHash>
 #include <QStringList>
 #include <QProcess>
@@ -74,7 +75,7 @@ public:
        entries. The curated list is nine tools chosen by hand; the image ships
        a few hundred, and a launcher that cannot find Wireshark while Wireshark
        is on the machine is lying about what the machine has. */
-    Q_PROPERTY(QVariantList discovered READ discovered CONSTANT)
+    Q_PROPERTY(QVariantList discovered READ discovered NOTIFY catalogChanged)
     QVariantList discovered() const { return m_discovered; }
 
     /* Command-line security tools that ship no desktop entry.
@@ -84,13 +85,13 @@ public:
      * shows an image advertised as a security distribution with almost no
      * security tools in it. These are looked up on PATH and opened in a
      * terminal that stays after the command exits. */
-    Q_PROPERTY(QVariantList tools READ tools CONSTANT)
+    Q_PROPERTY(QVariantList tools READ tools NOTIFY catalogChanged)
     QVariantList tools() const { return m_tools; }
 
     /* The tool categories that actually have something in them, in the order
        they should be listed. An operator looks for "something that scans a network",
        not for a program whose name they already know. */
-    Q_PROPERTY(QStringList toolCategories READ toolCategories CONSTANT)
+    Q_PROPERTY(QStringList toolCategories READ toolCategories NOTIFY catalogChanged)
     QStringList toolCategories() const { return m_toolCategories; }
 
     /* Every category, in order, whether or not this image has anything in it.
@@ -119,9 +120,14 @@ public:
        been failing since the Wi-Fi panel first tried it. */
     Q_INVOKABLE void clearError();
 
+    /** Look again at what is installed. */
+    Q_INVOKABLE void refresh();
+
 signals:
     void openChanged();
     void errorChanged();
+    /** Something was installed, or taken away. */
+    void catalogChanged();
 
 private:
     struct Entry { QString cmd; QStringList args; };
@@ -148,6 +154,10 @@ private:
 
     /** What a window may call itself, in lower case, and whose it is. */
     QHash<QString, QVariantMap> m_byWindow;
+    /** Those with a tile of the shell's own, which never change. */
+    QHash<QString, QVariantMap> m_ownWindows;
+    QFileSystemWatcher m_entries;
+    void watchEntries();
 
     void scanDesktopEntries();
     void scanCommandLineTools();

@@ -441,7 +441,9 @@ Window {
             if (what.indexOf("shot:") === 0) { win.pictured(what.slice(5)); return }
             if (what.indexOf("say:") === 0) { win.notify(what.slice(4)); return }
             if (what.indexOf("fail:") === 0) { win.notify(what.slice(5), true); return }
+            if (what.indexOf("start:") === 0) { Apps.refresh(); win.openEntry(what.slice(6)); return }
             switch (what) {
+            case "programs":  Apps.refresh(); break
             case "hush":      Above.hush(); break
             case "clipboard": win.clipOpen = !win.clipOpen; break
             case "record":    Recorder.toggle(win.screen.name); break

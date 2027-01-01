@@ -226,6 +226,7 @@ QtObject {
         { id: "pictures", glyph: "picture",  title: "Pictures",     short: "Pictures", code: "IMG_06", kind: "app",  category: "", search: "photo image viewer" },
         { id: "calculator", glyph: "calc",   title: "Calculator",   short: "Calculator", code: "SUM_07", kind: "app", category: "", search: "hex binary bits math" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
+        { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },
         { id: "sheet", glyph: "sheet", title: "Sheet", short: "Sheet", code: "CAL_31", kind: "app", category: "", search: "spreadsheet table excel xlsx csv office" },
         { id: "slides", glyph: "slides", title: "Slides", short: "Slides", code: "PRS_32", kind: "app", category: "", search: "presentation powerpoint pptx keynote office" },
@@ -255,6 +256,7 @@ QtObject {
         /* Anything in the launcher can be pinned, not only what is above. A
            program that has been removed since is simply not there. */
         if (String(id).indexOf(":") === -1) return null
+        var all = Apps.discovered    // read, so that this is asked again when it changes
         var e = Apps.entry(id)
         return e.id ? e : null
     }

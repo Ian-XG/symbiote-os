@@ -74,6 +74,13 @@ Item {
             }
             out.push(a)
         }
+        // What is called that goes before what only mentions it.
+        if (root.searching) {
+            var q = root.query.toLowerCase()
+            var far = function (a) { var at = a.title.toLowerCase().indexOf(q); return at === 0 ? 0 : at > 0 ? 1 : 2 }
+            out = out.map(function (a, i) { return { a: a, i: i, f: far(a) } })
+                     .sort(function (x, y) { return x.f - y.f || x.i - y.i }).map(function (x) { return x.a })
+        }
         return out
     }
 
