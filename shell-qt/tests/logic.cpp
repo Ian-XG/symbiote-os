@@ -3,6 +3,7 @@
 #include "../src/AccountService.h"
 #include "../src/UpdateService.h"
 #include "../src/Printers.h"
+#include "../src/Defaults.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
 
@@ -131,6 +132,12 @@ int main(int argc, char **argv)
     pages("1-3, 5", "1-3,5"); pages("2", "2"); pages("1;4", "1,4"); pages("", ""); pages("-o x", ""); pages("3-", ""); pages("a", "");
     is(Printers::options({{"printer", "P"}, {"copies", 2}, {"pages", "1-2"}, {"both", true}, {"grey", true}, {"landscape", true}}).join(' '),
        "-d P -n 2 -o collate=true -P 1-2 -o sides=two-sided-short-edge -o print-color-mode=monochrome", "what lp is given");
+
+    QString now;
+    is(Defaults::read("Default application for “x”: b.desktop\nRegistered applications:\n\ta.desktop\n\tb.desktop\nRecommended applications:\n\ta.desktop\n", &now).join(',') + now,
+       "b.desktop,a.desktopb.desktop", "what opens it, the one in use first");
+    is(Defaults::read("No default applications for “x”\n", &now).join(',') + now, "", "nothing opens it");
+    is(Defaults::read("No default applications for “x”\nRegistered applications:\n\ta.desktop\n", &now).join(',') + now, "a.desktop", "one, and none chosen");
 
     // As passwd says it, with its last line, which is the same for all of them.
     const auto refused = [&](const char *said, const char *want) {

@@ -128,6 +128,7 @@ qt_add_executable(symbiote-shell-qt
     src/Greeter.cpp
     src/UpdateService.cpp
     src/Printers.cpp
+    src/Defaults.cpp
     src/AccountService.cpp
     src/NotificationService.cpp
     src/VpnService.cpp

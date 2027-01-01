@@ -40,7 +40,8 @@ Item {
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
         { key: "PRINTERS",   label: "Printers",   glyph: "printer", more: "print scan scanner paper cups" },
-        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", first: true },
+        { key: "DEFAULT APPS", label: "Default apps", glyph: "app", first: true, more: "browser open with pdf video music pictures mail" },
+        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard" },
         { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
         { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
         { key: "SECURITY",   label: "Security",   glyph: "shield" },
@@ -120,6 +121,7 @@ Item {
         travel = i >= lastIndex ? 1 : -1
         lastIndex = i
         bodyScroll.contentY = 0
+        if (section === "DEFAULT APPS") Defaults.look()
     }
 
     /* Draggable, and it has to be: the window is centred on the desktop and
@@ -1397,6 +1399,35 @@ Item {
                 }
             }
 
+            // DEFAULT APPS ─────────────────────────────────────
+            Section {
+                key: "DEFAULT APPS"
+
+                SettingGroup {
+                    title: "What opens"
+                    Repeater {
+                        model: Defaults.kinds
+                        delegate: SettingRow {
+                            id: opens
+                            required property var modelData
+                            required property int index
+                            label: modelData.title
+                            hint: modelData.note + (modelData.apps.length ? "" : ". Nothing here opens these yet")
+                            separator: index < Defaults.kinds.length - 1
+                            HudDropdown {
+                                visible: opens.modelData.apps.length > 0
+                                width: visible ? implicitWidth : 0
+                                placeholder: "Not chosen"
+                                options: opens.modelData.apps.map(function (a) { return { v: a.id, t: a.name } })
+                                current: opens.modelData.now
+                                onPicked: function (v) { Defaults.choose(opens.modelData.kind, v) }
+                            }
+                            HudButton { visible: !opens.modelData.apps.length; text: "Store"; onClicked: Host.app("store", []) }
+                        }
+                    }
+                }
+            }
+
             // PRINTERS ─────────────────────────────────────────
             Section {
                 key: "PRINTERS"
@@ -1412,7 +1443,7 @@ Item {
                         hint: Printing.busy ? (Printing.step || "One moment")
                             : Printing.state === "on" ? "Printers on this network and on a cable are found by themselves"
                             : Printing.state === "failed" ? Printing.error
-                            : "Some 60 MB from Debian. While it is on, this machine asks the network which printers there are"
+                            : "Up to 120 MB from Debian. While it is on, this machine asks the network which printers there are"
                         separator: Printing.busy
                         HudToggle {
                             visible: !Printing.busy && Printing.state !== "failed"

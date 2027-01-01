@@ -28,6 +28,7 @@
 #include "RegionService.h"
 #include "UpdateService.h"
 #include "Printers.h"
+#include "Defaults.h"
 #include "AccountService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
@@ -140,6 +141,7 @@ int main(int argc, char *argv[])
     RegionService region;
     UpdateService updates;
     Printers printers;
+    Defaults defaults;
     AccountService account;
     NotificationService notifications;
     VpnService vpn;
@@ -182,6 +184,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Region"), &region);
     ctx->setContextProperty(QStringLiteral("Updates"), &updates);
     ctx->setContextProperty(QStringLiteral("Printing"), &printers);
+    ctx->setContextProperty(QStringLiteral("Defaults"), &defaults);
     ctx->setContextProperty(QStringLiteral("Account"), &account);
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);

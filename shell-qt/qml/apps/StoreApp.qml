@@ -19,6 +19,8 @@ AppWindow {
     /** An installer for another system that was opened: what it is called. */
     property string foreign: ""
     readonly property string file: Host.args[0] || ""
+    /** A file that nothing here opens: what does is looked for. */
+    property string orphan: ""
     readonly property bool debian: /\.deb$/i.test(foreign)
     readonly property bool windows: /\.(exe|msi)$/i.test(foreign)
 
@@ -26,7 +28,7 @@ AppWindow {
         id: shop
         onDone: function (id, name, what) {
             var t = what === "install" ? name + " is installed" : what === "remove" ? name + " is gone" : name ? name + " is up to date" : "Everything is up to date"
-            win.say(t, what === "install" ? "Open" : "", function () { win.start(id) })
+            win.say(t, what === "install" ? "Open" : "", function () { if (win.orphan) shop.run(id, win.file); else win.start(id) })
             if (!win.active) Host.say(t)
         }
         onFailed: function (id, name, why) { win.say((name ? name + ": " : "") + why); if (!win.active) Host.complain((name ? name + ": " : "") + why) }
@@ -40,6 +42,7 @@ AppWindow {
         var name = file.split("/").pop()
         // What the button of a page on Flathub gives: it names the program.
         if (/\.flatpakref$/i.test(name)) { named = name.slice(0, -11); return }
+        if (!/\.(exe|msi|deb|rpm|dmg|msix|appx|appimage)$/i.test(name)) { orphan = name; shop.forFile(file); return }
         foreign = name
         filled = shop.meant(file)
         box.text = filled
@@ -121,7 +124,7 @@ AppWindow {
             implicitHeight: act.big ? Theme.ctrlHeight : Theme.ctrlHeightSm + 2
             text: act.have ? "Open" : "Get"
             variant: act.big ? "solid" : "outline"
-            onClicked: act.have ? win.start(act.app) : win.take(act.app)
+            onClicked: !act.have ? win.take(act.app) : win.orphan ? shop.run(act.app, win.file) : win.start(act.app)
         }
         Item {
             visible: !!act.job
@@ -177,10 +180,11 @@ AppWindow {
 
     /* What most people ask for first. Only those that are in the list are shown. */
     readonly property var shelves: [
-        { t: "Talk", ids: ["com.discordapp.Discord", "org.telegram.desktop", "com.rtosta.zapzap", "org.signal.Signal", "us.zoom.Zoom", "com.slack.Slack", "org.mozilla.Thunderbird"] },
+        { t: "Talk", ids: ["com.discordapp.Discord", "org.telegram.desktop", "com.rtosta.zapzap", "org.signal.Signal", "us.zoom.Zoom", "com.slack.Slack"] },
         { t: "Browse", ids: ["com.google.Chrome", "com.brave.Browser", "com.microsoft.Edge"] },
         { t: "Play", ids: ["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "org.prismlauncher.PrismLauncher"] },
         { t: "Listen and watch", ids: ["com.spotify.Client", "org.videolan.VLC", "com.stremio.Stremio"] },
+        { t: "Everyday", ids: ["org.mozilla.thunderbird", "org.gnome.Calendar", "org.gnome.Snapshot", "org.gnome.clocks", "org.gnome.SoundRecorder", "org.gnome.Notes", "com.github.maoschanz.drawing", "com.github.johnfactotum.Foliate", "org.gnome.Weather"] },
         { t: "Work", ids: ["com.visualstudio.code", "org.libreoffice.LibreOffice", "org.onlyoffice.desktopeditors", "md.obsidian.Obsidian", "com.bitwarden.desktop", "org.remmina.Remmina"] },
         { t: "Make", ids: ["org.gimp.GIMP", "org.kde.krita", "org.inkscape.Inkscape", "com.obsproject.Studio", "org.kde.kdenlive", "org.blender.Blender", "org.audacityteam.Audacity"] },
         { t: "Programs made for Windows", ids: ["com.usebottles.bottles"] }
@@ -205,7 +209,7 @@ AppWindow {
                 enabled: shop.count > 0
                 // Ready to type in as soon as there is something to find.
                 onEnabledChanged: if (enabled) focusInput()
-                onEdited: function (t) { if (t === win.filled) return; win.foreign = ""; win.back(); win.page = "explore"; wait.restart() }
+                onEdited: function (t) { if (t === win.filled) return; win.foreign = ""; win.orphan = ""; win.back(); win.page = "explore"; wait.restart() }
                 onEscaped: { if (win.one) win.back(); else { text = ""; shop.search("") } }
             }
             HudSegmented {
@@ -249,6 +253,16 @@ AppWindow {
             width: results.width
             spacing: 14
             Column {
+                visible: win.orphan !== ""
+                width: parent.width
+                spacing: 4
+                Headline { width: parent.width; text: shop.found.length ? "These open it" : "Nothing in the list opens that" }
+                Words { width: parent.width
+                        readonly property string kind: win.orphan ? shop.kindOf(win.file) : ""
+                        text: "“" + win.orphan + "”" + (kind ? ": " + kind + "." : " is of no kind that is known here.")
+                              + (shop.found.length ? " Nothing on this machine opens it yet. Take one, and it is opened from here or from Files:" : " It may be damaged, or belong to one program alone.") }
+            }
+            Column {
                 visible: win.foreign !== ""
                 width: parent.width
                 spacing: 4
@@ -264,10 +278,10 @@ AppWindow {
                     HudButton { visible: { shop.mine; return win.windows && shop.has("com.usebottles.bottles") } text: "Open it in Bottles"; onClicked: shop.run("com.usebottles.bottles", win.file) }
                 }
             }
-            Shelf { apps: win.searching ? shop.found : [] }
+            Shelf { apps: win.searching || win.orphan ? shop.found : [] }
             Shelf { apps: win.windows && !shop.found.length ? win.row(["com.usebottles.bottles"]) : [] }
             Column {
-                visible: win.searching && win.foreign === "" && shop.found.length === 0
+                visible: win.searching && win.foreign === "" && win.orphan === "" && shop.found.length === 0
                 width: parent.width; topPadding: 90; spacing: 8
                 Headline { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Nothing by that name" }
                 Words { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Try what it does: “video”, “notes”, “pdf”." }
@@ -275,7 +289,7 @@ AppWindow {
             Words { visible: shop.forgets && !win.searching; width: parent.width; font.pixelSize: Theme.sizeXs
                     text: "Started from a stick with nowhere to keep things: what is installed here takes up memory and is gone at the next start. Installing the system, or giving the stick storage in Settings, changes that." }
             Repeater {
-                model: win.searching ? [] : win.shelves
+                model: win.searching || win.orphan ? [] : win.shelves
                 delegate: Shelf { required property var modelData; name: modelData.t; apps: win.row(modelData.ids) }
             }
         }

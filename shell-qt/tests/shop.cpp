@@ -78,6 +78,7 @@ static void list()
             "<icon type=\"cached\" height=\"128\" width=\"128\">../../../etc/passwd</icon>"
             "<developer><name>The team</name></developer><releases><release version=\"3.0\"/><release version=\"2.10\"/></releases>"
             "<screenshots><screenshot><image type=\"source\" width=\"3000\">https://x/big.png</image><image type=\"thumbnail\" width=\"752\">https://x/752.png</image></screenshot></screenshots>"
+            "<provides><mediatype>image/png</mediatype><binary>gimp</binary></provides>"
             "<custom><value key=\"flathub::verification::verified\">true</value></custom>"
             "<bundle type=\"flatpak\" runtime=\"r/x86_64/1\">app/org.gimp.GIMP/x86_64/stable</bundle></component>"
             "<component type=\"desktop\"><id>bad</id><name>Bad</name><bundle type=\"flatpak\">app/a; rm x/x86_64/stable</bundle></component>"
@@ -99,6 +100,7 @@ static void list()
     CHECK(g.verified && g.also.contains("photoshop"));
     CHECK(g.icon.endsWith("/icons/128x128/org.gimp.GIMP.png"));
     CHECK(g.shots == QStringList{"https://x/752.png"});
+    CHECK(g.opens == QStringList{"image/png"});
     CHECK(Shop::read("/nowhere").isEmpty());
 }
 

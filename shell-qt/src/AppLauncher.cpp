@@ -881,6 +881,10 @@ void AppLauncher::start(const QString &id, const QString &name, const QString &p
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert("GDK_BACKEND", "wayland");
     env.insert("QT_QPA_PLATFORM", "wayland");
+    /* Chrome and what is built on it keep passwords in the keyring only on the
+       desktops they know by name, and in a plain file on all others. */
+    if (program.endsWith(QLatin1String("flatpak")))
+        env.insert("XDG_CURRENT_DESKTOP", "Symbiote:GNOME");
     p->setProcessEnvironment(env);
 
     /* To a file; see the top of AppLauncher.h. Added to and not begun again

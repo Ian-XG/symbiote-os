@@ -49,6 +49,7 @@ public:
     struct Item {
         QString id, ref, name, summary, about, maker, licence, version, icon, runtime, also;
         QStringList shots;
+        QStringList opens;      // kinds of files
         bool verified = false;
     };
 
@@ -85,6 +86,11 @@ public:
      *  system: "DiscordSetup-1.2.exe" is Discord. */
     Q_INVOKABLE static QString meant(const QString &file);
 
+    /** What opens this file, into `found`: the ones known to do it well first. */
+    Q_INVOKABLE void forFile(const QString &file);
+    /** "RAR archive", "PDF document" */
+    Q_INVOKABLE static QString kindOf(const QString &file);
+
     static QVector<Item> read(const QString &folder);
     /** What the box of a program lets it reach, out of its metadata. */
     static QStringList may(const QString &metadata);
@@ -117,7 +123,8 @@ private:
     static QString root();
     static QString lists();
 
-    QString m_state = QStringLiteral("none"), m_error, m_words, m_last;
+    void show(const QVector<int> &which);
+    QString m_state = QStringLiteral("none"), m_error, m_words, m_file, m_last;
     QVector<Item> m_items;
     QHash<QString, int> m_at;
     QHash<QString, QString> m_have;      // id, version

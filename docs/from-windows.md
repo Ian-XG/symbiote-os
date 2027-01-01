@@ -24,6 +24,11 @@ there you can always go back.
 | WhatsApp | ZapZap in the Store, or the browser |
 | Photoshop, Illustrator | GIMP or Krita, Inkscape: other programs, not the same ones |
 | Premiere | Kdenlive, Shotcut |
+| Outlook, Calendar | Thunderbird, Calendar |
+| Paint, Camera, Clock, Sticky Notes | Drawing, Camera, Clocks, Notes, on the *Everyday* shelf of the Store |
+| 7-Zip, WinRAR | Comes with the system: zip, 7z, rar, tar |
+| Rufus, Disk Management | **Disks**, which comes with the system |
+| Notepad, Calculator, Snipping Tool, Task Manager | **Editor**, **Calculator**, **Capture**, **Monitor** |
 | A small program that only exists for Windows | Bottles, in the Store, runs many of them |
 
 **What does not run at all**: games whose anti-cheat refuses Linux (Valorant,
@@ -32,11 +37,17 @@ the desktop edition of Microsoft Office. `areweanticheatyet.com` and
 `protondb.com` say how each game does. If one of these is a must, install next to
 Windows rather than over it.
 
+**Your files** open as they are: Office documents, PDF, pictures (HEIC from an
+iPhone and camera raw too), music and video of every usual kind, zip, 7z and
+rar, disc images, and drives in NTFS, exFAT or locked with BitLocker. Old `.doc`,
+`.xls` and `.ppt` need LibreOffice. Opening anything unknown shows the program
+in the Store that opens it.
+
 ## 3. Live from the stick for a few days
 
 Everything works without touching the disk. Check, on your own machine: Wi-Fi,
 Bluetooth, sound and microphone, camera, brightness and volume keys, closing the
-lid, a second screen, and the printer. What does not work here will not work
+lid, a second screen, and the printer (*Settings → Printers* turns it on). What does not work here will not work
 installed either.
 
 ## 4. Next to Windows first

@@ -151,10 +151,10 @@ void Desk::lookForDrives()
                         walk(inside, out_, name);
                         const QString fs = o["fstype"].toString(), type = o["type"].toString();
                         // Open already: what it holds is in the list, not the box.
-                        if (fs == "crypto_LUKS" && !inside.isEmpty())
+                        if ((fs == "crypto_LUKS" || fs == "BitLocker") && !inside.isEmpty())
                             continue;
                         if (fs.isEmpty() || fs == "swap" || fs == "squashfs" || fs == "LVM2_member"
-                            || fs == "linux_raid_member" || type == "loop" || type == "rom")
+                            || fs == "linux_raid_member")
                             continue;
                         QString at;
                         bool ours = false;
@@ -166,14 +166,15 @@ void Desk::lookForDrives()
                             if (at.isEmpty() && mp.startsWith('/'))
                                 at = mp;
                         }
-                        if (ours)
+                        // A disc image somebody opened is in the list for as long as it is open.
+                        if (ours || (type == "loop" && !at.startsWith("/media/") && !at.startsWith("/run/media/")))
                             continue;
                         const qint64 bytes = qint64(o["size"].toDouble());
                         const QString label = o["label"].toString();
                         list.append(QVariantMap{
                             {"t", !label.isEmpty() ? label : size(bytes) + (out_ ? " drive" : " disk")},
                             {"path", at}, {"device", o["path"].toString()}, {"removable", out_},
-                            {"locked", fs == "crypto_LUKS"},
+                            {"locked", fs == "crypto_LUKS" || fs == "BitLocker"},
                             {"glyph", out_ ? "usb" : "drive"},
                             {"note", QStringLiteral("%1 %2 %3").arg(name, size(bytes), fs).trimmed()}});
                     }
@@ -382,7 +383,14 @@ void Desk::open(const QString &path)
         emit trouble(QStringLiteral("This is a device, not a document"));
         return;
     }
+    // An installer, of another system or of this one: the Store knows what to say.
+    static const QStringList installers = {"exe", "msi", "deb", "rpm", "dmg", "flatpakref"};
+    if (f.isFile() && installers.contains(f.suffix().toLower()))
+        return app(QStringLiteral("store"), {path});
     const QString mime = QMimeDatabase().mimeTypeForFile(f).name();
+    // A disc in a file is opened like a disc.
+    if (f.isFile() && (mime.contains(QLatin1String("cd-image")) || mime.contains(QLatin1String("iso9660")) || mime == QLatin1String("application/x-raw-disk-image")))
+        return openDisc(path);
     /* Double-clicking does not run anything. A download that is a program looks
        like any other file, and one press should not be all it takes. */
     if (mime.contains(QLatin1String("executable")) || mime.contains(QLatin1String("sharedlib"))
@@ -397,8 +405,28 @@ void Desk::open(const QString &path)
                 return;
             if (mime.startsWith(QLatin1String("text/")) || QFileInfo(path).size() == 0)
                 return app(QStringLiteral("editor"), {path});
-            emit trouble(err.contains("not installed") ? QString::fromLocal8Bit(err)
-                             : QStringLiteral("Nothing here opens this kind of file. Try Open with"));
+            if (err.contains("not installed"))
+                emit trouble(QString::fromLocal8Bit(err));
+            else if (mime == QLatin1String("application/octet-stream"))
+                emit trouble(QStringLiteral("Nobody knows what kind of file this is. Try Open with"));
+            else
+                app(QStringLiteral("store"), {path});   // which knows what does
+        });
+}
+
+void Desk::openDisc(const QString &path)
+{
+    // "Mapped file /x.iso as /dev/loop0." and "Mounted /dev/loop0 at /media/me/NAME"
+    run(QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral(
+            "set -e; export LC_ALL=C.UTF-8; d=$(udisksctl loop-setup --no-user-interaction -r -f \"$1\" | sed -n 's/.* as \\(\\/dev\\/loop[0-9]*\\).*/\\1/p'); [ -n \"$d\" ]; udevadm settle -t 3 || true; "
+            "for p in \"$d\" \"$d\"p*; do [ -b \"$p\" ] || continue; at=$(udisksctl mount --no-user-interaction -b \"$p\" 2>/dev/null | sed 's/^Mounted .* at //;s/\\.$//') && [ -n \"$at\" ] && { echo \"$at\"; exit 0; }; done; "
+            "udisksctl loop-delete --no-user-interaction -b \"$d\" >/dev/null 2>&1; exit 1"), QStringLiteral("-"), path},
+        [this, path](int code, const QByteArray &out, const QByteArray &) {
+            const QString at = QString::fromUtf8(out).section(QLatin1Char('\n'), 0, 0);
+            if (code == 0 && QFileInfo(at).isDir())
+                return app(QStringLiteral("files"), {at});
+            // Not one that can be looked into that way: then as an archive.
+            start(QStringLiteral("file-roller"), {path});
         });
 }
 

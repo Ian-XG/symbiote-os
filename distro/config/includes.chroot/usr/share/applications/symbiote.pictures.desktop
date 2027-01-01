@@ -7,4 +7,4 @@ Icon=image-viewer
 Terminal=false
 Categories=Graphics;Viewer;
 StartupWMClass=symbiote.pictures
-MimeType=image/png;image/jpeg;image/gif;image/bmp;image/tiff;image/webp;image/svg+xml;image/x-icon;image/x-portable-pixmap;
+MimeType=image/png;image/jpeg;image/gif;image/bmp;image/tiff;image/webp;image/svg+xml;image/x-icon;image/x-portable-pixmap;image/heif;image/heic;image/avif;image/jxl;image/jp2;image/x-tga;image/x-dds;image/x-exr;image/x-dcraw;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-adobe-dng;image/x-fuji-raf;image/x-olympus-orf;image/x-panasonic-rw2;image/vnd.adobe.photoshop;

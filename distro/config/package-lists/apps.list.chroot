@@ -12,6 +12,10 @@ foot
 nautilus
 # What the picture viewer reads besides what Qt does by itself: webp, tiff, ico.
 qt6-image-formats-plugins
+# And what phones and cameras make: HEIC, AVIF, JPEG XL, the raw formats, and
+# Photoshop's. The second one is what undoes the packing of HEIC.
+kimageformat6-plugins
+libheif-plugin-libde265
 # gio, which opens a file with the program chosen for its kind.
 libglib2.0-bin
 
@@ -24,6 +28,22 @@ libglib2.0-bin
 mpv
 papers
 file-roller
+# What file-roller opens 7z and RAR with, those with a password too.
+7zip
+7zip-rar
+# Disks: format a stick, write an image to one, see how a disk is doing.
+gnome-disk-utility
+# Look at a font and put it in.
+gnome-font-viewer
+
+# Where Chrome, VS Code, Discord and the rest keep passwords. Opened with the
+# password of the account when signing in.
+gnome-keyring
+libpam-gnome-keyring
+
+# The red line under a word, in Firefox.
+hunspell-en-us
+hunspell-es
 
 # Removable storage. Nautilus lists a drive it cannot mount without these:
 # udisks2 does the mounting, gvfs is how Nautilus asks it, and the filesystem

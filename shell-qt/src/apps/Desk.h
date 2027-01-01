@@ -80,6 +80,9 @@ public:
     Q_INVOKABLE QString size(qint64 bytes) const;
     Q_INVOKABLE QString when(qint64 ms) const;
 
+private:
+    void openDisc(const QString &path);
+
 signals:
     void drivesChanged();
     void clipboardChanged();

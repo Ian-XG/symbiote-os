@@ -216,6 +216,22 @@ if [ "$1" = --signin ]; then
 		-S "/opt/symbiote/shell-qt/symbiote-shell-qt --app signin"
 fi
 
+# Where programs keep passwords. It opens with the one of the account; where
+# nobody types one, on a stick or signed in by itself, a program would ask for a
+# password to make up at the worst moment. There it is a plain file, as private
+# as everything else in this folder.
+keyrings="${XDG_DATA_HOME:-$HOME/.local/share}/keyrings"
+if [ ! -e "$keyrings/default" ] && ! ls "$keyrings"/*.keyring >/dev/null 2>&1 \
+	&& { grep -q '^\[initial_session\]' /etc/greetd/config.toml 2>/dev/null \
+		|| [ "$(passwd -S 2>/dev/null | cut -d' ' -f2)" = NP ]; }; then
+	(
+		umask 077
+		mkdir -p "$keyrings"
+		printf '[keyring]\ndisplay-name=Passwords\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$keyrings/Passwords.keyring"
+		printf Passwords > "$keyrings/default"
+	)
+fi
+
 # labwc starts the wrapper, which reports any failure on screen rather than
 # leaving an empty desktop. The window rule in rc.xml pins the shell to the
 # bottom; apps launched later appear above it as real windows.

@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QMap>
+#include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
@@ -33,16 +34,23 @@ static const struct { const char *id, *words; } KNOWN_AS[] = {
     {"org.freecad.FreeCAD", "autocad solidworks cad 3d"},
     {"org.libreoffice.LibreOffice", "office word excel powerpoint microsoft"},
     {"org.onlyoffice.desktopeditors", "office word excel powerpoint microsoft"},
-    {"org.mozilla.Thunderbird", "outlook mail email calendar"},
+    {"org.mozilla.thunderbird", "outlook mail email calendar"},
     {"com.rtosta.zapzap", "whatsapp"},
     {"com.github.IsmaelMartinez.teams_for_linux", "microsoft teams"},
     {"com.usebottles.bottles", "windows exe wine programs"},
     {"net.lutris.Lutris", "windows games wine epic gog battle.net"},
     {"com.heroicgameslauncher.hgl", "epic games gog amazon"},
     {"com.valvesoftware.Steam", "games valve"},
+    {"org.gnome.Snapshot", "camera webcam photo"},
+    {"org.gnome.clocks", "alarm timer stopwatch clock"},
+    {"org.gnome.SoundRecorder", "voice recorder microphone"},
+    {"com.github.maoschanz.drawing", "paint draw"},
+    {"org.gnome.Notes", "sticky notes notepad"},
+    {"com.github.johnfactotum.Foliate", "kindle books epub reader"},
+    {"com.stremio.Stremio", "netflix films series"},
+    {"org.qbittorrent.qBittorrent", "utorrent bittorrent"},
     {"org.prismlauncher.PrismLauncher", "minecraft"},
     {"com.visualstudio.code", "vscode visual studio editor code"},
-    {"org.qbittorrent.qBittorrent", "utorrent bittorrent"},
     {"com.bitwarden.desktop", "password manager lastpass 1password"},
     {"org.keepassxc.KeePassXC", "password manager keepass"},
     {"org.remmina.Remmina", "remote desktop rdp vnc teamviewer"},
@@ -51,6 +59,32 @@ static const struct { const char *id, *words; } KNOWN_AS[] = {
     {"org.kde.okular", "adobe acrobat reader pdf"},
     {"com.github.jeromerobert.pdfarranger", "pdf merge split pages acrobat"},
     {"org.virt_manager.virt-manager", "virtual machine virtualbox vmware"},
+};
+
+/* What to take for a kind of file, where the list has many that say they open it
+ * and somebody new to them would not know which. */
+static const struct { const char *kinds, *ids; } GOOD_AT[] = {
+    {"application/msword application/rtf application/vnd.oasis.opendocument application/vnd.ms-excel application/vnd.ms-powerpoint "
+     "application/vnd.openxmlformats application/vnd.ms-word application/vnd.ms-publisher application/vnd.visio application/x-abiword "
+     "application/vnd.wordperfect application/vnd.ms-works application/x-mspublisher application/vnd.apple.pages application/vnd.apple.numbers application/vnd.apple.keynote",
+     "org.libreoffice.LibreOffice org.onlyoffice.desktopeditors"},
+    {"application/epub application/x-mobipocket application/vnd.amazon application/x-fictionbook", "com.github.johnfactotum.Foliate com.calibre_ebook.calibre"},
+    {"application/vnd.comicbook application/x-cbr application/x-cbz", "org.gnome.Papers com.github.johnfactotum.Foliate"},
+    {"application/x-bittorrent", "org.qbittorrent.qBittorrent com.transmissionbt.Transmission"},
+    {"image/vnd.adobe.photoshop image/x-xcf image/x-compressed-xcf", "org.gimp.GIMP org.kde.krita"},
+    {"application/x-krita", "org.kde.krita"},
+    {"application/illustrator", "org.inkscape.Inkscape"},
+    {"image/x-dcraw image/x-canon image/x-nikon image/x-sony image/x-adobe-dng image/x-fuji image/x-olympus image/x-panasonic", "org.darktable.Darktable com.rawtherapee.RawTherapee"},
+    {"image/vnd.dwg image/vnd.dxf model/step model/iges application/x-extension-fcstd", "org.freecad.FreeCAD"},
+    {"model/stl model/obj model/3mf model/gltf application/x-blender", "org.blender.Blender org.freecad.FreeCAD"},
+    {"message/rfc822 application/vnd.ms-outlook application/mbox", "org.mozilla.thunderbird"},
+    {"text/calendar", "org.gnome.Calendar org.mozilla.thunderbird"},
+    {"text/vcard", "org.gnome.Contacts org.mozilla.thunderbird"},
+    {"application/x-keepass2", "org.keepassxc.KeePassXC"},
+    {"application/vnd.ms-access application/x-msaccess application/vnd.oasis.opendocument.database", "org.libreoffice.LibreOffice"},
+    {"application/x-subrip text/x-ssa text/vtt", "org.videolan.VLC"},
+    {"audio/midi", "org.videolan.VLC"},
+    {"video/ audio/", "org.videolan.VLC"},
 };
 
 static QString also(const QString &id)
@@ -189,7 +223,7 @@ void Shop::load()
             if (m_items.isEmpty())
                 m_error = QStringLiteral("The list could not be read");
             emit changed();
-            search(m_words);
+            if (m_file.isEmpty()) search(m_words); else forFile(m_file);
             look();
         }
         delete got;
@@ -267,6 +301,10 @@ QVector<Shop::Item> Shop::read(const QString &folder)
                     }
                 }
                 it.about = parts.join(QStringLiteral("\n\n"));
+            } else if (n == QLatin1String("provides") || n == QLatin1String("mimetypes")) {
+                while (x.readNextStartElement())
+                    if (x.name() == QLatin1String("mediatype") || x.name() == QLatin1String("mimetype")) it.opens << flat(x);
+                    else x.skipCurrentElement();
             } else if (n == QLatin1String("releases")) {
                 while (x.readNextStartElement()) {
                     if (it.version.isEmpty())
@@ -314,7 +352,8 @@ QVector<Shop::Item> Shop::read(const QString &folder)
 void Shop::search(const QString &words)
 {
     m_words = words;
-    m_found.clear();
+    m_file.clear();
+    QVector<int> which;
     const QString whole = words.simplified().toLower();
     const QStringList parts = whole.split(u' ', Qt::SkipEmptyParts);
     if (!parts.isEmpty()) {
@@ -346,12 +385,49 @@ void Shop::search(const QString &words)
             hits << qMakePair(-worth, i);
         }
         std::sort(hits.begin(), hits.end());
-        for (int k = 0; k < qMin(60, int(hits.size())); ++k) {
-            const Item &it = m_items[hits[k].second];
-            m_found << QVariantMap{{"id", it.id}, {"name", it.name}, {"summary", it.summary}, {"icon", it.icon}};
-        }
+        for (int k = 0; k < qMin(60, int(hits.size())); ++k)
+            which << hits[k].second;
+    }
+    show(which);
+}
+
+void Shop::show(const QVector<int> &which)
+{
+    m_found.clear();
+    for (const int i : which) {
+        const Item &it = m_items[i];
+        m_found << QVariantMap{{"id", it.id}, {"name", it.name}, {"summary", it.summary}, {"icon", it.icon}};
     }
     emit foundChanged();
+}
+
+QString Shop::kindOf(const QString &file)
+{
+    const QMimeType t = QMimeDatabase().mimeTypeForFile(file);
+    return t.isDefault() ? QString() : t.comment();
+}
+
+void Shop::forFile(const QString &file)
+{
+    m_file = file;
+    const QMimeType type = QMimeDatabase().mimeTypeForFile(file);
+    const QStringList names = QStringList{type.name()} + type.aliases();
+    QVector<int> which;
+    for (const auto &g : GOOD_AT) {
+        const QStringList kinds = QString::fromLatin1(g.kinds).split(u' ');
+        if (!std::any_of(kinds.begin(), kinds.end(), [&](const QString &k) { return type.name().startsWith(k) || type.aliases().contains(k); }))
+            continue;
+        for (const QString &id : QString::fromLatin1(g.ids).split(u' '))
+            if (const int i = m_at.value(id, -1); i >= 0 && !which.contains(i))
+                which << i;
+    }
+    // Then whatever else says so itself, those of their own makers first.
+    for (const bool own : {true, false})
+        for (int i = 0; i < m_items.size() && which.size() < 24 && !type.isDefault(); ++i)
+            if (m_items[i].verified == own && !which.contains(i)
+                && std::any_of(names.begin(), names.end(), [&](const QString &n) { return m_items[i].opens.contains(n); }))
+                which << i;
+    show(which);
 }
 
 QVariantMap Shop::item(const QString &id) const
@@ -579,7 +655,13 @@ void Shop::run(const QString &id, const QString &file)
     args << id;
     if (!file.isEmpty())
         args << QStringLiteral("@@") << QFileInfo(file).absoluteFilePath() << QStringLiteral("@@");
-    QProcess::startDetached(QStringLiteral("flatpak"), args);
+    QProcess p;
+    p.setProgram(QStringLiteral("flatpak"));
+    p.setArguments(args);
+    QProcessEnvironment e = QProcessEnvironment::systemEnvironment();
+    e.insert(QStringLiteral("XDG_CURRENT_DESKTOP"), QStringLiteral("Symbiote:GNOME"));    // see AppLauncher::start
+    p.setProcessEnvironment(e);
+    p.startDetached();
 }
 
 // ── one thing after another ───────────────────────────────────
