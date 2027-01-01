@@ -5,6 +5,7 @@
 #include "../daily/Mpris.h"
 #include "../daily/Notes.h"
 #include "../daily/Player.h"
+#include "../daily/Reader.h"
 #include "../daily/Screen.h"
 #include "../office/Book.h"
 #include "../office/Deck.h"
@@ -67,6 +68,7 @@ const Known APPS[] = {
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
     {"clock", "ClockApp", "Clock"},       {"notes", "NotesApp", "Notes"},
     {"calendar", "CalendarApp", "Calendar"}, {"player", "PlayerApp", "Player"},
+    {"reader", "ReaderApp", "Reader"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -187,6 +189,9 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Clock>("Symbiote.Parts", 1, 0, "Clock");
     qmlRegisterType<Diary>("Symbiote.Parts", 1, 0, "Diary");
     qmlRegisterType<Player>("Symbiote.Parts", 1, 0, "Player");
+    qmlRegisterType<Reader>("Symbiote.Parts", 1, 0, "Reader");
+    qmlRegisterType<PageView>("Symbiote.Parts", 1, 0, "PageView");
+    qmlRegisterType<PageThumb>("Symbiote.Parts", 1, 0, "PageThumb");
     qmlRegisterType<Mpris>("Symbiote.Parts", 1, 0, "Mpris");
     qmlRegisterType<Screen>("Symbiote.Parts", 1, 0, "Screen");
     qmlRegisterType<SoftScreen>("Symbiote.Parts", 1, 0, "SoftScreen");

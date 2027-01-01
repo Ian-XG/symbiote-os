@@ -51,7 +51,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # The libraries the shell was linked with, worked out rather than written down.
 mkdir -p "$WORK/debian"
 printf 'Source: symbiote-desktop\n\nPackage: symbiote-desktop\nArchitecture: amd64\nDescription: x\n' > "$WORK/debian/control"
-libs=$(cd "$WORK" && dpkg-shlibdeps -O "$PKG/opt/symbiote/shell-qt/symbiote-shell-qt" | sed -n 's/^shlibs:Depends=//p')
+shopt -s nullglob
+libs=$(cd "$WORK" && dpkg-shlibdeps -O "$PKG/opt/symbiote/shell-qt/symbiote-shell-qt" "$PKG"/opt/symbiote/shell-qt/*.so | sed -n 's/^shlibs:Depends=//p')
 [ -n "$libs" ] || { echo "E: the libraries of the shell were not found" >&2; exit 1; }
 
 cat > "$PKG/DEBIAN/control" <<TXT

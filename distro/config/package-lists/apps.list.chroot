@@ -25,7 +25,9 @@ libglib2.0-bin
 #
 # What Player plays with. Player itself is ours and opens this when it starts.
 libmpv2
-papers
+# And what Reader reads PDF with, and DjVu. Comics it opens with 7z.
+libpoppler-qt6-3t64
+djvulibre-bin
 file-roller
 # What file-roller opens 7z and RAR with, those with a password too.
 7zip

@@ -32,7 +32,8 @@ want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Ma
 want paper "Printers $(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
     "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip}) Printers"
 want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip}) Printers"
-names="files logic backup shop sheet paper slides"
+want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
+names="files logic backup shop sheet paper slides reader"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
@@ -43,6 +44,7 @@ for name in $names; do
     these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
     g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Quick Qt6DBus) -lmpfr -lgmp -lpthread -lz &
 done
+g++ -shared $flags src/pdf/Poppler.cpp -o "$work/symbiote-pdf.so" $(pkg-config --cflags --libs poppler-qt6 Qt6Gui) &
 wait
 
 mkdir "$work/out"
@@ -69,7 +71,7 @@ go() {   # name, arguments: in a home of its own
     # in asks the system's whether this person may: one stands in for both.
     local bus=()
     [ "$1" != shop ] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
-    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen \
+    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
 pids=()

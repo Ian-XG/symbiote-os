@@ -79,7 +79,7 @@ cmake --build "$WORK/build-qt"
 QT_STAGE="$WORK/distro/config/includes.chroot/opt/symbiote/shell-qt"
 rm -rf "$QT_STAGE"
 mkdir -p "$QT_STAGE"
-cp "$WORK/build-qt/symbiote-shell-qt" "$QT_STAGE/"
+cp "$WORK/build-qt/symbiote-shell-qt" "$WORK/build-qt/symbiote-pdf.so" "$QT_STAGE/"
 chmod +x "$QT_STAGE/symbiote-shell-qt"
 echo "I: qt shell $(du -h "$QT_STAGE/symbiote-shell-qt" | cut -f1)"
 

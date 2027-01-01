@@ -229,6 +229,7 @@ QtObject {
         { id: "notes",    glyph: "note",     title: "Notes",        short: "Notes",    code: "NTE_41", kind: "app",  category: "", search: "list to do reminder sticky memo" },
         { id: "calendar", glyph: "calendar", title: "Calendar",     short: "Calendar", code: "CAL_42", kind: "app",  category: "", search: "calendar day month week event appointment agenda ics reminder date" },
         { id: "player",   glyph: "play",     title: "Player",       short: "Player",   code: "PLY_43", kind: "app",  category: "", search: "player video film movie music song audio sound mp3 mp4 media" },
+        { id: "reader",   glyph: "book",     title: "Reader",       short: "Reader",   code: "RDR_44", kind: "app",  category: "", search: "pdf document book read djvu comic cbz sign form annotate highlight" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },

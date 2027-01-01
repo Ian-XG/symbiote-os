@@ -114,6 +114,8 @@ the program, ends before it was; shutting down asks about it first.
 - **Clock**: the time in other cities, alarms, a stopwatch and timers.
 - **Calendar**, by month and by week, with reminders. It reads and writes the
   `.ics` files that other calendars use.
+- **Reader**, for PDF, DjVu and comics: search, contents, highlighting, a pen,
+  notes, forms, two pages at once, dark pages
 - **Player**, for films and music: subtitles and sound tracks, chapters, speed,
   a list that goes on by itself, the picture on the record, and the place where
   a long film was left. The keys with a triangle on them work, locked or not.

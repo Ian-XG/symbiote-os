@@ -39,6 +39,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       qt6-shader-baker \
       libwayland-dev \
       libmpfr-dev \
+      libpoppler-qt6-dev \
       restic \
       flatpak \
       dbus-daemon \

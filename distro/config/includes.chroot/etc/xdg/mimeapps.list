@@ -17,14 +17,18 @@
 [Default Applications]
 
 # Documents
-application/pdf=org.gnome.Papers.desktop
-application/x-bzpdf=org.gnome.Papers.desktop
-application/x-gzpdf=org.gnome.Papers.desktop
-application/postscript=org.gnome.Papers.desktop
-application/illustrator=org.gnome.Papers.desktop
-image/vnd.djvu=org.gnome.Papers.desktop
-application/vnd.comicbook+zip=org.gnome.Papers.desktop
-application/vnd.comicbook-rar=org.gnome.Papers.desktop
+application/pdf=symbiote.reader.desktop
+application/x-bzpdf=symbiote.reader.desktop
+application/x-gzpdf=symbiote.reader.desktop
+application/postscript=symbiote.reader.desktop
+application/illustrator=symbiote.reader.desktop
+image/vnd.djvu=symbiote.reader.desktop
+application/vnd.comicbook+zip=symbiote.reader.desktop
+application/vnd.comicbook-rar=symbiote.reader.desktop
+application/x-cb7=symbiote.reader.desktop
+application/x-cbt=symbiote.reader.desktop
+image/vnd.djvu+multipage=symbiote.reader.desktop
+image/x-eps=symbiote.reader.desktop
 
 # Office files
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=symbiote.writer.desktop

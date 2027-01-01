@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Reader
+Comment=PDF and other documents
+Exec=symbiote-app reader %f
+Icon=accessories-dictionary
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;application/x-bzpdf;application/x-gzpdf;application/postscript;application/illustrator;image/x-eps;image/vnd.djvu;image/vnd.djvu+multipage;application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cb7;application/x-cbt;
+StartupWMClass=symbiote.reader

@@ -307,10 +307,18 @@ target_link_libraries(symbiote-shell-qt PRIVATE
     PkgConfig::ZLIB
 )
 
+# What reads PDF. A file of its own, which only the reader opens: this program is
+# also the desktop, and that one should not carry it.
+pkg_check_modules(POPPLER REQUIRED IMPORTED_TARGET poppler-qt6)
+add_library(symbiote-pdf MODULE src/pdf/Poppler.cpp)
+set_target_properties(symbiote-pdf PROPERTIES PREFIX "" AUTOMOC OFF CXX_VISIBILITY_PRESET hidden)
+target_link_libraries(symbiote-pdf PRIVATE Qt6::Core Qt6::Gui PkgConfig::POPPLER)
+add_dependencies(symbiote-shell-qt symbiote-pdf)
+
 # Only for checking the shell by script; see main.cpp.
 option(SYMBIOTE_TESTING "Let SYMBIOTE_STEPS drive the interface" OFF)
 if(SYMBIOTE_TESTING)
     target_compile_definitions(symbiote-shell-qt PRIVATE SYMBIOTE_TESTING)
 endif()
 
-install(TARGETS symbiote-shell-qt RUNTIME DESTINATION /opt/symbiote/shell-qt)
+install(TARGETS symbiote-shell-qt symbiote-pdf RUNTIME DESTINATION /opt/symbiote/shell-qt LIBRARY DESTINATION /opt/symbiote/shell-qt)
