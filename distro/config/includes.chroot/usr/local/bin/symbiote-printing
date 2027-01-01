@@ -1,0 +1,94 @@
+#!/bin/bash
+# Turns printing on and off, for Settings. Run as root by
+# symbiote-printing@on.service and symbiote-printing@off.service.
+#
+# It is not on the image because it comes with two services that talk on the
+# network, and nothing here does that before somebody asks. What it is doing is
+# written to a folder anybody may read, one "name=value" a line, and stays there.
+set -o pipefail
+DIR=${SYMBIOTE_PRINTING_DIR:-/var/lib/symbiote-printing}
+LIST=${SYMBIOTE_PRINTING_PACKAGES:-/usr/share/symbiote/printing-packages}
+APT="${SYMBIOTE_APT:-apt-get}"
+CTL=${SYMBIOTE_SYSTEMCTL:-systemctl}
+LOG=$DIR/log
+SERVICES="cups.socket cups.path cups.service avahi-daemon.socket avahi-daemon.service"
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 NEEDRESTART_MODE=a
+mkdir -p "$DIR"
+
+put() {   # state percent step error
+	printf 'state=%s\npercent=%s\nstep=%s\nerror=%s\n' "$1" "$2" "$3" "${4//$'\n'/ }" > "$DIR/state.new"
+	chmod 644 "$DIR/state.new"
+	mv "$DIR/state.new" "$DIR/state"
+}
+fail() {
+	local said
+	said=$(grep -E '^(E|Err|W):' "$LOG" | tail -n1)
+	case "$said" in
+		*resolv*|*"Could not connect"*|*"Network is unreachable"*) said="There is no way to the internet." ;;
+		*"free space"*) said="There is not enough room on the disk." ;;
+		*lock*) said="Something else is installing packages. Try again when it is done." ;;
+		*) said=${1:-It stopped without saying why.} ;;
+	esac
+	put failed 0 "" "$said"
+	exit 1
+}
+follow() {
+	local kind what part text now last=-1
+	while IFS=: read -r kind what part text; do
+		part=${part%%.*}
+		[[ $part =~ ^[0-9]+$ ]] || continue
+		case "$kind" in
+			dlstatus) now=$((10 + part * 4 / 10)); text=Downloading ;;
+			pmstatus) now=$((50 + part * 45 / 100)); text="Installing $what" ;;
+			*) continue ;;
+		esac
+		[ "$now" -gt "$last" ] || continue
+		last=$now
+		put installing "$now" "$text"
+	done
+}
+
+case "$1" in
+on)
+	: > "$LOG"
+	mapfile -t names < <(grep -E '^[a-z0-9]' "$LIST")
+	[ ${#names[@]} -gt 0 ] || fail "The list of what to install is missing."
+	put installing 2 "Getting ready"
+	missing=()
+	for n in "${names[@]}"; do
+		[ "$(dpkg-query -W -f='${db:Status-Status}' "$n" 2>/dev/null)" = installed ] || missing+=("$n")
+	done
+	if [ ${#missing[@]} -gt 0 ]; then
+		dpkg --configure -a >>"$LOG" 2>&1
+		put installing 4 "Reading what there is"
+		$APT -o APT::Update::Error-Mode=any update >>"$LOG" 2>&1 || fail
+		$APT -y --no-install-recommends --no-remove -o APT::Status-Fd=3 \
+			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+			-o DPkg::Lock::Timeout=60 install "${missing[@]}" 3>&1 >>"$LOG" 2>&1 | follow
+		# Through a pipe: the last word of how far it is comes before the next step.
+		ok=${PIPESTATUS[0]}
+		[ $ok = 0 ] || fail
+		$APT clean >>"$LOG" 2>&1
+	fi
+	put installing 96 "Looking for printers"
+	# Whoever may administer the machine may add a printer to it.
+	for who in $(getent group sudo | cut -d: -f4 | tr , ' '); do usermod -aG lpadmin "$who" >>"$LOG" 2>&1; done
+	$CTL enable --now $SERVICES symbiote-printers.service >>"$LOG" 2>&1 || fail "It was installed and did not start."
+	# This machine prints; it does not lend its printers to the network.
+	cupsctl --no-share-printers --no-remote-admin --no-remote-any >>"$LOG" 2>&1
+	put on 100 ""
+	;;
+off)
+	: > "$LOG"
+	$CTL disable --now symbiote-printers.service $SERVICES >>"$LOG" 2>&1
+	put off 0 ""
+	;;
+ended)
+	grep -qx state=installing "$DIR/state" 2>/dev/null && fail "It was stopped before it was done."
+	exit 0
+	;;
+*)
+	echo "usage: symbiote-printing on|off" >&2
+	exit 2
+	;;
+esac

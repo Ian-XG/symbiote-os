@@ -749,6 +749,18 @@ private:
              ".X...X...X./"
              ".X.......X./"
              ".XXXXXXXXX."},
+            {"printer",
+             "..XXXXXXX../"
+             "..X.....X../"
+             "..X.....X../"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "X.......X.X/"
+             "X.XXXXXXX.X/"
+             "XXX.....XXX/"
+             "..X.XXX.X../"
+             "..X.....X../"
+             "..XXXXXXX.."},
             {"store",
              "...XXXXX.../"
              "...X...X.../"

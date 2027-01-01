@@ -127,6 +127,7 @@ qt_add_executable(symbiote-shell-qt
     src/RegionService.cpp
     src/Greeter.cpp
     src/UpdateService.cpp
+    src/Printers.cpp
     src/AccountService.cpp
     src/NotificationService.cpp
     src/VpnService.cpp
@@ -247,6 +248,7 @@ set(SYMBIOTE_QML
     qml/components/NetworkPanel.qml
     qml/apps/AppWindow.qml
     qml/apps/AppDialog.qml
+    qml/apps/PrintDialog.qml
     qml/apps/Scroller.qml
     qml/apps/ScanPaper.qml
     qml/apps/Capsule.qml

@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
+#include <QVariantMap>
 
 /* What Write, Sheet and Deck have in common: a file, and not losing it.
  *
@@ -37,6 +38,8 @@ public:
     Q_INVOKABLE QString save(const QString &path, bool evenIfChanged);
     /** A copy in another format; the file being worked on stays what it is. */
     Q_INVOKABLE QString exportTo(const QString &path);
+    /** On paper, as its PDF is. `how`: see Printers::options. */
+    Q_INVOKABLE QString print(const QVariantMap &how);
     /** `file`: a certain one, that was left behind; otherwise the one offered. */
     Q_INVOKABLE void takeDraft(const QString &file = {});
     /** Keep it aside now. False if that could not be done either. */

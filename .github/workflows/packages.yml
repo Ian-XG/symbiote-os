@@ -13,6 +13,8 @@ on:
   push:
     paths:
       - "distro/config/package-lists/**"
+      - "distro/config/includes.chroot/usr/share/symbiote/printing-packages"
+      - "distro/config/includes.chroot/usr/local/bin/symbiote-printing"
       - ".github/workflows/packages.yml"
   pull_request:
     paths:
@@ -51,7 +53,7 @@ jobs:
         run: |
           set -uo pipefail
           missing=0
-          for list in distro/config/package-lists/*.list.chroot; do
+          for list in distro/config/package-lists/*.list.chroot distro/config/includes.chroot/usr/share/symbiote/printing-packages; do
             echo "── $list"
             # live-build hands the whole file to printf as its format, comments
             # included. A stray percent sign or backslash cuts the list short
@@ -97,3 +99,22 @@ jobs:
             exit 1
           fi
           echo "every package resolves."
+
+      # What the switch in Settings does, for real, but for the services: there
+      # is no systemd in here to start them.
+      - name: Turn printing on
+        run: |
+          set -eu
+          export SYMBIOTE_SYSTEMCTL=true SYMBIOTE_PRINTING_PACKAGES="$PWD/distro/config/includes.chroot/usr/share/symbiote/printing-packages"
+          it="$PWD/distro/config/includes.chroot/usr/local/bin/symbiote-printing"
+          apt-get install -y --no-install-recommends sudo >/dev/null
+          useradd -G sudo somebody
+          before=$(du -sxm / 2>/dev/null | cut -f1)
+          "$it" on || { tail -40 /var/lib/symbiote-printing/log; cat /var/lib/symbiote-printing/state; exit 1; }
+          grep -x state=on /var/lib/symbiote-printing/state
+          for p in lp lpstat lpoptions system-config-printer simple-scan; do command -v "$p"; done
+          id -nG somebody | grep -qw lpadmin
+          ls /usr/share/cups/data | head -20
+          grep -E "^(Need to get|After this)|^Fetched" /var/lib/symbiote-printing/log
+          echo "$(( $(du -sxm / 2>/dev/null | cut -f1) - before )) MB on the disk"
+          dpkg -l cups-browsed 2>/dev/null | grep -q ^ii && { echo "cups-browsed came along"; exit 1; } || true

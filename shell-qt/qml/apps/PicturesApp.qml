@@ -104,6 +104,7 @@ AppWindow {
     Key { sequences: ["Escape"]; onActivated: if (win.full) win.visibility = Window.Windowed; else win.reset() }
     Key { sequences: ["Delete"]; onActivated: win.trash() }
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
     Key { sequences: ["Ctrl+C"]; onActivated: if (win.path) { Desk.putFiles([win.path], false); win.say("Picture copied") } }
 
     Item {
@@ -167,7 +168,7 @@ AppWindow {
                 if (m.button === Qt.BackButton) win.step(-1)
                 if (m.button === Qt.ForwardButton) win.step(1)
                 if (m.button === Qt.RightButton)
-                    win.popup(this, m.x, m.y, [{ label: "Copy", action: "copy" }, { label: "Show in Files", action: "files" },
+                    win.popup(this, m.x, m.y, [{ label: "Copy", action: "copy" }, { label: "Print…", action: "print" }, { label: "Show in Files", action: "files" },
                         { label: "Send with Drop…", action: "drop" }, { separator: true }, { label: "Move to trash", action: "trash", danger: true }])
             }
             onPositionChanged: function (m) {
@@ -180,8 +181,12 @@ AppWindow {
             onWheel: function (e) { win.zoomTo(win.zoom * Math.pow(1.0015, e.angleDelta.y || e.pixelDelta.y * 2), e.x, e.y) }
         }
     }
+    function print() {
+        if (path) toPaper({ title: path.split("/").pop(), pages: false, send: function (how) { return Printing.sendPicture(win.path, how) } })
+    }
     onPicked: function (a) {
-        if (a === "copy") { Desk.putFiles([path], false); say("Picture copied") }
+        if (a === "print") print()
+        else if (a === "copy") { Desk.putFiles([path], false); say("Picture copied") }
         else if (a === "files") Desk.app("files", ["--select", path])
         else if (a === "drop") Desk.sendWithDrop([path])
         else if (a === "trash") trash()

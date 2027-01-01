@@ -24,14 +24,14 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
     for s in ${parts[$name]}; do all+=("$s"); done
 }
 want files "apps/FileWork" "apps/FileJob apps/FileWork"
-want logic "apps/Scan apps/Sums AccountService UpdateService" \
-    "apps/Scan apps/Sums apps/Real AccountService UpdateService"
+want logic "apps/Scan apps/Sums AccountService UpdateService Printers" \
+    "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers"
 want backup "apps/Backup" "apps/Backup"
 want shop "apps/Shop" "apps/Shop"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
-want paper "$(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
-    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip})"
-want slides "office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip})"
+want paper "Printers $(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
+    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip}) Printers"
+want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip}) Printers"
 names="files logic backup shop sheet paper slides"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }

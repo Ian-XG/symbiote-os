@@ -128,24 +128,6 @@ bool Paper::blank() const
     return path().isEmpty() && !modified() && m_model->doc()->characterCount() <= 1;
 }
 
-bool Paper::canPrint() const { return !QStandardPaths::findExecutable(QStringLiteral("lp")).isEmpty(); }
-
-QString Paper::print()
-{
-    const QString lp = QStandardPaths::findExecutable(QStringLiteral("lp"));
-    if (lp.isEmpty())
-        return QStringLiteral("There is no printer set up here. Export it as PDF instead");
-    // Handed over through a file only we can read, and gone when lp has it.
-    QTemporaryFile f;
-    if (!f.open() || f.write(writePdf(m_model)) <= 0 || !f.flush())
-        return QStringLiteral("There is no room to prepare it");
-    QProcess p;
-    p.start(lp, {QStringLiteral("-t"), name(), QStringLiteral("--"), f.fileName()});
-    if (!p.waitForFinished(20000) || p.exitCode())
-        return QStringLiteral("The printer did not take it: ") + QString::fromLocal8Bit(p.readAllStandardError()).trimmed().left(200);
-    return {};
-}
-
 // ── the caret ──────────────────────────────────────────────────
 
 void Paper::setCursor(const QTextCursor &c)

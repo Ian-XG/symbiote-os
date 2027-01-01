@@ -1,8 +1,10 @@
 #include "OfficeFile.h"
+#include "../Printers.h"
 #include "../apps/Drafts.h"
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QTemporaryFile>
 #include <QFileInfo>
 #include <QSaveFile>
 
@@ -132,6 +134,19 @@ QString OfficeFile::exportTo(const QString &path)
     QString why;
     const QByteArray b = bytes(path, &why);
     return why.isEmpty() ? put(path, b) : why;
+}
+
+QString OfficeFile::print(const QVariantMap &how)
+{
+    QString why;
+    const QByteArray b = bytes(QStringLiteral("paper.pdf"), &why);
+    if (!why.isEmpty())
+        return why;
+    // Handed over through a file only we can read, and gone when it was taken.
+    QTemporaryFile f;
+    if (!f.open() || f.write(b) != b.size() || !f.flush())
+        return QStringLiteral("There is no room to prepare it");
+    return Printers::send(f.fileName(), name().isEmpty() ? QStringLiteral("Untitled") : name(), how);
 }
 
 void OfficeFile::takeDraft(const QString &file)

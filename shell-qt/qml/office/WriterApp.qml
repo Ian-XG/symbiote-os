@@ -100,10 +100,7 @@ AppWindow {
                       then: function (p) { if (!file.blank) Desk.app("writer", [p]); else win.load(p); view.forceActiveFocus() } })
     }
     function print() {
-        if (!file.canPrint()) return ask({ title: "There is no printer set up", text: "Export it as PDF instead: it is the same, page for page.",
-                                           buttons: [{ t: "Export as PDF…", a: "pdf", solid: true }], then: function (a) { if (a) win.exportAs("pdf") } })
-        var no = file.print()
-        say(no || "Sent to the printer")
+        toPaper({ title: file.name || "Untitled", pdf: function () { win.exportAs("pdf") }, send: function (how) { return file.print(how) } })
     }
     function leaving(next) {
         if (!file.modified) return next()

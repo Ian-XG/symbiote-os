@@ -39,6 +39,7 @@ Item {
         { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true, more: "wi-fi internet hotspot ethernet password country" },
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
+        { key: "PRINTERS",   label: "Printers",   glyph: "printer", more: "print scan scanner paper cups" },
         { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", first: true },
         { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
         { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
@@ -1391,6 +1392,72 @@ Item {
                                     font.pixelSize: Theme.sizeXs
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // PRINTERS ─────────────────────────────────────────
+            Section {
+                key: "PRINTERS"
+
+                SettingGroup {
+                    title: "Printing"
+                    Notice {
+                        visible: Updates.live && Printing.state !== "on"
+                        text: "This is the live system: it works, and has to be turned on again after each start."
+                    }
+                    SettingRow {
+                        label: Printing.busy ? "Turning it on" : Printing.state === "on" ? "On" : Printing.state === "failed" ? "That did not work" : "Off"
+                        hint: Printing.busy ? (Printing.step || "One moment")
+                            : Printing.state === "on" ? "Printers on this network and on a cable are found by themselves"
+                            : Printing.state === "failed" ? Printing.error
+                            : "Some 60 MB from Debian. While it is on, this machine asks the network which printers there are"
+                        separator: Printing.busy
+                        HudToggle {
+                            visible: !Printing.busy && Printing.state !== "failed"
+                            on: Printing.state === "on"
+                            onToggled: Printing.turn(Printing.state !== "on")
+                        }
+                        HudButton { visible: !Printing.busy && Printing.state === "failed"; text: "Try again"; onClicked: Printing.turn(true) }
+                    }
+                    Item {
+                        visible: Printing.busy
+                        width: parent.width; height: 26
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            height: 4; radius: 2; color: Theme.rule
+                            Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * Printing.percent / 100
+                                        Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durMed) } } }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "Printers"
+                    visible: Printing.state === "on" && !Printing.busy
+                    Repeater {
+                        model: Printing.list
+                        delegate: SettingRow {
+                            id: paperRow
+                            required property var modelData
+                            label: modelData.title
+                            hint: modelData.first ? "Used unless another is chosen" : modelData.here ? "Set up here" : "On this network"
+                            Row {
+                                spacing: 8
+                                HudButton { text: "Test page"; onClicked: Printing.testPage(paperRow.modelData.name) }
+                                HudButton { visible: !paperRow.modelData.first; text: "Use this one"; onClicked: Printing.prefer(paperRow.modelData.name) }
+                            }
+                        }
+                    }
+                    SettingRow {
+                        label: Printing.looking ? "Looking" : Printing.list.length ? "Another one" : "None answers"
+                        hint: Printing.list.length ? "One that is not in the list can be added by its address"
+                                                   : "Is it switched on, and on the same network or plugged in?"
+                        separator: false
+                        Row {
+                            spacing: 8
+                            HudButton { text: "Look again"; enabled: !Printing.looking; onClicked: Printing.look() }
+                            HudButton { text: "Add by hand…"; onClicked: Printing.setUp() }
                         }
                     }
                 }

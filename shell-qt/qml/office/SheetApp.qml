@@ -83,6 +83,10 @@ AppWindow {
                           grid.forceActiveFocus()
                       } })
     }
+    function print() {
+        if (grid.typing && !grid.commit(0, 0)) return
+        toPaper({ title: file.name || "Untitled", pdf: function () { win.exportAs("pdf") }, send: function (how) { return file.print(how) } })
+    }
     function leaving(next) {
         if (grid.typing && !grid.commit(0, 0)) return
         if (!file.modified) return next()
@@ -110,7 +114,7 @@ AppWindow {
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
     Key { sequences: ["Ctrl+N"]; onActivated: Desk.app("sheet", []) }
     Key { sequences: ["Ctrl+W"]; onActivated: win.close() }
-    Key { sequences: ["Ctrl+P"]; onActivated: win.exportAs("pdf") }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
     Key { sequences: ["Ctrl+F"]; onActivated: finder.begin(false) }
     Key { sequences: ["Ctrl+H"]; onActivated: finder.begin(true) }
     Key { sequences: ["F3"]; onActivated: finder.go(false) }
@@ -182,6 +186,7 @@ AppWindow {
         case "names": return names()
         case "saveas": return saveAs()
         case "pdf": return exportAs("pdf")
+        case "print": return print()
         case "csv": return exportAs("csv")
         case "files": Desk.app("files", ["--select", file.path]); break
         case "keys": keys.visible = true; return
@@ -446,7 +451,7 @@ AppWindow {
                     { label: grid.filtered ? "No filter" : "Filter", action: "filter" }, { label: "Sort, smallest first", action: "sort:up" }, { label: "Sort, largest first", action: "sort:down" }, { separator: true },
                     { label: grid.frozen ? "Let rows and columns go" : "Freeze up to this cell", action: grid.frozen ? "freeze:0" : "freeze:1" }, { label: "Freeze the first row", action: "freeze:2" }, { label: "Freeze the first column", action: "freeze:3" },
                     { label: grid.look.grid ? "Hide the thin lines" : "Show the thin lines", action: "lines" }, { label: grid.colours ? "References in shades" : "References in colours", action: "colours" }, { label: "Names…", action: "names" }, { separator: true },
-                    { label: "Save as…", action: "saveas" }, { label: "Export as PDF…", action: "pdf" }, { label: "This sheet as .csv…", action: "csv" }, { label: "Show in Files", action: "files", enabled: file.path !== "" }, { label: "The keys", action: "keys" }]) }
+                    { label: "Save as…", action: "saveas" }, { label: "Print…", action: "print" }, { label: "Export as PDF…", action: "pdf" }, { label: "This sheet as .csv…", action: "csv" }, { label: "Show in Files", action: "files", enabled: file.path !== "" }, { label: "The keys", action: "keys" }]) }
             }
         }
 
@@ -712,7 +717,7 @@ AppWindow {
                                 ["Go to a cell or a name", "Ctrl+G"], ["Find, replace", "Ctrl+F, Ctrl+H"], ["Fill down, to the right", "Ctrl+D, Ctrl+R"], ["Sum", "Alt+="],
                                 ["Today, now", "Ctrl+;  Ctrl+Shift+;"], ["Insert, delete", "Ctrl++  Ctrl+−"], ["Hide rows, columns", "Ctrl+9, Ctrl+0"], ["Paste only the values", "Ctrl+Shift+V"],
                                 ["Choose from a list", "Alt+Down"], ["Filter", "Ctrl+Shift+L"], ["Link", "Ctrl+K"], ["Chart", "F11"],
-                                ["How it looks", "Ctrl+1"], ["Next, last sheet", "Ctrl+Page Down, Up"], ["New sheet", "Shift+F11"], ["PDF", "Ctrl+P"]]
+                                ["How it looks", "Ctrl+1"], ["Next, last sheet", "Ctrl+Page Down, Up"], ["New sheet", "Shift+F11"], ["Print", "Ctrl+P"]]
                         Item {
                             required property var modelData
                             width: keyGrid.half; height: 20

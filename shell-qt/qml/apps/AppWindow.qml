@@ -27,7 +27,7 @@ Window {
 
     // The frame is this window's own; labwc draws none round it.
     flags: Qt.Window | Qt.FramelessWindowHint
-    readonly property bool modal: dialog.visible || menu.visible || extra
+    readonly property bool modal: dialog.visible || menu.visible || printing.visible || extra
     /** Something of the app's own is lying over it. */
     property bool extra: false
     signal picked(string action)
@@ -43,6 +43,11 @@ Window {
     function ask(q) {
         if (!dialog.visible) Host.photograph(win)
         dialog.ask(q)
+    }
+    /** See PrintDialog.qml. */
+    function toPaper(job) {
+        if (!printing.visible) Host.photograph(win)
+        printing.begin(job)
     }
     /** New rows for the question that is being shown. */
     function tell(rows) { dialog.rows = rows }
@@ -208,6 +213,7 @@ Window {
         }
     }
 
+    PrintDialog { id: printing; anchors.fill: parent; z: 59; onSaid: function (t) { win.say(t) } }
     AppDialog { id: dialog; anchors.fill: parent; z: 60 }
     ContextMenu {
         id: menu

@@ -71,9 +71,6 @@ public:
     /** A style's own look: { font, size, weight, italic, color, before, after, line, align }. */
     Q_INVOKABLE QVariantMap styleLook(const QString &id) const;
     Q_INVOKABLE void changeStyle(const QString &id, const QVariantMap &look);
-    Q_INVOKABLE bool canPrint() const;
-    /** "" if it went to the printer, or why not. */
-    Q_INVOKABLE QString print();
 
     // ── for the view, the files and the tests
     PaperModel *model() const { return m_model; }

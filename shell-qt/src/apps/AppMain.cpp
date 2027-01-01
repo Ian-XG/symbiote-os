@@ -23,6 +23,7 @@
 #include "Scan.h"
 #include "Backup.h"
 #include "Shop.h"
+#include "../Printers.h"
 #include "Sums.h"
 #include "Tasks.h"
 #include "Thumbs.h"
@@ -196,6 +197,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     if (name == QLatin1String("signin"))
         greeter = std::make_unique<Greeter>();
     Host host;
+    Printers printers;
     host.title = QString::fromLatin1(which->title);
     host.args = args;
     if (const qsizetype i = host.args.indexOf(QStringLiteral("--draft")); i >= 0) {
@@ -215,6 +217,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     ctx->setContextProperty(QStringLiteral("Desk"), &desk);
     ctx->setContextProperty(QStringLiteral("Work"), &work);
     ctx->setContextProperty(QStringLiteral("Host"), &host);
+    ctx->setContextProperty(QStringLiteral("Printing"), &printers);
     ctx->setContextProperty(QStringLiteral("System"), system.get());
     ctx->setContextProperty(QStringLiteral("Door"), greeter.get());
     ctx->setContextProperty(QStringLiteral("uiScale"), 1.0);

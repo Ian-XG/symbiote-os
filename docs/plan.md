@@ -77,9 +77,9 @@ where. Being written is not enough.
 
 ## Decided against, for now
 
-- **Printing.** It would bring a service that listens and a few dozen packages,
-  on an image whose promise is that nothing listens. `sudo apt install cups`
-  adds it to an installed system.
+- **Printing on the image.** It would bring a service that listens and a few
+  dozen packages, and the promise is that nothing listens. Settings → Printers
+  brings it when somebody asks.
 - **Reading APFS drives.** What there is for it on Linux is experimental.
 
 ## How a version gets out

@@ -2,6 +2,7 @@
    said, which version is newer, and why a password was refused. */
 #include "../src/AccountService.h"
 #include "../src/UpdateService.h"
+#include "../src/Printers.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
 
@@ -119,6 +120,17 @@ int main(int argc, char **argv)
     };
     newer("2.10", "2.9", true); newer("2.8", "2.7", true); newer("2.7", "2.7", false); newer("2.6", "2.7", false);
     newer("2.7.0", "2.7", false); newer("3", "2.9", true); newer("2.7.1", "2.7", true); newer("", "2.7", false);
+
+    // Printers, as lpstat names them.
+    const QVariantList there = Printers::read("Brother_HL network ipps://x/\nHP_M110w permanent ipp://y\n-oevil network z\n", "system default destination: HP_M110w\n");
+    is(QString::number(there.size()), "2", "printers, and none with the name of an option");
+    is(there.value(0).toMap()["title"].toString() + there.value(0).toMap()["first"].toString() + there.value(1).toMap()["here"].toString(), "HP M110wtruefalse", "the chosen one first");
+    is(Printers::read("A network x\n", "no system default destination").value(0).toMap()["first"].toString(), "true", "the only one is the one");
+    is(QString::number(Printers::read("", "").size()), "0", "no printers");
+    const auto pages = [&](const char *a, const char *want) { is(Printers::pages(a), want, QString("pages %1").arg(a)); };
+    pages("1-3, 5", "1-3,5"); pages("2", "2"); pages("1;4", "1,4"); pages("", ""); pages("-o x", ""); pages("3-", ""); pages("a", "");
+    is(Printers::options({{"printer", "P"}, {"copies", 2}, {"pages", "1-2"}, {"both", true}, {"grey", true}, {"landscape", true}}).join(' '),
+       "-d P -n 2 -o collate=true -P 1-2 -o sides=two-sided-short-edge -o print-color-mode=monochrome", "what lp is given");
 
     // As passwd says it, with its last line, which is the same for all of them.
     const auto refused = [&](const char *said, const char *want) {

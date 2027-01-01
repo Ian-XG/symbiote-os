@@ -1,0 +1,21 @@
+# What "Turn on printing" in Settings installs. One a line; names of Debian.
+cups
+cups-client
+cups-filters
+# Printers on the cable that speak the language of those on the network.
+ipp-usb
+# Finds printers on the network, and their names.
+avahi-daemon
+libnss-mdns
+# For the ones that came before that language.
+printer-driver-gutenprint
+printer-driver-brlaser
+printer-driver-escpr
+printer-driver-splix
+printer-driver-hpcups
+# To add one by hand.
+system-config-printer
+cups-pk-helper
+# The glass on top of it.
+sane-airscan
+simple-scan

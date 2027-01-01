@@ -76,6 +76,7 @@ AppWindow {
               buttons: [{ t: "Don't save", a: "no" }, { t: "Save", a: "yes", solid: true }],
               then: function (a) { if (a === "yes") win.save(next); else if (a === "no") { file.forget(); next() } } })
     }
+    function print() { toPaper({ title: file.name || "Untitled", landscape: true, pdf: function () { win.exportAs("pdf") }, send: function (how) { return file.print(how) } }) }
     property bool sure: false
     onClosing: function (e) {
         if (sure || !file.modified) return
@@ -102,6 +103,7 @@ AppWindow {
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
     Key { sequences: ["Ctrl+N"]; onActivated: Desk.app("slides", []) }
     Key { sequences: ["Ctrl+W"]; onActivated: win.close() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
     Key { sequences: ["Ctrl+Shift+E"]; onActivated: win.exportAs("pdf") }
     Key { sequences: ["Ctrl+M", "Ctrl+Shift+N"]; onActivated: file.addSlide() }
     Key { sequences: ["F5"]; onActivated: win.present(0, false) }
@@ -391,7 +393,7 @@ AppWindow {
                 ToolButton { glyph: "files"; tip: "Open  Ctrl+O"; onClicked: win.open() }
                 ToolButton { glyph: "save"; tip: "Save  Ctrl+S"; enabled: file.modified || !file.path; onClicked: win.save() }
                 ToolButton { id: sendOut; glyph: "up"; tip: "Export"
-                             onClicked: win.popup(sendOut, 0, 36, [{ label: "PDF…", action: "export:pdf" }, { label: "This slide as a picture…", action: "export:png" }, { label: "All slides as pictures…", action: "export:pngs" }, { separator: true }, { label: "Save as…", action: "saveas" }]) }
+                             onClicked: win.popup(sendOut, 0, 36, [{ label: "Print…", action: "print" }, { label: "PDF…", action: "export:pdf" }, { label: "This slide as a picture…", action: "export:png" }, { label: "All slides as pictures…", action: "export:pngs" }, { separator: true }, { label: "Save as…", action: "saveas" }]) }
             }
             Capsule {
                 id: change

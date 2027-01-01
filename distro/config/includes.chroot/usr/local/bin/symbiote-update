@@ -136,10 +136,9 @@ install)
 		--why="Updates are being installed" \
 		$APT -y --with-new-pkgs -o APT::Status-Fd=3 \
 			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-			-o DPkg::Lock::Timeout=60 upgrade 3> >(follow) >>"$LOG" 2>&1
-	ok=$?
-	# The last lines of progress may still be on their way.
-	wait $! 2>/dev/null
+			-o DPkg::Lock::Timeout=60 upgrade 3>&1 >>"$LOG" 2>&1 | follow
+	# Through a pipe: what it says last comes before anything that follows.
+	ok=${PIPESTATUS[0]}
 	[ $ok = 0 ] || fail "$(why)"
 	# These run until the machine is started again, whatever is on the disk.
 	restart=no
@@ -197,9 +196,8 @@ desktop)
 		--why="Updates are being installed" \
 		$APT -y --no-remove -o APT::Status-Fd=3 \
 			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-			-o DPkg::Lock::Timeout=60 install "$GOT/$name" 3> >(follow) >>"$LOG" 2>&1
-	ok=$?
-	wait $! 2>/dev/null
+			-o DPkg::Lock::Timeout=60 install "$GOT/$name" 3>&1 >>"$LOG" 2>&1 | follow
+	ok=${PIPESTATUS[0]}
 	[ $ok = 0 ] || fail "$(why)"
 	$APT clean >>"$LOG" 2>&1
 	look

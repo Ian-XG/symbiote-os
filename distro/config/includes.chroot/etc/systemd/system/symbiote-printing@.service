@@ -1,0 +1,12 @@
+# Started by Settings: symbiote-printing@on.service brings printing and starts
+# it, symbiote-printing@off.service stops it. polkit lets whoever may use sudo
+# start these two alone.
+[Unit]
+Description=Printing: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-printing %i
+ExecStopPost=/usr/local/bin/symbiote-printing ended
+StateDirectory=symbiote-printing
+TimeoutStartSec=infinity

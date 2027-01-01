@@ -1,0 +1,18 @@
+# The hole in the firewall that finding printers needs, while printing is on.
+# They answer to everybody at once, so the answer does not belong to anything
+# this machine opened. Only local addresses, and only that one port.
+[Unit]
+Description=Let printers on this network be found
+After=nftables.service
+PartOf=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/bin/sh -c 'nft list chain inet filter print_in >/dev/null 2>&1'
+ExecStart=/usr/sbin/nft add rule inet filter print_in ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } udp dport 5353 accept
+ExecStart=/usr/sbin/nft add rule inet filter print_in ip6 saddr fe80::/10 udp dport 5353 accept
+ExecStop=/usr/sbin/nft flush chain inet filter print_in
+
+[Install]
+WantedBy=multi-user.target nftables.service
