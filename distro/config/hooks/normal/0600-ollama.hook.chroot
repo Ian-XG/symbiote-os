@@ -63,6 +63,19 @@ if [ -d /tmp/ollama-unpack/lib/ollama ]; then
 	find /usr/local/lib/ollama -maxdepth 1 -name 'libcu*' -delete 2>/dev/null || true
 	find /usr/local/lib/ollama -maxdepth 1 -name 'librocm*' -delete 2>/dev/null || true
 	find /usr/local/lib/ollama -maxdepth 1 -name 'libhip*' -delete 2>/dev/null || true
+	# The runners built against those libraries. They stayed behind for a long
+	# while: 2.7 GB, a quarter of the image once packed, of programs that could
+	# not start without what had just been deleted.
+	rm -rf /usr/local/lib/ollama/runners/cuda* /usr/local/lib/ollama/runners/rocm*
+	if [ -z "$(ls /usr/local/lib/ollama/runners/cpu*/ollama_llama_server 2>/dev/null)" ]; then
+		echo "E: no runner for the processor is left" >&2
+		exit 1
+	fi
+	if [ "$(du -sm /usr/local/lib/ollama | cut -f1)" -gt 200 ]; then
+		echo "E: ollama's libraries are larger than the processor's runners explain:" >&2
+		du -m /usr/local/lib/ollama | sort -rn | head >&2
+		exit 1
+	fi
 	echo "I: ollama runtime $(du -sh /usr/local/lib/ollama | cut -f1) after pruning GPU runners"
 fi
 rm -rf /tmp/ollama-unpack
