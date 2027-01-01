@@ -496,8 +496,17 @@ void Camera::stop()
     if (m_maker) {
         m_finishing = true;
         m_maker->closeWriteChannel();
-        // What there is by then is better than waiting for ever.
-        QTimer::singleShot(120000, m_maker, [m = m_maker] { m->kill(); });
+        /* A slow computer takes its time, and is left to it. One that has not
+           got any further in two minutes is asked to end with what there is. */
+        auto *t = new QTimer(m_maker);
+        connect(t, &QTimer::timeout, m_maker, [this, m = m_maker, before = std::pair<qint64, qint64>(-1, -1), still = 0]() mutable {
+            const std::pair<qint64, qint64> now(m->bytesToWrite(), QFileInfo(m_film).size());
+            still = now == before ? still + 1 : 0;
+            before = now;
+            if (still == Patience) m->terminate();
+            if (still == Patience + 2) m->kill();
+        });
+        t->start(Look);
     }
     emit filmChanged();
 }

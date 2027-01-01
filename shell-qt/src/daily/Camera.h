@@ -120,6 +120,11 @@ private:
     void endFilm();
     QByteArray sound(qint64 at);
     static constexpr int Rate = 48000;
+public:
+    /** How often an encoder that is ending is looked at, in thousandths, and how
+     *  many times it may be found where it was. */
+    static inline int Look = 10000, Patience = 12;
+private:
     QVariantList m_cameras;
     QString m_device, m_why, m_film, m_heard;
     QList<CameraMode> m_modes;

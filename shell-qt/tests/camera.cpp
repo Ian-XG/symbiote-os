@@ -99,6 +99,21 @@ int main(int argc, char **argv)
             yes(is_ > want - 0.3 && is_ < want + 0.4, qPrintable(QString("as long as it took, %1").arg(is_)));
             if (t.mic == whistle) { yes(about.contains("silence_start: 0\n") || about.contains("silence_start: -0") || about.contains("silence_start: 0"), "its first word is late"); const double end = about.section("silence_end: ", 1).section(' ', 0, 0).toDouble(); yes(end > 0.3 && end < 1.7 && about.count("silence_start") == 1, qPrintable(QString("by as much as it was, %1, and then it does not stop").arg(end))); }
         }
+        // A computer that takes three times as long as it waits for one that is stuck; and one that is.
+        microphone("");
+        const QString maker = bin + "/ffmpeg", real = QStandardPaths::findExecutable("ffmpeg", path.split(':'));
+        const auto encoder = [&](const QByteArray &does) { QFile::remove(maker); QFile f(maker); f.open(QIODevice::WriteOnly); f.write("#!/bin/bash\ncase \"$*\" in *pipe:0*) ;; *) exec " + real.toUtf8() + " \"$@\";; esac\n" + does); f.close(); f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); };
+        Camera::Look = 100; Camera::Patience = 10;
+        const Shot s = made(Y, 320, 240);
+        encoder("while head -c 250000 > $0.bit; [ -s $0.bit ]; do cat $0.bit; sleep .15; done | " + real.toUtf8() + " \"$@\"\n");
+        heard.clear(); c.arrived(s); c.film(false); feed(s, 1000);
+        QElapsedTimer took; took.start(); c.stop(); feed(s, 20000, [&] { return !c.finishing(); });
+        yes(took.elapsed() > 1500 && heard.startsWith("=") && heard.endsWith(".mp4"), qPrintable(QString("a slow one is waited for, %1 in %2").arg(heard).arg(took.elapsed())));
+        encoder("trap '' TERM\nwhile :; do sleep 1; done\n");
+        heard.clear(); c.arrived(s); c.film(false); feed(s, 500);
+        took.start(); c.stop(); feed(s, 20000, [&] { return !c.finishing(); });
+        yes(took.elapsed() < 5000 && heard.startsWith("-"), qPrintable(QString("a stuck one is not, %1 in %2").arg(heard).arg(took.elapsed())));
+        QFile::remove(maker);
     }
     printf("%d checks, %d failed\n", count, bad);
     return bad ? 1 : 0;
