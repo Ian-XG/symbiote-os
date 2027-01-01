@@ -4,7 +4,8 @@ import Symbiote
 import Symbiote.Parts as Parts
 
 /* Which file, or where to and under what name.
- * pick({ title, save, name, folder, only, then: function (path) }) */
+ * pick({ title, save, name, folder, only, then: function (path) }), and with
+ * `where` it is a folder that is asked for. `yes` is what the button says. */
 FocusScope {
     id: root
     visible: false
@@ -124,7 +125,8 @@ FocusScope {
                 required property bool dir
                 readonly property bool at: ListView.isCurrentItem && (list.activeFocus || over.containsMouse)
                 width: list.width
-                height: 28
+                visible: dir || !root.q.where
+                height: visible ? 28 : 0
                 Rectangle { anchors.fill: parent; radius: 8; color: row.at ? Theme.accent : over.containsMouse ? Theme.tint(0.06) : "transparent" }
                 GlyphIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 11
                             glyph: row.glyph; stroke: row.at ? Theme.paper : Theme.accent }
@@ -185,9 +187,9 @@ FocusScope {
                 spacing: 8
                 HudButton { text: "Cancel"; variant: "ghost"; onClicked: root.visible = false }
                 HudButton {
-                    text: root.q.save ? "Save" : "Open"
+                    text: root.q.yes || (root.q.save ? "Save" : root.q.where ? "Here" : "Open")
                     variant: "solid"
-                    onClicked: root.q.save ? root.save() : root.open(list.currentIndex)
+                    onClicked: root.q.save ? root.save() : root.q.where ? root.done(folder.path) : root.open(list.currentIndex)
                 }
             }
         }

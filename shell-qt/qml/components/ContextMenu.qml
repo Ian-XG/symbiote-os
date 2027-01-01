@@ -24,6 +24,35 @@ Item {
     }
     function dismiss() { root.visible = false }
 
+    // From the keyboard.
+    function usable(i) { var e = entries[i]; return !!e && !e.separator && e.enabled !== false }
+    function step(by) {
+        for (var k = 0, i = over; k < entries.length; ++k) {
+            i = i < 0 ? (by > 0 ? 0 : entries.length - 1) : (i + by + entries.length) % entries.length
+            if (usable(i)) { over = i; return }
+        }
+    }
+    function choose() {
+        if (!usable(over)) return
+        var a = entries[over].action
+        dismiss()
+        picked(a)
+    }
+    function key(k, text) {
+        if (k === Qt.Key_Escape) dismiss()
+        else if (k === Qt.Key_Down || k === Qt.Key_Tab) step(1)
+        else if (k === Qt.Key_Up || k === Qt.Key_Backtab) step(-1)
+        else if (k === Qt.Key_Home) { over = -1; step(1) }
+        else if (k === Qt.Key_End) { over = -1; step(-1) }
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) choose()
+        else if (text) {
+            for (var n = 1; n <= entries.length; ++n) {
+                var i = (Math.max(-1, over) + n) % entries.length
+                if (usable(i) && String(entries[i].label).toLowerCase().indexOf(text.toLowerCase()) === 0) { over = i; return }
+            }
+        }
+    }
+
     // Click-away. Covers the whole surface so the next click closes the menu.
     MouseArea {
         anchors.fill: parent

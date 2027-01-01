@@ -213,7 +213,8 @@ Window {
         anchors.fill: parent
         z: 70
         onPicked: function (a) { win.picked(a) }
+        onVisibleChanged: Host.holdKeys(win, visible)
     }
-    Shortcut { enabled: menu.visible; sequences: ["Escape"]; onActivated: menu.dismiss() }
+    Connections { target: Host; enabled: menu.visible; function onHeldKey(k, text) { menu.key(k, text) } }
     Sparks { id: sparks; anchors.fill: parent; z: 80 }
 }

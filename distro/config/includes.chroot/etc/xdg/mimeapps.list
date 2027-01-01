@@ -117,23 +117,23 @@ video/vnd.avi=symbiote.player.desktop
 application/vnd.rn-realmedia=symbiote.player.desktop
 
 # Archives
-application/zip=org.gnome.FileRoller.desktop
-application/gzip=org.gnome.FileRoller.desktop
-application/x-tar=org.gnome.FileRoller.desktop
-application/x-compressed-tar=org.gnome.FileRoller.desktop
-application/x-bzip2-compressed-tar=org.gnome.FileRoller.desktop
-application/x-xz-compressed-tar=org.gnome.FileRoller.desktop
-application/x-7z-compressed=org.gnome.FileRoller.desktop
-application/vnd.rar=org.gnome.FileRoller.desktop
-application/x-rar=org.gnome.FileRoller.desktop
-application/x-zstd-compressed-tar=org.gnome.FileRoller.desktop
-application/vnd.ms-cab-compressed=org.gnome.FileRoller.desktop
-application/x-java-archive=org.gnome.FileRoller.desktop
-application/x-lzma-compressed-tar=org.gnome.FileRoller.desktop
-application/x-cpio=org.gnome.FileRoller.desktop
-application/x-xz=org.gnome.FileRoller.desktop
-application/x-bzip2=org.gnome.FileRoller.desktop
-application/zstd=org.gnome.FileRoller.desktop
+application/zip=symbiote.archive.desktop
+application/gzip=symbiote.archive.desktop
+application/x-tar=symbiote.archive.desktop
+application/x-compressed-tar=symbiote.archive.desktop
+application/x-bzip2-compressed-tar=symbiote.archive.desktop
+application/x-xz-compressed-tar=symbiote.archive.desktop
+application/x-7z-compressed=symbiote.archive.desktop
+application/vnd.rar=symbiote.archive.desktop
+application/x-rar=symbiote.archive.desktop
+application/x-zstd-compressed-tar=symbiote.archive.desktop
+application/vnd.ms-cab-compressed=symbiote.archive.desktop
+application/x-java-archive=symbiote.archive.desktop
+application/x-lzma-compressed-tar=symbiote.archive.desktop
+application/x-cpio=symbiote.archive.desktop
+application/x-xz=symbiote.archive.desktop
+application/x-bzip2=symbiote.archive.desktop
+application/zstd=symbiote.archive.desktop
 
 # Fonts
 font/ttf=org.gnome.font-viewer.desktop

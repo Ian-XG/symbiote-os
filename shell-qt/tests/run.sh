@@ -33,7 +33,8 @@ want paper "Printers $(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
     "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip}) Printers"
 want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip}) Printers"
 want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
-names="files logic backup shop sheet paper slides reader"
+want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob"
+names="files logic backup shop sheet paper slides reader archive"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"

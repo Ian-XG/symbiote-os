@@ -40,6 +40,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libwayland-dev \
       libmpfr-dev \
       libpoppler-qt6-dev \
+      7zip \
+      xz-utils \
+      zstd \
+      fontconfig \
       restic \
       flatpak \
       dbus-daemon \

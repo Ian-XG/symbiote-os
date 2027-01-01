@@ -435,7 +435,7 @@ void Desk::openDisc(const QString &path)
             if (code == 0 && QFileInfo(at).isDir())
                 return app(QStringLiteral("files"), {at});
             // Not one that can be looked into that way: then as an archive.
-            start(QStringLiteral("file-roller"), {path});
+            app(QStringLiteral("archive"), {path});
         });
 }
 
@@ -484,8 +484,8 @@ void Desk::app(const QString &name, const QStringList &args)
 }
 void Desk::terminal(const QString &folder) { start(QStringLiteral("foot"), {}, folder); }
 void Desk::sendWithDrop(const QStringList &p) { start(QStringLiteral("symbiote-drop"), p); }
-void Desk::archive(const QStringList &p) { start(QStringLiteral("file-roller"), QStringList{QStringLiteral("--add")} + p); }
-void Desk::extract(const QStringList &p) { start(QStringLiteral("file-roller"), QStringList{QStringLiteral("--extract-here")} + p); }
+void Desk::archive(const QStringList &p) { app(QStringLiteral("archive"), QStringList{QStringLiteral("--add")} + p); }
+void Desk::extract(const QStringList &p) { app(QStringLiteral("archive"), QStringList{QStringLiteral("--extract-here")} + p); }
 
 // ── about files ────────────────────────────────────────────────
 

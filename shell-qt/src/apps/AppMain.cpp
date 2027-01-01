@@ -5,6 +5,7 @@
 #include "../daily/Mpris.h"
 #include "../daily/Notes.h"
 #include "../daily/Player.h"
+#include "../daily/Archive.h"
 #include "../daily/Reader.h"
 #include "../daily/Screen.h"
 #include "../office/Book.h"
@@ -68,7 +69,7 @@ const Known APPS[] = {
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
     {"clock", "ClockApp", "Clock"},       {"notes", "NotesApp", "Notes"},
     {"calendar", "CalendarApp", "Calendar"}, {"player", "PlayerApp", "Player"},
-    {"reader", "ReaderApp", "Reader"},
+    {"reader", "ReaderApp", "Reader"},   {"archive", "ArchiveApp", "Archives"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -118,6 +119,25 @@ public:
         if (w && Photos::one())
             Photos::one()->setDesk(w->grabWindow());
     }
+    /** While `on`, what is typed goes to heldKey and nowhere else. The focus
+     *  stays where it is: a text that lost it would let go of its selection. */
+    Q_INVOKABLE void holdKeys(QQuickWindow *w, bool on)
+    {
+        if (!w) return;
+        w->removeEventFilter(this);
+        if (on) w->installEventFilter(this);
+    }
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        switch (e->type()) {
+        case QEvent::ShortcutOverride: e->accept(); return true;
+        case QEvent::KeyPress: { const auto *k = static_cast<QKeyEvent *>(e); emit heldKey(k->key(), k->text()); return true; }
+        case QEvent::KeyRelease: return true;
+        default: return QObject::eventFilter(o, e);
+        }
+    }
+signals:
+    void heldKey(int key, const QString &text);
 
 private:
     Awake m_awake{QStringLiteral("Symbiote OS")};
@@ -156,8 +176,14 @@ QString appWanted(int argc, char **argv)
     return {};
 }
 
-int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
+int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
 {
+    // From a terminal a name is one of the folder it is typed in.
+    QStringList args = given;
+    if (name != QLatin1String("scan"))
+        for (QString &a : args)
+            if (!a.isEmpty() && !a.startsWith(u'-') && !a.startsWith(u'/') && !a.startsWith(u'~') && QFileInfo::exists(a))
+                a = QFileInfo(a).absoluteFilePath();
     const Known *which = nullptr;
     for (const Known &k : APPS)
         if (name == QLatin1String(k.name))
@@ -190,6 +216,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Diary>("Symbiote.Parts", 1, 0, "Diary");
     qmlRegisterType<Player>("Symbiote.Parts", 1, 0, "Player");
     qmlRegisterType<Reader>("Symbiote.Parts", 1, 0, "Reader");
+    qmlRegisterType<Archive>("Symbiote.Parts", 1, 0, "Archive");
     qmlRegisterType<PageView>("Symbiote.Parts", 1, 0, "PageView");
     qmlRegisterType<PageThumb>("Symbiote.Parts", 1, 0, "PageThumb");
     qmlRegisterType<Mpris>("Symbiote.Parts", 1, 0, "Mpris");
