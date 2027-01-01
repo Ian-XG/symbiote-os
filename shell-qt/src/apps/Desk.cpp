@@ -529,7 +529,7 @@ qint64 Desk::freeSpace(const QString &path) const
     if (away(path)) {
         // Each says its own, and a server may say nothing at all.
         struct statvfs s;
-        return ::statvfs(QFile::encodeName(path).constData(), &s) == 0 && s.f_blocks ? qint64(s.f_bavail) * qint64(s.f_frsize) : -1;
+        return ::statvfs(QFile::encodeName(path).constData(), &s) == 0 && s.f_blocks && s.f_bavail <= s.f_blocks ? qint64(s.f_bavail) * qint64(s.f_frsize) : -1;
     }
     return QStorageInfo(path == QLatin1String("trash:") ? home() : path).bytesAvailable();
 }

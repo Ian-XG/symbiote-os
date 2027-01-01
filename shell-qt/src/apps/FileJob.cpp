@@ -151,6 +151,13 @@ QString FileJob::away(const QString &path)
     return path.startsWith(top) ? path.mid(top.size()).section(QLatin1Char('/'), 0, 0) : QString();
 }
 
+/** What something new may be used for. */
+static mode_t usual(mode_t m)
+{
+    static const mode_t mask = [] { const mode_t was = ::umask(022); ::umask(was); return was; }();
+    return m & ~mask;
+}
+
 /** Something that is handed whole files and asked for whole files. */
 static bool gadget(const QString &path)
 {
@@ -210,6 +217,8 @@ bool FileJob::carry(const QString &src, const QString &dst, bool replace)
                   : g_error_matches(e, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED) ? QStringLiteral("it does not let files be put there")
                   : QString::fromUtf8(e->message));
     if (ok && !there_ && !stop) {
+        // What a phone says of who may do what is made up, and differs.
+        (void)!::chmod(temp.constData(), usual(0666));
         err = replace ? (::rename(temp.constData(), raw(dst).constData()) == 0 ? 0 : errno) : renameKeeping(QFile::decodeName(temp), dst);
         if (err)
             fail(src, err);
@@ -364,9 +373,10 @@ bool FileJob::copyTree(const QString &src, const QString &dst, bool replace, int
         all = copyTree(src + QLatin1Char('/') + n, dst + QLatin1Char('/') + n, replace, depth + 1) && all;
     if (!had) {
         // Last, or a folder nobody may write to could not have been filled.
-        (void)!::chmod(raw(dst).constData(), st.st_mode & 0777);
+        (void)!::chmod(raw(dst).constData(), gadget(src) ? usual(0777) : st.st_mode & 0777);
         const timespec times[2] = {st.st_atim, st.st_mtim};
-        (void)!::utimensat(AT_FDCWD, raw(dst).constData(), times, 0);
+        if (st.st_mtim.tv_sec > 0)
+            (void)!::utimensat(AT_FDCWD, raw(dst).constData(), times, 0);
     }
     return all && !stop;
 }
