@@ -136,12 +136,12 @@ application/x-bzip2=symbiote.archive.desktop
 application/zstd=symbiote.archive.desktop
 
 # Fonts
-font/ttf=org.gnome.font-viewer.desktop
-font/sfnt=org.gnome.font-viewer.desktop
-font/otf=org.gnome.font-viewer.desktop
-font/collection=org.gnome.font-viewer.desktop
-font/woff=org.gnome.font-viewer.desktop
-font/woff2=org.gnome.font-viewer.desktop
+font/ttf=symbiote.fonts.desktop
+font/sfnt=symbiote.fonts.desktop
+font/otf=symbiote.fonts.desktop
+font/collection=symbiote.fonts.desktop
+font/woff=symbiote.fonts.desktop
+font/woff2=symbiote.fonts.desktop
 
 # Installers, this system's own and other systems'. The Store looks for the same
 # program made for here.

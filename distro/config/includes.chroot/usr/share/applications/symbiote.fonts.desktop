@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Fonts
+Comment=See the fonts there are and put in new ones
+Exec=symbiote-app fonts %F
+Icon=preferences-desktop-font
+Terminal=false
+Categories=Utility;
+MimeType=font/ttf;font/otf;font/sfnt;font/collection;font/woff;font/woff2;application/x-font-type1;
+StartupWMClass=symbiote.fonts

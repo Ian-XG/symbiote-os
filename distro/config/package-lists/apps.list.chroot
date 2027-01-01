@@ -34,8 +34,6 @@ djvulibre-bin
 zstd
 # Disks: format a stick, write an image to one, see how a disk is doing.
 gnome-disk-utility
-# Look at a font and put it in.
-gnome-font-viewer
 
 # Where Chrome, VS Code, Discord and the rest keep passwords. Opened with the
 # password of the account when signing in.

@@ -231,6 +231,7 @@ QtObject {
         { id: "player",   glyph: "play",     title: "Player",       short: "Player",   code: "PLY_43", kind: "app",  category: "", search: "player video film movie music song audio sound mp3 mp4 media" },
         { id: "reader",   glyph: "book",     title: "Reader",       short: "Reader",   code: "RDR_44", kind: "app",  category: "", search: "pdf document book read djvu comic cbz sign form annotate highlight" },
         { id: "archive",  glyph: "archive",  title: "Archives",     short: "Archives", code: "ARC_45", kind: "app",  category: "", search: "zip rar 7z tar gz compress extract unpack password" },
+        { id: "fonts",    glyph: "text",     title: "Fonts",        short: "Fonts",    code: "FNT_46", kind: "app",  category: "", search: "typeface ttf otf letters characters symbols install" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },
