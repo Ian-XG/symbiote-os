@@ -117,6 +117,7 @@ video/vnd.avi=symbiote.player.desktop
 application/vnd.rn-realmedia=symbiote.player.desktop
 
 # Archives
+application/x-raw-disk-image=symbiote.disks.desktop
 application/zip=symbiote.archive.desktop
 application/gzip=symbiote.archive.desktop
 application/x-tar=symbiote.archive.desktop

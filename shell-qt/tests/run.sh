@@ -35,7 +35,8 @@ want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model
 want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
 want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob"
 want fonts "daily/Fonts" "daily/Fonts"
-names="files logic backup shop sheet paper slides reader archive fonts"
+want disks "daily/Disks" "daily/Disks"
+names="files logic backup shop sheet paper slides reader archive fonts disks"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
@@ -70,9 +71,10 @@ go() {   # name, arguments: in a home of its own
             mount -t overlay none -o "lowerdir=$2,upperdir=$1/u,workdir=$1/w" "$2"; exec "${@:3}"' - "$work/ovl" "$home")
     fi
     # Taking a program out with its data asks the session's bus, and putting one
-    # in asks the system's whether this person may: one stands in for both.
+    # in asks the system's whether this person may: one stands in for both. Disks
+    # has made-up drives on it.
     local bus=()
-    [ "$1" != shop ] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
+    [[ "$1" != shop && "$1" != disks ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
     "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }

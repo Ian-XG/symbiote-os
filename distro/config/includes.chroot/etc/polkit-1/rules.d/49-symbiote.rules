@@ -37,8 +37,13 @@ polkit.addRule(function (action, subject) {
        all of it includes writing /etc/fstab and opening the system's own disk
        raw: on an installed system, everything sudo asks a password for. What
        it mounts for somebody has no setuid programs and no devices. The last
-       one opens a disc image, which is mounted in the same way. */
-    if (/^org\.freedesktop\.udisks2\.(filesystem-(mount|mount-other-seat|mount-system|unmount-others)|encrypted-(unlock|unlock-other-seat|unlock-system|lock-others)|eject-media|eject-media-other-seat|eject-media-system|power-off-drive|power-off-drive-other-seat|loop-setup)$/.test(action.id))
+       one opens a disc image, which is mounted in the same way.
+
+       modify-device is emptying a stick or a card, in Disks. It is what udisks
+       lets whoever sits at the computer do, and it is not the word for a drive
+       that is inside it: that is modify-device-system, and it asks for the
+       password, as writing an image to any of them does. */
+    if (/^org\.freedesktop\.udisks2\.(filesystem-(mount|mount-other-seat|mount-system|unmount-others)|encrypted-(unlock|unlock-other-seat|unlock-system|lock-others)|eject-media|eject-media-other-seat|eject-media-system|power-off-drive|power-off-drive-other-seat|loop-setup|modify-device)$/.test(action.id))
         return polkit.Result.YES;
 
     /* Shutdown and restart, for the power menu. Without these the only way

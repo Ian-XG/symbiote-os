@@ -7,6 +7,7 @@
 #include "../daily/Player.h"
 #include "../daily/Archive.h"
 #include "../daily/Fonts.h"
+#include "../daily/Disks.h"
 #include "../daily/Reader.h"
 #include "../daily/Screen.h"
 #include "../office/Book.h"
@@ -72,6 +73,7 @@ const Known APPS[] = {
     {"calendar", "CalendarApp", "Calendar"}, {"player", "PlayerApp", "Player"},
     {"reader", "ReaderApp", "Reader"},   {"archive", "ArchiveApp", "Archives"},
     {"fonts", "FontsApp", "Fonts"},
+    {"disks", "DisksApp", "Disks"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -220,6 +222,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     qmlRegisterType<Reader>("Symbiote.Parts", 1, 0, "Reader");
     qmlRegisterType<Archive>("Symbiote.Parts", 1, 0, "Archive");
     qmlRegisterType<Fonts>("Symbiote.Parts", 1, 0, "Fonts");
+    qmlRegisterType<Disks>("Symbiote.Parts", 1, 0, "Disks");
     qmlRegisterType<PageView>("Symbiote.Parts", 1, 0, "PageView");
     qmlRegisterType<PageThumb>("Symbiote.Parts", 1, 0, "PageThumb");
     qmlRegisterType<Mpris>("Symbiote.Parts", 1, 0, "Mpris");
