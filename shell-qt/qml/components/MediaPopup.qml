@@ -16,6 +16,7 @@ Item {
 
     property string edge: "bottom"
     property real inset: 0
+    onVisibleChanged: if (visible) Sound.look()
 
     MouseArea {
         anchors.fill: parent
@@ -57,6 +58,15 @@ Item {
                     enabled: Media.audioAvailable
                     onClicked: Media.setMuted(!Media.muted)
                 }
+            }
+
+            HudDropdown {
+                // Only when there is something to choose.
+                visible: Sound.outputs.length > 1
+                width: parent.width
+                options: Sound.outputs.map(function (o) { return { v: String(o.id), t: o.title } })
+                current: { var l = Sound.outputs; for (var i = 0; i < l.length; i++) if (l[i].first) return String(l[i].id); return "" }
+                onPicked: function (v) { Sound.use(Number(v)) }
             }
 
             HudSlider {

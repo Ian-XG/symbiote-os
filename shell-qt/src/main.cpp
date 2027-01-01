@@ -29,6 +29,8 @@
 #include "UpdateService.h"
 #include "Printers.h"
 #include "Defaults.h"
+#include "Hardware.h"
+#include "Sound.h"
 #include "AccountService.h"
 #include "TimeService.h"
 #include "NotificationService.h"
@@ -38,6 +40,7 @@
 #include "PacedAnimationDriver.h"
 #include "Leaving.h"
 #include "Reminder.h"
+#include "daily/Ringer.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
 #include "PrefsStore.h"
@@ -142,6 +145,8 @@ int main(int argc, char *argv[])
     UpdateService updates;
     Printers printers;
     Defaults defaults;
+    Sound sound;
+    Hardware hardware;
     AccountService account;
     NotificationService notifications;
     VpnService vpn;
@@ -168,6 +173,7 @@ int main(int argc, char *argv[])
     Above above;
     Leaving leaving(&toplevels, &powerActions, &above, &medium);
     Reminder reminder(&above);
+    Ringer ringer(&above);
     Recorder recorder;
 
     QQmlApplicationEngine engine;
@@ -185,6 +191,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Updates"), &updates);
     ctx->setContextProperty(QStringLiteral("Printing"), &printers);
     ctx->setContextProperty(QStringLiteral("Defaults"), &defaults);
+    ctx->setContextProperty(QStringLiteral("Sound"), &sound);
+    ctx->setContextProperty(QStringLiteral("Hardware"), &hardware);
     ctx->setContextProperty(QStringLiteral("Account"), &account);
     ctx->setContextProperty(QStringLiteral("Notify"), &notifications);
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);

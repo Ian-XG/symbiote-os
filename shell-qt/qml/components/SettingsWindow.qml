@@ -25,6 +25,8 @@ import Symbiote
 Item {
     id: root
     signal closed()
+    /** Something to be said where messages are. */
+    signal told(string text, bool bad)
 
     property string section: "APPEARANCE"
 
@@ -35,7 +37,7 @@ Item {
         { key: "NIGHT",      label: "Night",      glyph: "moon", more: "blue light warm dark" },
         { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
         { key: "SCREENS",    label: "Screens",    glyph: "display", more: "monitor resolution scale rotate refresh hdmi" },
-        { key: "SOUND & DISPLAY", label: "Sound & display", glyph: "volume", more: "speaker microphone brightness audio" },
+        { key: "SOUND", label: "Sound", glyph: "volume", more: "speaker headphones microphone volume audio output input" },
         { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true, more: "wi-fi internet hotspot ethernet password country" },
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
@@ -46,6 +48,7 @@ Item {
         { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
         { key: "SECURITY",   label: "Security",   glyph: "shield" },
         { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches" },
+        { key: "HARDWARE",   label: "Hardware",   glyph: "chip", more: "components drivers firmware camera fingerprint sound card not working" },
         { key: "SYSTEM",     label: "System",     glyph: "pulse" },
         { key: "ABOUT",      label: "About",      glyph: "info" }
     ]
@@ -122,6 +125,7 @@ Item {
         lastIndex = i
         bodyScroll.contentY = 0
         if (section === "DEFAULT APPS") Defaults.look()
+        if (section === "HARDWARE") Hardware.look()
     }
 
     /* Draggable, and it has to be: the window is centred on the desktop and
@@ -722,17 +726,56 @@ Item {
                 }
             }
 
-            // SOUND & DISPLAY ──────────────────────────────────
+            // SOUND ────────────────────────────────────────────
             Section {
-                key: "SOUND & DISPLAY"
+                id: soundPage
+                key: "SOUND"
+                readonly property bool seen: shown && root.visible
+                onSeenChanged: { Sound.watching = seen; if (!seen) Sound.listening = false }
+                function first(list) { for (var i = 0; i < list.length; i++) if (list[i].first) return list[i]; return null }
+                readonly property var out: first(Sound.outputs)
+                readonly property var mic: first(Sound.inputs)
+                function names(list) { return list.map(function (o) { return { v: String(o.id), t: o.title } }) }
+                function ways(o) {
+                    return (o ? o.ways : []).filter(function (w) { return w.plugged || w.on })
+                        .map(function (w) { return { v: String(w.index), t: w.title } })
+                }
+                function wayNow(o) { var l = o ? o.ways : []; for (var i = 0; i < l.length; i++) if (l[i].on) return String(l[i].index); return "" }
 
+                Notice {
+                    visible: !Sound.alive || (!Sound.outputs.length && !Sound.inputs.length)
+                    text: !Sound.alive ? "The sound system does not answer. Signing out and in again starts it anew."
+                                       : "No speakers and no microphone were found. Hardware, further down in this list, says what the system knows about them."
+                }
                 SettingGroup {
-                    title: "Output"
+                    title: "Speakers"
+                    SettingRow {
+                        label: "Play through"
+                        hint: Sound.outputs.length ? "New ones take their place when they are plugged in" : "Nothing was found to play through"
+                        HudDropdown {
+                            width: 250
+                            enabled: Sound.outputs.length > 0
+                            placeholder: "None"
+                            options: soundPage.names(Sound.outputs)
+                            current: soundPage.out ? String(soundPage.out.id) : ""
+                            onPicked: function (v) { Sound.use(Number(v)) }
+                        }
+                    }
+                    SettingRow {
+                        readonly property var list: soundPage.ways(soundPage.out)
+                        visible: list.length > 1
+                        label: "Out of"
+                        hint: "One sound card, with more than one way out"
+                        HudDropdown {
+                            width: 250
+                            options: soundPage.ways(soundPage.out)
+                            current: soundPage.wayNow(soundPage.out)
+                            onPicked: function (v) { Sound.setWay(soundPage.out.card, Number(v)) }
+                        }
+                    }
                     SettingRow {
                         label: "Volume"
-                        hint: Media.audioAvailable
-                              ? "Output level. The laptop's own volume keys change this too."
-                              : "No audio device found."
+                        hint: Media.audioAvailable ? "The keys on the keyboard change it too" : "No audio device found"
                         stacked: true
                         HudSlider {
                             width: parent ? parent.width : 300
@@ -743,7 +786,6 @@ Item {
                             absent: !Media.audioAvailable
                             absentText: "no audio device"
                             onMoved: function (v) { Media.setVolume(v) }
-
                             HudButton {
                                 text: Media.muted ? "Unmute" : "Mute"
                                 danger: Media.muted
@@ -752,7 +794,150 @@ Item {
                             }
                         }
                     }
+                    SettingRow {
+                        label: "Try them"
+                        hint: Sound.trying === "left" ? "From the left" : Sound.trying === "right" ? "From the right" : "A few notes from one side at a time"
+                        separator: false
+                        Row {
+                            spacing: 8
+                            HudButton { text: "Left"; enabled: Sound.trying === "" && Sound.outputs.length > 0; onClicked: Sound.tryOut("left") }
+                            HudButton { text: "Right"; enabled: Sound.trying === "" && Sound.outputs.length > 0; onClicked: Sound.tryOut("right") }
+                        }
+                    }
                 }
+                SettingGroup {
+                    title: "Microphone"
+                    SettingRow {
+                        label: "Listen with"
+                        hint: Sound.inputs.length ? "What calls and recordings hear" : "No microphone was found"
+                        HudDropdown {
+                            width: 250
+                            enabled: Sound.inputs.length > 0
+                            placeholder: "None"
+                            options: soundPage.names(Sound.inputs)
+                            current: soundPage.mic ? String(soundPage.mic.id) : ""
+                            onPicked: function (v) { Sound.use(Number(v)) }
+                        }
+                    }
+                    SettingRow {
+                        visible: soundPage.ways(soundPage.mic).length > 1
+                        label: "Out of"
+                        hint: "The one inside, or the one on the headphones"
+                        HudDropdown {
+                            width: 250
+                            options: soundPage.ways(soundPage.mic)
+                            current: soundPage.wayNow(soundPage.mic)
+                            onPicked: function (v) { Sound.setWay(soundPage.mic.card, Number(v)) }
+                        }
+                    }
+                    SettingRow {
+                        visible: soundPage.mic !== null
+                        label: "Sensitivity"
+                        hint: "How much a voice is raised"
+                        stacked: true
+                        HudSlider {
+                            width: parent ? parent.width : 300
+                            label: "Level"
+                            value: soundPage.mic ? soundPage.mic.volume : 0
+                            muted: soundPage.mic ? soundPage.mic.muted : false
+                            onMoved: function (v) { if (soundPage.mic) Sound.setVolume(soundPage.mic.id, v) }
+                            HudButton {
+                                text: soundPage.mic && soundPage.mic.muted ? "Unmute" : "Mute"
+                                danger: soundPage.mic ? soundPage.mic.muted : false
+                                onClicked: if (soundPage.mic) Sound.mute(soundPage.mic.id, !soundPage.mic.muted)
+                            }
+                        }
+                    }
+                    SettingRow {
+                        visible: soundPage.mic !== null
+                        label: "Does it hear you?"
+                        hint: Sound.trying === "recording" ? "Say something: three seconds" : Sound.trying === "playing" ? "This is what it heard" : "The bar moves with your voice. Nothing of it is kept"
+                        stacked: true
+                        separator: false
+                        Item {
+                            width: parent ? parent.width : 300
+                            height: 40
+                            Row {
+                                id: meter
+                                readonly property int cells: 40
+                                anchors { left: parent.left; right: hearers.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                                height: 14
+                                spacing: 2
+                                Repeater {
+                                    model: meter.cells
+                                    Rectangle {
+                                        required property int index
+                                        width: (meter.width - (meter.cells - 1) * 2) / meter.cells
+                                        height: 14
+                                        color: Sound.listening && index / meter.cells < Sound.level ? Theme.accent : Theme.tint(0.1)
+                                    }
+                                }
+                            }
+                            Row {
+                                id: hearers
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                spacing: 8
+                                HudButton { text: Sound.listening ? "Stop" : "Listen"; enabled: Sound.trying === ""; onClicked: Sound.listening = !Sound.listening }
+                                HudButton { text: "Record and play"; enabled: Sound.trying === ""; onClicked: { Sound.listening = false; Sound.tryIn() } }
+                            }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "Programs"
+                    visible: Sound.programs.length > 0
+                    Repeater {
+                        model: Sound.programs
+                        delegate: SettingRow {
+                            id: playing
+                            required property var modelData
+                            required property int index
+                            label: modelData.title
+                            hint: modelData.what
+                            stacked: true
+                            separator: index < Sound.programs.length - 1
+                            HudSlider {
+                                width: parent ? parent.width : 300
+                                label: "Level"
+                                value: playing.modelData.volume
+                                muted: playing.modelData.muted
+                                onMoved: function (v) { Sound.setVolume(playing.modelData.id, v) }
+                                HudButton { text: playing.modelData.muted ? "Unmute" : "Mute"; danger: playing.modelData.muted
+                                            onClicked: Sound.mute(playing.modelData.id, !playing.modelData.muted) }
+                            }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "Sound cards"
+                    visible: Sound.cards.length > 0
+                    Repeater {
+                        model: Sound.cards
+                        delegate: SettingRow {
+                            id: cardRow
+                            required property var modelData
+                            required property int index
+                            label: modelData.title
+                            hint: "What the card is used for: speakers, a screen's speakers, a microphone with them or none"
+                            separator: index < Sound.cards.length - 1
+                            HudDropdown {
+                                width: 250
+                                options: cardRow.modelData.modes.map(function (m) { return { v: String(m.index), t: m.title } })
+                                current: String(cardRow.modelData.now)
+                                onPicked: function (v) { Sound.setMode(cardRow.modelData.id, Number(v)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // SCREENS ──────────────────────────────────────────
+            /* Monitors, and where they sit relative to each other. There was
+               nowhere in the shell to see a second display, let alone move it,
+               so a laptop plugged into a monitor got whatever arrangement the
+               compositor guessed at and no way to change it. */
+            Section {
+                key: "SCREENS"
 
                 SettingGroup {
                     title: "Display"
@@ -775,15 +960,6 @@ Item {
                         }
                     }
                 }
-            }
-
-            // SCREENS ──────────────────────────────────────────
-            /* Monitors, and where they sit relative to each other. There was
-               nowhere in the shell to see a second display, let alone move it,
-               so a laptop plugged into a monitor got whatever arrangement the
-               compositor guessed at and no way to change it. */
-            Section {
-                key: "SCREENS"
 
                 SettingGroup {
                     title: "Attached"
@@ -1189,6 +1365,48 @@ Item {
                 BluetoothPanel {
                     width: parent.width
                     height: Math.max(340, bodyScroll.height - 20)
+                }
+            }
+
+            // HARDWARE ─────────────────────────────────────────
+            Section {
+                key: "HARDWARE"
+                SettingGroup {
+                    title: "This computer"
+                    SettingRow {
+                        label: Hardware.computer || "Unknown"
+                        hint: Hardware.looking ? "Looking" : Hardware.troubles === 0 ? "Every part has a driver"
+                            : Hardware.troubles === 1 ? "One part does not work fully" : Hardware.troubles + " parts do not work fully"
+                        HudButton { text: "Look again"; enabled: !Hardware.looking; onClicked: Hardware.look() }
+                    }
+                    SettingRow {
+                        label: "Write a report"
+                        hint: "A text file in Documents, to send to whoever helps. It has the parts and what the system says about them, and no names, addresses or serial numbers"
+                        separator: false
+                        HudButton {
+                            text: "Save"
+                            enabled: !Hardware.looking
+                            onClicked: { var f = Hardware.report(); root.told(f ? "Saved in Documents as “Hardware report.txt”" : "It could not be saved", !f) }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "Parts"
+                    Repeater {
+                        model: Hardware.parts
+                        delegate: SettingRow {
+                            id: partRow
+                            required property var modelData
+                            required property int index
+                            label: modelData.title
+                            hint: modelData.note || (modelData.kind + (modelData.driver ? "  ·  " + modelData.driver : ""))
+                            separator: index < Hardware.parts.length - 1
+                            StateTag {
+                                text: ({ ok: "Driver found", none: "No driver", firmware: "Firmware missing", silent: "Silent" })[partRow.modelData.state]
+                                state_: partRow.modelData.state === "ok" ? "ok" : "attention"
+                            }
+                        }
+                    }
                 }
             }
 

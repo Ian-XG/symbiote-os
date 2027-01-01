@@ -111,6 +111,7 @@ the program, ends before it was; shutting down asks about it first.
 - **Calculator**: basic, scientific, programmer and conversions, exact to
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.
+- **Clock**: the time in other cities, alarms, a stopwatch and timers.
 - **Pictures**, which also reads HEIC, AVIF and camera raw, and **Monitor**.
 - **Store**: programs that do not come with the system, from
   [Flathub](https://flathub.org): Discord, Spotify, Steam, Chrome and a few

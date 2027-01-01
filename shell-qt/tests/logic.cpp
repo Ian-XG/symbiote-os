@@ -4,6 +4,10 @@
 #include "../src/UpdateService.h"
 #include "../src/Printers.h"
 #include "../src/Defaults.h"
+#include "../src/Hardware.h"
+#include "../src/Sound.h"
+#include "../src/daily/Hours.h"
+#include "../src/daily/Tones.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
 
@@ -138,6 +142,64 @@ int main(int argc, char **argv)
        "b.desktop,a.desktopb.desktop", "what opens it, the one in use first");
     is(Defaults::read("No default applications for “x”\n", &now).join(',') + now, "", "nothing opens it");
     is(Defaults::read("No default applications for “x”\nRegistered applications:\n\ta.desktop\n", &now).join(',') + now, "a.desktop", "one, and none chosen");
+
+    // The sound system, as pw-dump tells it: a laptop with speakers and a socket.
+    const QByteArray dump = R"([
+      {"id":30,"type":"PipeWire:Interface:Metadata","props":{"metadata.name":"default"},"metadata":[
+        {"subject":0,"key":"default.audio.sink","value":{"name":"out"}},{"subject":0,"key":"default.audio.source","value":{"name":"in"}}]},
+      {"id":40,"type":"PipeWire:Interface:Device","info":{"props":{"media.class":"Audio/Device","device.description":"Built-in Audio"},"params":{
+        "EnumProfile":[{"index":0,"description":"Off","available":"yes"},{"index":1,"description":"Analog","available":"yes"},{"index":2,"description":"HDMI","available":"no"}],
+        "Profile":[{"index":1}],
+        "EnumRoute":[{"index":0,"direction":"Input","description":"Microphone","available":"unknown","devices":[0]},
+                     {"index":1,"direction":"Output","description":"Speakers","available":"unknown","devices":[3]},
+                     {"index":2,"direction":"Output","description":"Headphones","available":"no","devices":[3]}],
+        "Route":[{"index":1,"direction":"Output","device":3}]}}},
+      {"id":41,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","node.name":"out","node.description":"Speakers","device.id":40,"card.profile.device":3},
+        "params":{"Props":[{"volume":1.0,"mute":true,"channelVolumes":[0.125,0.064]}]}}},
+      {"id":42,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Source","node.name":"in","device.id":"40","card.profile.device":"0"},"params":{}}},
+      {"id":43,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Audio/Sink","node.name":"auto_null"},"params":{}}},
+      {"id":44,"type":"PipeWire:Interface:Node","info":{"props":{"media.class":"Stream/Output/Audio","node.name":"ff","application.name":"Firefox","media.name":"A video"},"params":{}}}])";
+    const QVariantMap heard = Sound::read(dump);
+    const auto list = [&heard](const char *k) { return heard.value(k).toList(); };
+    const QVariantMap spk = list("outputs").value(0).toMap();
+    is(QString::number(list("outputs").size()) + QString::number(list("inputs").size()) + QString::number(list("programs").size()) + QString::number(list("cards").size()), "1111", "what plays and listens, without the stand-in");
+    is(spk["title"].toString() + spk["volume"].toString() + spk["muted"].toString() + spk["first"].toString(), "Speakers50truetrue", "the speakers, as loud as they sound");
+    is(QString::number(spk["ways"].toList().size()) + spk["ways"].toList().value(0).toMap()["on"].toString() + spk["ways"].toList().value(1).toMap()["plugged"].toString(), "2truefalse", "speakers, and headphones that are not in");
+    is(list("inputs").value(0).toMap()["ways"].toList().value(0).toMap()["title"].toString() + list("inputs").value(0).toMap()["title"].toString(), "Microphonein", "the microphone, without a name of its own");
+    is(QString::number(list("cards").value(0).toMap()["modes"].toList().size()) + list("cards").value(0).toMap()["now"].toString(), "21", "what the card can be used for");
+    is(QString::number(Sound::read("nonsense").value("outputs").toList().size()), "0", "nothing understood");
+
+    // The parts, as lspci tells them, and what the kernel missed.
+    const QString board = "Slot:\t0000:00:02.0\nClass:\tVGA compatible controller [0300]\nVendor:\tIntel Corporation [8086]\nDevice:\tTigerLake-LP GT2 [Iris Xe Graphics] [9a49]\nDriver:\ti915\n\n"
+        "Slot:\t0000:00:1f.3\nClass:\tMultimedia audio controller [0401]\nVendor:\tIntel Corporation [8086]\nDevice:\tTiger Lake-LP Smart Sound Technology Audio Controller [a0c8]\nDriver:\tsof-audio-pci-intel-tgl\n\n"
+        "Slot:\t0000:02:00.0\nClass:\tNetwork controller [0280]\nVendor:\tBroadcom Inc. and subsidiaries [14e4]\nDevice:\tBCM43602 802.11ac Wireless LAN SoC [43ba]\n\n"
+        "Slot:\t0000:00:00.0\nClass:\tHost bridge [0600]\nVendor:\tIntel Corporation [8086]\nDevice:\tx [1]\n";
+    const QVariantList board_ = Hardware::pci(board, "sof-audio-pci-intel-tgl 0000:00:1f.3: Direct firmware load for intel/sof/sof-tgl.ri failed with error -2\ni915 0000:00:02.0: Direct firmware load for i915/x failed\ni915 0000:00:02.0: [drm] Finished loading DMC, Firmware loaded\n");
+    QStringList parts;
+    for (const QVariant &v : board_)
+        parts << v.toMap()["kind"].toString() + '/' + v.toMap()["title"].toString() + '/' + v.toMap()["state"].toString();
+    is(parts.join(" | "), "Graphics/Intel Iris Xe Graphics/ok | Sound/Intel Tiger Lake-LP Smart Sound Technology Audio Controller/firmware | Wi-Fi/Broadcom BCM43602 802.11ac Wireless LAN SoC/none", "what each part needs");
+
+    // Alarms. 1 January 2027 is a Friday.
+    const QDateTime fri(QDate(2027, 1, 1), QTime(7, 30));
+    const auto rings = [&](const QVariantList &days, int h, int m, bool on = true) {
+        const qint64 t = Hours::next({{"h", h}, {"m", m}, {"days", days}, {"on", on}, {"at", fri.addSecs(60).toMSecsSinceEpoch()}}, fri);
+        return t ? QDateTime::fromMSecsSinceEpoch(t).toString("ddd d HH:mm") : QString("never");
+    };
+    is(rings({5}, 7, 45), "Fri 1 07:45", "later today");
+    is(rings({5}, 7, 30), "Fri 8 07:30", "this very minute has been");
+    is(rings({1, 2, 3, 4, 5}, 6, 0), "Mon 4 06:00", "weekdays, past the weekend");
+    is(rings({6, 7}, 0, 0), "Sat 2 00:00", "at midnight");
+    is(rings({}, 7, 31), "Fri 1 07:31", "once");
+    is(rings({5}, 7, 45, false), "never", "off");
+    is(QDateTime::fromMSecsSinceEpoch(Hours::once(7, 0, fri)).toString("ddd HH:mm"), "Sat 07:00", "the next seven o'clock");
+    for (const QString &tone : Tones::names()) {
+        const QByteArray w = Tones::wav(tone);
+        int top = 0;
+        for (qsizetype i = 44; i + 1 < w.size(); i += 2)
+            top = qMax(top, qAbs(int(qFromLittleEndian<qint16>(w.constData() + i))));
+        is(w.startsWith("RIFF") && qFromLittleEndian<quint32>(w.constData() + 40) == quint32(w.size() - 44) && top > 8000 && top <= 30000 ? "ok" : QString::number(top), "ok", "a tone: " + tone);
+    }
 
     // As passwd says it, with its last line, which is the same for all of them.
     const auto refused = [&](const char *said, const char *want) {

@@ -129,6 +129,8 @@ qt_add_executable(symbiote-shell-qt
     src/UpdateService.cpp
     src/Printers.cpp
     src/Defaults.cpp
+    src/Sound.cpp
+    src/Hardware.cpp
     src/AccountService.cpp
     src/NotificationService.cpp
     src/VpnService.cpp
@@ -272,6 +274,11 @@ file(GLOB OFFICE_QML RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS qm
 file(GLOB OFFICE_SRC CONFIGURE_DEPENDS src/office/*.cpp src/office/*.h)
 list(APPEND SYMBIOTE_QML ${OFFICE_QML})
 target_sources(symbiote-shell-qt PRIVATE ${OFFICE_SRC})
+# Clock, and what else is opened every day.
+file(GLOB DAILY_QML RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS qml/daily/*.qml)
+file(GLOB DAILY_SRC CONFIGURE_DEPENDS src/daily/*.cpp src/daily/*.h)
+list(APPEND SYMBIOTE_QML ${DAILY_QML})
+target_sources(symbiote-shell-qt PRIVATE ${DAILY_SRC})
 
 foreach(f IN LISTS SYMBIOTE_QML)
     get_filename_component(base "${f}" NAME)

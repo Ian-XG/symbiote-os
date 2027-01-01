@@ -48,7 +48,8 @@ in the Store that opens it.
 Everything works without touching the disk. Check, on your own machine: Wi-Fi,
 Bluetooth, sound and microphone, camera, brightness and volume keys, closing the
 lid, a second screen, and the printer (*Settings → Printers* turns it on). What does not work here will not work
-installed either.
+installed either. *Settings → Hardware* says which part has no driver, and its
+*Save* writes the list in Documents, to send when asking for help.
 
 ## 4. Next to Windows first
 

@@ -1182,6 +1182,7 @@ Window {
         height: Math.min(690 * win.s, win.height - 90)
         z: 50
         onClosed: win.settingsOpen = false
+        onTold: function (text, bad) { win.notify(text, bad) }
     }
     /* Pressed anywhere, it comes forward: once the hand is off it, or the
        button under the pointer would be moved to another window half pressed. */

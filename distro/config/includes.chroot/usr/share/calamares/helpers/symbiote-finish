@@ -11,7 +11,7 @@ WHO=$(awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }' "$TARGET/etc/passwd"
 
 # The compositor opens the screen, the keyboard and the pointer itself, and
 # Wireshark records for its own group.
-for g in video input render netdev bluetooth wireshark; do
+for g in video input render netdev bluetooth wireshark systemd-journal; do
 	chroot "$TARGET" getent group "$g" >/dev/null && chroot "$TARGET" usermod -aG "$g" "$WHO"
 done
 

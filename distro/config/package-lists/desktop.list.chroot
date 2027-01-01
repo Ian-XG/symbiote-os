@@ -15,6 +15,8 @@ libgl1-mesa-dri
 mesa-vulkan-drivers
 # Lets the graphics card unpack video, which is hours of battery.
 mesa-va-drivers
+intel-media-va-driver
+i965-va-driver
 libinput10
 
 # Audio
@@ -24,6 +26,18 @@ wireplumber
 # Without this one headphones pair, connect and stay silent: it is what gives
 # PipeWire the Bluetooth audio profiles, and nothing above pulls it in.
 libspa-0.2-bluetooth
+# Where the speakers and the microphone are, for each model of laptop. Debian
+# only recommends these two, recommendations are off in this build, and without
+# them most laptops since about 2019 have a sound card with nothing on it: the
+# firmware further down is loaded and nobody knows what it is wired to.
+alsa-ucm-conf
+alsa-topology-conf
+# Unmutes a card the first time it is seen, and remembers how it was left.
+alsa-utils
+# Programs that speak to the card directly go through the same mixer.
+pipewire-alsa
+# Sound is worked out ahead of everything else, or it crackles under load.
+rtkit
 
 # The system services the shell drives over D-Bus. These are what actually
 # provide wifi and bluetooth; the shell is only their client.
@@ -81,6 +95,11 @@ firmware-amd-graphics
 firmware-intel-graphics
 firmware-intel-misc
 firmware-misc-nonfree
+
+# Corrections for the processor itself, from who made it, loaded at each start.
+# Without them some laptops hang, and known holes in the processor stay open.
+intel-microcode
+amd64-microcode
 
 # Firmware for real hardware. Wireless and Bluetooth chips do not come up
 # without it, and a live image that cannot reach a network is close to useless.

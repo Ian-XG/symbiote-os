@@ -284,6 +284,15 @@ void Desk::eject(const QString &device)
 
 void Desk::powerOff(const QString &device)
 {
+    // A disc image: what it was opened through goes, and the file stays.
+    if (device.startsWith(QLatin1String("/dev/loop"))) {
+        run(QStringLiteral("udisksctl"), {QStringLiteral("loop-delete"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")},
+            [this](int, const QByteArray &, const QByteArray &) {
+                emit said(QStringLiteral("The disc image is closed"));
+                lookForDrives();
+            });
+        return;
+    }
     /* Powering a stick off needs every part of it unmounted. If another is still
        in use that fails, and this part is safe all the same. */
     run(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), device,

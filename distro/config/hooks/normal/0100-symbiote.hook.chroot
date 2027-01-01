@@ -28,6 +28,7 @@ adduser symbiote input
 adduser symbiote render
 adduser symbiote netdev      # lets NetworkManager accept its wifi calls
 adduser symbiote bluetooth   # lets BlueZ accept pairing calls
+adduser symbiote systemd-journal   # Settings, Hardware: what the kernel said of each part
 
 # Wireshark records with a small program of its own, which Debian lets nobody but
 # root run until this question is answered with yes. tshark uses it too.
