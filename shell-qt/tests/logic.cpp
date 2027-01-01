@@ -8,6 +8,7 @@
 #include "../src/Hardware.h"
 #include "../src/Sound.h"
 #include "../src/daily/Hours.h"
+#include "../src/daily/Notes.h"
 #include "../src/daily/Tones.h"
 #include "../src/apps/Scan.h"
 #include "../src/apps/Sums.h"
@@ -190,6 +191,15 @@ int main(int argc, char **argv)
     is(Authority::whom({user(0), user(65534)}, 1234), "nobody", "somebody before root");
     is(Authority::whom({user(65534), user(0)}, 0), "root", "oneself before anybody");
     is(Authority::whom({{"unix-group", {{"gid", 0u}}}}, 0), "", "a group has no password");
+
+    // Notes, between the page and the file.
+    const QString md = "Trip\n- [ ] bags\n  - [x] tent\n- one\n* two\na - b\n";
+    is(Notes::fromDisk(md), QString::fromUtf8("Trip\n□ bags\n  ■ tent\n• one\n• two\na - b\n"), "a note, as it is seen");
+    is(Notes::toDisk(Notes::fromDisk(md)), "Trip\n- [ ] bags\n  - [x] tent\n- one\n- two\na - b\n", "and back in the file");
+    is(Notes::toDisk("x"), "x\n", "the last line ends");
+    is(Notes::nameFor("\n# Rent: 3/4?\nx"), "Rent 3 4", "a file's name");
+    is(Notes::nameFor("../../etc/passwd"), "etc passwd", "which stays in its folder");
+    is(Notes::nameFor(QString::fromUtf8("□ ")), "Note", "of nothing");
 
     // Alarms. 1 January 2027 is a Friday.
     const QDateTime fri(QDate(2027, 1, 1), QTime(7, 30));

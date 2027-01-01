@@ -24,8 +24,8 @@ want() {   # name, headers with signals, sources: compiled once, whoever wants t
     for s in ${parts[$name]}; do all+=("$s"); done
 }
 want files "apps/FileWork" "apps/FileJob apps/FileWork"
-want logic "apps/Scan apps/Sums AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours" \
-    "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours"
+want logic "apps/Scan apps/Sums AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes" \
+    "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes"
 want backup "apps/Backup" "apps/Backup"
 want shop "apps/Shop" "apps/Shop"
 want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
@@ -35,13 +35,13 @@ want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model
 names="files logic backup shop sheet paper slides"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
-flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Gui Qt6DBus)"
+flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"
 export flags
 for s in $(printf '%s\n' "${all[@]}" | sort -u); do echo "$s $(object "$s")"; done \
     | xargs -P"$(nproc)" -L1 bash -c 'g++ $flags -c "$0" -o "$1"'
 for name in $names; do
     these=(); for s in ${parts[$name]}; do these+=("$(object "$s")"); done
-    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Gui Qt6DBus) -lmpfr -lgmp -lpthread -lz &
+    g++ -fsanitize=address,undefined "${these[@]}" -o "$work/$name" $(pkg-config --libs Qt6Quick Qt6DBus) -lmpfr -lgmp -lpthread -lz &
 done
 wait
 

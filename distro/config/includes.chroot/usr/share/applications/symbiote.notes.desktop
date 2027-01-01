@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Notes and lists that save themselves
+Exec=symbiote-app notes
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;
+StartupWMClass=symbiote.notes
