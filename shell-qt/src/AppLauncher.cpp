@@ -68,6 +68,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"archive", {"symbiote-app", {"archive"}}},
         {"fonts", {"symbiote-app", {"fonts"}}},
         {"disks", {"symbiote-app", {"disks"}}},
+        {"camera", {"symbiote-app", {"camera"}}},
         /* Ollama has no interface of its own; the terminal client is the
            interface. Listing the models first turns an empty prompt into
            something you can act on. */
@@ -97,7 +98,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
              {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"}, {"symbiote.store", "store"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"},
-             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}})
+             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}, {"symbiote.camera", "camera"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     m_ownWindows = m_byWindow;

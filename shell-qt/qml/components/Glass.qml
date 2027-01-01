@@ -54,10 +54,13 @@ Item {
         enabled: glass.rich || glass.photo > 0
         function onTick() { glass.locate() }
     }
-    onVisibleChanged: locate()
-    onWidthChanged: locate()
-    onHeightChanged: locate()
-    Component.onCompleted: locate()
+    /* And once more when everything around it has found its place: what shows
+       itself late is asked before it is where it is going to be. */
+    function found() { locate(); Qt.callLater(locate) }
+    onVisibleChanged: found()
+    onWidthChanged: found()
+    onHeightChanged: found()
+    Component.onCompleted: found()
 
     Loader {
         active: glass.rich

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+Comment=Take pictures and films with the camera of the computer
+Exec=symbiote-app camera
+Icon=camera-photo
+Terminal=false
+Categories=AudioVideo;Video;
+StartupWMClass=symbiote.camera

@@ -581,6 +581,18 @@ private:
              "X.........X/"
              "XXXXXXXXXXX/"
              "..........."},
+            {"camera",
+             "...XXXXX.../"
+             "XXXX...XXXX/"
+             "X.........X/"
+             "X...XXX...X/"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             "X..X...X..X/"
+             "X...XXX...X/"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             "..........."},
             {"film",
              "XXXXXXXXXXX/"
              "X.X.....X.X/"

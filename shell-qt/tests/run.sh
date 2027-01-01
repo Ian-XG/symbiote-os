@@ -36,7 +36,8 @@ want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
 want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob"
 want fonts "daily/Fonts" "daily/Fonts"
 want disks "daily/Disks" "daily/Disks"
-names="files logic backup shop sheet paper slides reader archive fonts disks"
+want camera "daily/Camera" "daily/Camera"
+names="files logic backup shop sheet paper slides reader archive fonts disks camera"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus)"

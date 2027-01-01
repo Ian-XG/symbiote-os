@@ -46,7 +46,7 @@ QVariantList Hardware::pci(const QString &said, const QString &kernel)
         else if (c == QLatin1String("0280")) { kind = QStringLiteral("Wi-Fi"); glyph = QStringLiteral("wifi"); }
         else if (c.startsWith(QLatin1String("02"))) { kind = QStringLiteral("Network"); glyph = QStringLiteral("wired"); }
         else if (c == QLatin1String("0401") || c == QLatin1String("0403") || (c == QLatin1String("0480") && !f.value(QStringLiteral("Device")).contains(QLatin1String("Cam"), Qt::CaseInsensitive) && !f.value(QStringLiteral("Device")).contains(QLatin1String("FaceTime"), Qt::CaseInsensitive) && !f.value(QStringLiteral("Device")).contains(QLatin1String("IPU")))) { kind = QStringLiteral("Sound"); glyph = QStringLiteral("volume"); }
-        else if (c.startsWith(QLatin1String("04"))) { kind = QStringLiteral("Camera"); glyph = QStringLiteral("picture"); }
+        else if (c.startsWith(QLatin1String("04"))) { kind = QStringLiteral("Camera"); glyph = QStringLiteral("camera"); }
         else if (c.startsWith(QLatin1String("01"))) { kind = QStringLiteral("Storage"); glyph = QStringLiteral("drive"); }
         else if (c == QLatin1String("0805") || (c.startsWith(QLatin1String("ff")) && f.value(QStringLiteral("Device")).contains(QLatin1String("Card Reader"), Qt::CaseInsensitive))) { kind = QStringLiteral("Card reader"); glyph = QStringLiteral("save"); }
         else continue;                          // bridges and timers: nobody has ever missed one
@@ -90,7 +90,7 @@ QVariantList Hardware::usb(const QString &root)
             const QString c = line(i.filePath() + QStringLiteral("/bInterfaceClass"));
             const QString by = QFileInfo(QFileInfo(i.filePath() + QStringLiteral("/driver")).symLinkTarget()).fileName();
             QString k, g;
-            if (c == QLatin1String("0e")) { k = QStringLiteral("Camera"); g = QStringLiteral("picture"); }
+            if (c == QLatin1String("0e")) { k = QStringLiteral("Camera"); g = QStringLiteral("camera"); }
             else if (c == QLatin1String("01")) { k = QStringLiteral("Sound"); g = QStringLiteral("volume"); }
             else if (c == QLatin1String("e0")) { k = QStringLiteral("Bluetooth"); g = QStringLiteral("bluetooth"); }
             else if (c == QLatin1String("08")) { k = QStringLiteral("Storage"); g = QStringLiteral("usb"); }

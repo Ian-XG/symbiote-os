@@ -32,6 +32,8 @@ djvulibre-bin
 7zip
 7zip-rar
 zstd
+# What Camera makes its films with.
+ffmpeg
 
 # Where Chrome, VS Code, Discord and the rest keep passwords. Opened with the
 # password of the account when signing in.

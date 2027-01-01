@@ -11,6 +11,7 @@
 #   symbiote-app archive [FILE | --extract-here FILE... | --add PATH...]
 #   symbiote-app fonts [FILE]...
 #   symbiote-app disks [IMAGE]
+#   symbiote-app camera
 #   symbiote-app store [INSTALLER]
 #   symbiote-app scan [TARGET]
 #   symbiote-app capture [PICTURE]
