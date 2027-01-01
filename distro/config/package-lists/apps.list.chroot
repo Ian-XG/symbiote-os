@@ -28,6 +28,7 @@ libmpv2
 # And what Reader reads PDF with, and DjVu. Comics it opens with 7z.
 libpoppler-qt6-3t64
 djvulibre-bin
+ghostscript
 # What Archives, which is ours, opens and makes them with.
 7zip
 7zip-rar

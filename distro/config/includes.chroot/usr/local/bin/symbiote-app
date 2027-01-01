@@ -25,4 +25,10 @@ BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
 # the session has found that it does not. symbiote-session decides that, and
 # leaves it in the environment.
 unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS
+
+# Reader opens what strangers send, so it is held to what it needs: see
+# /etc/apparmor.d/symbiote-reader. Where AppArmor is off it is not.
+if [ "${1:-}" = reader ] && aa-exec -p symbiote-reader -- /usr/bin/true 2>/dev/null; then
+	exec aa-exec -p symbiote-reader -- "$BIN" --app "$@"
+fi
 exec "$BIN" --app "$@"

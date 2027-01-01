@@ -1,0 +1,90 @@
+# Reader opens what strangers send: PDF, PostScript, DjVu, comics. Should one of
+# them get the better of what reads it, or of ghostscript, 7z or ddjvu, which
+# are started inside of this too, it finds no network, no keys, no passwords,
+# no browser, nothing to change about how the session starts and no shell
+# outside of this one.
+#
+# What is not stopped: it may read and change the documents of whoever opened
+# it, which is what it is for, and talk to the desktop over its bus.
+#
+# symbiote-app puts Reader in it. Changes of one's own: local/symbiote-reader
+abi <abi/4.0>,
+include <tunables/global>
+
+profile symbiote-reader flags=(attach_disconnected,mediate_deleted) {
+  include <abstractions/base>
+  include <abstractions/fonts>
+  include <abstractions/mesa>
+  include <abstractions/dri-common>
+  include <abstractions/dri-enumerate>
+  include <abstractions/freedesktop.org>
+  include <abstractions/private-files-strict>
+
+  deny network inet,
+  deny network inet6,
+  deny network packet,
+  deny network bluetooth,
+  unix,
+  dbus,
+  signal (send, receive) peer=symbiote-reader,
+  signal (receive) peer=unconfined,
+  ptrace (read) peer=symbiote-reader,
+
+  # The program, and what it starts to read a document.
+  /opt/symbiote/** mr,
+  /opt/symbiote/shell-qt/symbiote-shell-qt ix,
+  /{,usr/}bin/{true,sh,dash,bash,head,gzip,bzip2,7z,7za,7zr,7zz,ddjvu,gs,lsblk,findmnt} ixr,
+  /usr/lib/7zip/** ixmr,
+  /usr/lib/p7zip/** ixmr,
+
+  # These are others, started for a menu or a link, and are not held by this.
+  /{,usr/}bin/{xdg-open,gio,lp,lpstat,lpoptions,udisksctl,symbiote-drop} Uxr,
+  /usr/local/bin/{symbiote-app,symbiote-drop} Uxr,
+  /{,usr/}bin/system-config-printer Uxr,
+  /usr/share/system-config-printer/** r,
+
+  /{usr,etc,var/lib,run/symbiote}/** r,
+  deny /etc/{shadow,gshadow,sudoers}{,-} r,
+  deny /etc/NetworkManager/system-connections/** r,
+  @{PROC}/ r,
+  @{PROC}/{mounts,meminfo,stat,swaps} r,
+  owner @{PROC}/@{pid}/** r,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+  @{PROC}/sys/** r,
+  @{sys}/** r,
+  /dev/{null,zero,full,random,urandom,tty} rw,
+  /dev/dri/** rw,
+  /dev/nvidia* rw,
+  /dev/shm/** rwk,
+
+  # Documents, wherever they are. Names that begin with a dot are only for its
+  # own things; abstractions/private-files-strict says no to the rest.
+  / r,
+  /{home,media,mnt,srv,root}/ r,
+  owner @{HOME}/ r,
+  owner @{HOME}/[^.]** rwlk,
+  owner @{HOME}/** r,
+  owner @{HOME}/.config/symbiote/** rwlk,
+  owner @{HOME}/.config/symbiote/ rw,
+  owner @{HOME}/.local/{share,state}/symbiote/{,**} rwlk,
+  owner @{HOME}/.cache/{symbiote*,mesa_shader_cache*,fontconfig,thumbnails,qtshadercache*}/{,**} rwlk,
+  owner @{HOME}/.local/share/Trash/** rw,
+  deny @{HOME}/.{mozilla,thunderbird,var,hermes,password-store,docker,kube,aws,azure,config/gh,config/gcloud}/** rwk,
+  /media/** rwlk,
+  /run/media/** rwlk,
+  /mnt/** rwlk,
+  /srv/** r,
+  /{tmp,var/tmp}/ r,
+  owner /{tmp,var/tmp}/** rwlk,
+  /run/live/** r,
+  /usr/lib/live/** r,
+  owner /run/user/*/ r,
+  owner /run/user/*/** rwlk,
+  deny /run/user/*/{gnupg,keyring,systemd}/** rw,
+  /run/dbus/system_bus_socket rw,
+  /run/cups/cups.sock rw,
+  /run/udev/** r,
+  /run/mount/utab r,
+
+  include if exists <local/symbiote-reader>
+}
