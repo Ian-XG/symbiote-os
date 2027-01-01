@@ -44,6 +44,7 @@ static void words()
     CHECK(qAbs(Shop::portion(QString::fromUtf8("\rInstalling 2/3… ████████  50%  3.1\u00a0MB/s\x1b[K"), &speed) - 0.5) < 0.001);
     SAME(speed, "3.1 MB/s");
     CHECK(qAbs(Shop::portion(QString::fromUtf8("Installing… 12%\rInstalling… 75%")) - 0.75) < 0.001);
+    CHECK(qAbs(Shop::portion(QString::fromUtf8("\x1b[6nInstalling 1/4… \x1b[2m██\x1b[22m          100%  0 bytes/s\x1b[6n")) - 0.25) < 0.001);
     CHECK(Shop::portion("Looking for matches") < 0);
     CHECK(Shop::portion("") < 0);
 

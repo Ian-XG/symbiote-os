@@ -53,7 +53,7 @@ AppWindow {
     function meet() { if (named && shop.count && shop.item(named).id !== undefined) { look(named); named = "" } }
 
     function start(id) { if (shop.listed(id)) Host.shell("start:xdg:" + id); else shop.run(id) }
-    function look(id) { one = id; shop.weigh(id); sheet.contentY = 0 }
+    function look(id) { one = id; shop.weigh(id); sheet.contentY = -sheet.topMargin }
     function back() { one = "" }
     function take(id) {
         var w = shop.weight
@@ -203,6 +203,8 @@ AppWindow {
                 glass: true
                 placeholder: shop.count ? "Search " + Number(shop.count).toLocaleString(Qt.locale("en_US"), "f", 0) + " programs" : "Search"
                 enabled: shop.count > 0
+                // Ready to type in as soon as there is something to find.
+                onEnabledChanged: if (enabled) focusInput()
                 onEdited: function (t) { if (t === win.filled) return; win.foreign = ""; win.back(); win.page = "explore"; wait.restart() }
                 onEscaped: { if (win.one) win.back(); else { text = ""; shop.search("") } }
             }
@@ -319,7 +321,7 @@ AppWindow {
                         var w = about.w, a = about.a
                         var size = w.known ? (w.download ? Desk.size(w.download) : "?") : w.why ? "?" : "…"
                         var out = [{ t: "To download", v: size }]
-                        if (w.known && w.shared) out.push({ t: "Shared parts, the first time", v: Desk.size(w.shared) })
+                        if (w.known && w.shared) out.push({ t: "Shared parts, the first time", v: Desk.size(w.shared) + " or more" })
                         if (w.known && w.disk) out.push({ t: "On the disk", v: Desk.size(w.disk) })
                         if (a.version) out.push({ t: "Version", v: a.version })
                         if (a.maker) out.push({ t: a.verified ? "From its makers" : "By", v: a.maker })

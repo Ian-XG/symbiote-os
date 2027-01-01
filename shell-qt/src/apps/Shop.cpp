@@ -638,11 +638,18 @@ void Shop::stopAll()
         stop(m_now.id);
 }
 
+// Colours and movements of the cursor, which have digits of their own.
+static QString unpainted(QString s)
+{
+    static const QRegularExpression paint(QStringLiteral("\\x1b\\[[0-9;?]*[A-Za-z]"));
+    return s.remove(paint);
+}
+
 double Shop::portion(const QString &drawn, QString *speed)
 {
     static const QRegularExpression part(QStringLiteral("(?:(\\d+)/(\\d+))?[^\\d%/\\r\\n]*?(\\d{1,3})%(?:\\s+([0-9.,]+\\s*[kMG]?B/s))?"), QRegularExpression::UseUnicodePropertiesOption);
     double out = -1;
-    auto it = part.globalMatch(drawn);
+    auto it = part.globalMatch(unpainted(drawn));
     while (it.hasNext()) {
         const auto m = it.next();
         const double p = qMin(100, m.captured(3).toInt()) / 100.0;
@@ -685,7 +692,8 @@ void Shop::next()
         const QString drawn = QString::fromUtf8(m_run->readAll());
         m_last = (m_last + drawn).right(6000);
         QString speed;
-        const double p = portion(drawn, &speed);
+        // With a little of what came before: it is cut anywhere.
+        const double p = portion(m_last.right(drawn.size() + 120), &speed);
         if (p < 0 || m_stopped || m_now.what == QLatin1String("remove"))
             return;
         m_now.portion = qMax(m_now.portion, p);
@@ -712,9 +720,7 @@ void Shop::ended(int code)
         emit done(was.id, name, was.what);
     } else if (!m_stopped) {
         QString said;
-        static const QRegularExpression paint(QStringLiteral("\\x1b\\[[0-9;?]*[A-Za-z]"));
-        for (QString l : m_last.split(QRegularExpression(QStringLiteral("[\\r\\n]")))) {
-            l.remove(paint);
+        for (const QString &l : unpainted(m_last).split(QRegularExpression(QStringLiteral("[\\r\\n]")))) {
             if (l.trimmed().startsWith(QLatin1String("error:"), Qt::CaseInsensitive))
                 said = l.trimmed();
         }
