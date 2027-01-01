@@ -1697,6 +1697,18 @@ private:
              "X.....X.X../"
              "X.....XX.../"
              "XXXXXXX...."},
+            {"calendar",
+             "..X.....X../"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "X.XX.XX.X.X/"
+             "X.........X/"
+             "X.XX.XX.X.X/"
+             "X.........X/"
+             "XXXXXXXXXXX/"
+             "..........."},
             {"close",
              ".........../"
              ".X.......X./"

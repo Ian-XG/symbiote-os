@@ -43,6 +43,7 @@ application/vnd.openxmlformats-officedocument.presentationml.template=symbiote.s
 application/vnd.ms-powerpoint.presentation.macroEnabled.12=symbiote.slides.desktop
 
 # Plain text, and the config and source files that are plain text wearing a hat
+text/calendar=symbiote.calendar.desktop
 text/plain=symbiote.editor.desktop
 text/markdown=symbiote.editor.desktop
 text/x-log=symbiote.editor.desktop

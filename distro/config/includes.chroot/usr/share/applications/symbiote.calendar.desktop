@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=What there is to do, and when
+Exec=symbiote-app calendar %f
+Icon=x-office-calendar
+Terminal=false
+Categories=Office;Calendar;
+MimeType=text/calendar;
+StartupWMClass=symbiote.calendar

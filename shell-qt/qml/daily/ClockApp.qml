@@ -446,6 +446,7 @@ AppWindow {
             }
             function end() { visible = false; clock.hush() }
             function keep() {
+                if (!visible) return        // Enter in the name is heard by the box and by the form
                 clock.setAlarm({ id: it.id || "", h: h, m: m, days: on, name: label.text.trim(), tone: tone })
                 end()
                 win.now = Date.now()

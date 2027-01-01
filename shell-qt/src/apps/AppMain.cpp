@@ -1,5 +1,6 @@
 #include "../Awake.h"
 #include "Capture.h"
+#include "../daily/Diary.h"
 #include "../daily/Hours.h"
 #include "../daily/Notes.h"
 #include "../office/Book.h"
@@ -61,6 +62,7 @@ const Known APPS[] = {
     {"capture", "CaptureApp", "Capture"}, {"writer", "WriterApp", "Writer"},
     {"sheet", "SheetApp", "Sheet"},       {"slides", "SlidesApp", "Slides"},
     {"clock", "ClockApp", "Clock"},       {"notes", "NotesApp", "Notes"},
+    {"calendar", "CalendarApp", "Calendar"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -179,6 +181,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &args)
     qmlRegisterType<Pictures>("Symbiote.Parts", 1, 0, "Pictures");
     qmlRegisterType<Capture>("Symbiote.Parts", 1, 0, "Capture");
     qmlRegisterType<Clock>("Symbiote.Parts", 1, 0, "Clock");
+    qmlRegisterType<Diary>("Symbiote.Parts", 1, 0, "Diary");
     qmlRegisterType<Notes>("Symbiote.Parts", 1, 0, "Notes");
     qmlRegisterType<Paper>("Symbiote.Parts", 1, 0, "Paper");
     qmlRegisterType<PaperView>("Symbiote.Parts", 1, 0, "PaperView");

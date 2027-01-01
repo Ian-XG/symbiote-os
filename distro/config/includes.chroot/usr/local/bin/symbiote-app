@@ -5,6 +5,7 @@
 #   symbiote-app editor|pictures [FILE...]
 #   symbiote-app monitor|calculator|backup|clock
 #   symbiote-app notes [--new | FILE]
+#   symbiote-app calendar [--new | FILE.ics]
 #   symbiote-app store [INSTALLER]
 #   symbiote-app scan [TARGET]
 #   symbiote-app capture [PICTURE]

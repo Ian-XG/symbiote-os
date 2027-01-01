@@ -112,6 +112,8 @@ the program, ends before it was; shutting down asks about it first.
   hundreds of digits.
 - **Scan**: nmap with a face, and the command it runs always in sight.
 - **Clock**: the time in other cities, alarms, a stopwatch and timers.
+- **Calendar**, by month and by week, with reminders. It reads and writes the
+  `.ics` files that other calendars use.
 - **Notes** that save themselves, with things to do to tick off: a text file each,
   in Documents.
 - **Pictures**, which also reads HEIC, AVIF and camera raw, and **Monitor**.

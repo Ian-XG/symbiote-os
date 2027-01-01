@@ -41,6 +41,7 @@
 #include "PacedAnimationDriver.h"
 #include "Leaving.h"
 #include "Reminder.h"
+#include "daily/Bell.h"
 #include "daily/Ringer.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
@@ -176,6 +177,7 @@ int main(int argc, char *argv[])
     Leaving leaving(&toplevels, &powerActions, &above, &medium);
     Reminder reminder(&above);
     Ringer ringer(&above);
+    Bell bell(&above);
     Recorder recorder;
 
     QQmlApplicationEngine engine;

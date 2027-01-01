@@ -637,7 +637,14 @@ Item {
                the time — the only way the clock fits the strip without being
                unreadably small or running off the edge. */
             Column {
+                id: dateAndTime
                 spacing: root.vertical ? 0 : 1
+                // Pressed, it is the calendar.
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: hovered ? root.tip(dateAndTime, "Calendar") : root.untip(dateAndTime)
+                }
+                TapHandler { onTapped: { root.hideTip(); root.launched("calendar") } }
 
                 // The wide, one-line date, for the horizontal bar only.
                 Text {

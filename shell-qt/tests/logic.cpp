@@ -7,6 +7,7 @@
 #include "../src/Authority.h"
 #include "../src/Hardware.h"
 #include "../src/Sound.h"
+#include "../src/daily/Diary.h"
 #include "../src/daily/Hours.h"
 #include "../src/daily/Notes.h"
 #include "../src/daily/Tones.h"
@@ -200,6 +201,47 @@ int main(int argc, char **argv)
     is(Notes::nameFor("\n# Rent: 3/4?\nx"), "Rent 3 4", "a file's name");
     is(Notes::nameFor("../../etc/passwd"), "etc passwd", "which stays in its folder");
     is(Notes::nameFor(QString::fromUtf8("□ ")), "Note", "of nothing");
+
+    // The calendar: what a file says, and when a thing is.
+    qputenv("TZ", "America/Mexico_City");
+    const QByteArray ics = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:x\r\nEND:VTIMEZONE\r\n"
+        "BEGIN:VEVENT\r\nUID:a\r\nDTSTART;TZID=America/New_York:20270301T090000\r\nDURATION:PT1H30M\r\nSUMMARY:Stand\\, up\\nnow\r\n"
+        "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270331T235959Z\r\nEXDATE;TZID=America/New_York:20270303T090000\r\nATTENDEE;CN=\"A: B\":mailto:a@b.example\r\n"
+        "BEGIN:VALARM\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID;TZID=America/New_York:20270308T090000\r\nDTSTART:20270309T150000Z\r\nDTEND:20270309T160000Z\r\nSUMMARY:Mov\r\n ed\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\r\nUID:b\r\nDTSTART;VALUE=DATE:20270131\r\nSUMMARY:Rent\r\nRRULE:FREQ=MONTHLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    const auto told = [](const Ics::Event &e, const QDate &a, const QDate &b) {
+        QStringList l;
+        for (const QDateTime &t : Ics::times(e, a, b)) l << (e.allDay ? t : t.toUTC()).toString("MMdd HHmm");
+        return l.join(' ');
+    };
+    const QDate mar(2027, 3, 1), end(2027, 4, 30);
+    for (const auto &all : {Ics::parse(ics), Ics::parse(Ics::write(Ics::parse(ics)))}) {
+        is(QString::number(all.size()), "3", "events");
+        is(all[0].title + all[0].rest.join("") + QString::number(all[0].alarm), "Stand, up\nnowATTENDEE;CN=\"A: B\":mailto:a@b.example10", "what it says, and what is not ours");
+        // New York puts its clocks forward on the 14th: 9:00 there is an hour earlier after it.
+        is(told(all[0], mar, end), "0301 1400 0310 1400 0315 1300 0317 1300 0322 1300 0324 1300 0329 1300 0331 1300", "twice a week, by the clock there");
+        is(all[2].title + told(all[2], mar, end), "Moved0309 1500", "the one that was moved");
+        is(told(all[1], QDate(2027, 2, 1), QDate(2027, 5, 31)), "0331 0000 0531 0000", "on the 31st, where there is one");
+    }
+    const auto rule = [&](const char *r, const QDate &from, const QDate &to) {
+        return told(Ics::parse(QByteArray("BEGIN:VEVENT\nUID:x\nDTSTART;VALUE=DATE:20270105\nRRULE:") + r + "\nEND:VEVENT\n").value(0), from, to).remove(" 0000");
+    };
+    is(rule("FREQ=DAILY;INTERVAL=3;COUNT=4", QDate(2027, 1, 1), end), "0105 0108 0111 0114", "four times");
+    is(rule("FREQ=MONTHLY;BYDAY=2TU", QDate(2027, 1, 1), end), "0112 0209 0309 0413", "the second Tuesday");
+    is(rule("FREQ=MONTHLY;BYDAY=-1FR", QDate(2027, 1, 1), end), "0129 0226 0326 0430", "the last Friday");
+    is(rule("FREQ=YEARLY", QDate(2030, 1, 1), QDate(2031, 12, 31)), "0105 0105", "every year");
+    is(rule("FREQ=WEEKLY;INTERVAL=2", QDate(2027, 3, 1), QDate(2027, 3, 31)), "0302 0316 0330", "every other week, straight to March");
+    const auto quick = [](const char *t) {
+        const QVariantMap m = Diary::understand(QString::fromUtf8(t), "2027-01-05");
+        return m["title"].toString() + '|' + (m["allDay"].toBool() ? QString() : m["from"].toString() + '-' + m["to"].toString());
+    };
+    is(quick("Lunch with Ana 14:00-15:30"), "Lunch with Ana|840-930", "from and to");
+    is(quick("Dentist at 9"), "Dentist|540-600", "at nine");
+    is(quick("5pm call mum"), "call mum|1020-1080", "five in the afternoon");
+    is(quick("Room 12"), "Room 12|", "not an hour");
+    is(quick("Comida a las 15:00"), "Comida|900-960", "as it is said in Spanish");
+    is(QString::number(Diary::hour("930")) + QString::number(Diary::hour("25")) + QString::number(Diary::hour("12am")), "570-10", "hours");
 
     // Alarms. 1 January 2027 is a Friday.
     const QDateTime fri(QDate(2027, 1, 1), QTime(7, 30));
