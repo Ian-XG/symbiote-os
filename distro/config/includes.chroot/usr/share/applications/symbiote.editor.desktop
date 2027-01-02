@@ -7,4 +7,4 @@ Icon=accessories-text-editor
 Terminal=false
 Categories=Utility;TextEditor;
 StartupWMClass=symbiote.editor
-MimeType=text/plain;text/markdown;text/csv;text/x-log;text/x-python;text/x-shellscript;text/x-csrc;text/x-chdr;application/json;application/xml;application/x-yaml;application/toml;
+MimeType=text/plain;text/markdown;text/csv;text/x-log;text/x-python;text/x-shellscript;text/x-csrc;text/x-chdr;application/json;application/xml;application/x-yaml;application/toml;application/x-shellscript;text/x-python3;text/x-c++src;text/x-c++hdr;text/x-java;text/x-csharp;text/rust;text/x-go;text/x-lua;text/x-tex;text/x-patch;text/x-makefile;text/x-cmake;text/css;text/javascript;application/javascript;application/x-perl;application/x-ruby;application/x-php;application/sql;application/yaml;application/x-powershell;application/x-bat;text/x-java-properties;

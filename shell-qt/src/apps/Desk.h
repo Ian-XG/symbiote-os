@@ -38,6 +38,8 @@ public:
     /** Opens an encrypted drive and mounts what is in it; `locked` when not. */
     Q_INVOKABLE void unlock(const QString &device, const QString &passphrase, bool look = false);
     /** Closed, and not turned off: it is a part of this computer. */
+    /** Of a kind that runs, rather than is looked at. */
+    static bool program(const QString &mime);
     Q_INVOKABLE void unmount(const QString &device);
     /** The same as the last thing a window does: it goes on without it. */
     Q_INVOKABLE void letGo(const QString &device);

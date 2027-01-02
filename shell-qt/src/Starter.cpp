@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMimeDatabase>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -90,6 +91,8 @@ bool Starter::App(const QString &name, const QStringList &args)
 bool Starter::With(const QString &file, const QStringList &paths)
 {
     if (!installed(file) || !files(paths)) return false;
+    for (const QString &p : paths)
+        if (Desk::program(QMimeDatabase().mimeTypeForFile(p).name())) return false;     // some open a program by running it
     desk()->openWith(file, paths);
     return true;
 }

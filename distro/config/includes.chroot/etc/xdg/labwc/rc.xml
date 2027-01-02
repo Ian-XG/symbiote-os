@@ -224,6 +224,13 @@
          the Iconify/Maximize/Close contexts. Overriding them with a single
          Root binding left the buttons drawn but dead to the click. -->
     <default />
+    <!-- The bare background is only seen before the desktop is on it, and the
+         menu labwc has there has "Exit" in it, which ends the session. -->
+    <context name="Root">
+      <mousebind button="Left" action="Press" />
+      <mousebind button="Right" action="Press" />
+      <mousebind button="Middle" action="Press" />
+    </context>
   </mouse>
 
 </labwc_config>

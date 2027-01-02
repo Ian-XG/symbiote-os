@@ -1,5 +1,6 @@
 // What the desktop starts for the apps that may not start anything themselves.
 #include "../src/Starter.h"
+#include "../src/apps/Desk.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -53,6 +54,8 @@ int main(int argc, char **argv)
     CHECK(Starter::page("https://example.org/a?b=c#d") && Starter::page("http://example.org") && Starter::page("mailto:a@example.org"));
     CHECK(!Starter::page("file:///etc/passwd") && !Starter::page("javascript:alert(1)") && !Starter::page("https:///x") && !Starter::page("--help") && !Starter::page("") && !Starter::page("smb://x/"));
 
+    CHECK(Desk::program("application/x-java-archive") && Desk::program("application/java-archive") && Desk::program("application/x-executable") && Desk::program("application/x-desktop"));
+    CHECK(!Desk::program("application/pdf") && !Desk::program("application/x-shellscript") && !Desk::program("text/plain"));
     CHECK(!Starter::held());
     printf("%d checks, %d failed\n", count, bad);
     return bad ? 1 : 0;

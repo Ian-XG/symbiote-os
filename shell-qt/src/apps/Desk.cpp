@@ -393,6 +393,13 @@ QStringList Desk::toPaths(const QList<QUrl> &urls) const
 
 // ── opening ────────────────────────────────────────────────────
 
+bool Desk::program(const QString &mime)
+{
+    return mime.contains(QLatin1String("executable")) || mime.contains(QLatin1String("sharedlib"))
+        || mime == QLatin1String("application/x-desktop") || mime.contains(QLatin1String("java-archive")) || mime.contains(QLatin1String("dosexec"))
+        || mime.contains(QLatin1String("msdownload")) || mime.contains(QLatin1String("appimage"));
+}
+
 void Desk::open(const QString &path)
 {
     const QFileInfo f(path);
@@ -423,9 +430,7 @@ void Desk::open(const QString &path)
         return openDisc(path);
     /* Double-clicking does not run anything. A download that is a program looks
        like any other file, and one press should not be all it takes. */
-    if (mime.contains(QLatin1String("executable")) || mime.contains(QLatin1String("sharedlib"))
-        || mime == QLatin1String("application/x-desktop") || mime.contains(QLatin1String("dosexec"))
-        || mime.contains(QLatin1String("msdownload")) || mime.contains(QLatin1String("appimage"))) {
+    if (program(mime)) {
         emit trouble(QStringLiteral("This is a program, and is not run from here. Open a terminal to run it"));
         return;
     }
