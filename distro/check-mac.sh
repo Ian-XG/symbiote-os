@@ -84,6 +84,7 @@ read)
 			mount -t hfsplus -o ro,loop "/tmp/$n.img" /tmp/raw || { echo "no hfsplus in this kernel: not tried"; continue; }
 			bindfs -r --force-user=somebody --force-group=somebody --perms=u+rD /tmp/raw "$at" ;;
 		locked)
+			set +e
 			fsapfsinfo "/tmp/$n.img" | grep "Name\|locked"
 			for i in 1 2; do as timeout 30 fsapfsmount -f $i "/tmp/$n.img" "$at" < /dev/null; echo "volume $i said $?"; timeout 5 ls "$at" || true; umount -l "$at" || true; done
 			for p in "" "wrong"; do
