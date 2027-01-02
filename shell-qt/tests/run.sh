@@ -43,7 +43,8 @@ want playing "Playing" "Playing"
 want modes "Modes" "Modes"
 want starter "Starter apps/Desk apps/Folder" "Starter apps/Desk apps/Folder apps/FileJob"
 want elsewhere "apps/Elsewhere" "apps/Elsewhere"
-names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes starter elsewhere"
+want looks "" ""
+names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes starter elsewhere looks"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"

@@ -52,6 +52,13 @@ AppWindow {
     }
     property real keep: 0
     property var arrivals: []        // to be selected once they are there
+    /** Where a small picture of what is in it comes from; "" for what has none. */
+    function face(glyph, name, when, path) {
+        const rest = when + "/" + encodeURIComponent(path || "")
+        if (glyph === "picture") return "image://thumb/" + rest
+        if (glyph === "film" || glyph === "music") return "image://look/" + glyph + "/" + rest
+        return /\.pdf$/i.test(name || "") && glyph === "doc" ? "image://look/pdf/" + rest : ""
+    }
     function arrive() {
         if (!arrivals.length) return
         folder.selectPaths(arrivals)
@@ -766,14 +773,21 @@ AppWindow {
                     opacity: cell.faded ? 0.45 : 1
                     Image {
                         id: thumb
-                        readonly property bool wanted: cell.glyph === "picture"
+                        readonly property bool wanted: source != ""
                         anchors.centerIn: parent
                         asynchronous: true
-                        source: wanted ? "image://thumb/" + cell.when + "/" + encodeURIComponent(cell.path) : ""
+                        source: win.face(cell.glyph, cell.name, cell.when, cell.path)
                         sourceSize: Qt.size(76 * Screen.devicePixelRatio, 52 * Screen.devicePixelRatio)
                         width: implicitWidth / Screen.devicePixelRatio; height: implicitHeight / Screen.devicePixelRatio
                         visible: wanted && status === Image.Ready && implicitWidth > 1
                         Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.line }
+                    }
+                    Rectangle {     // a film, and not a picture of one
+                        visible: thumb.visible && cell.glyph === "film"
+                        anchors.centerIn: parent
+                        width: 20; height: 20; radius: 10
+                        color: Theme.paper
+                        GlyphIcon { anchors.centerIn: parent; width: 11; height: 11; glyph: "play"; stroke: Theme.accent }
                     }
                     GlyphIcon { anchors.centerIn: parent; visible: !thumb.visible; width: 44; height: 44; glyph: cell.glyph; stroke: Theme.accent }
                 }
@@ -1107,7 +1121,7 @@ AppWindow {
         function begin() { if (folder.selectedCount !== 1) return; Host.photograph(win); fill(); visible = true }
         function fill() {
             it = folder.at(folder.rowOf(folder.selected()[0] || ""))
-            text = it.dir || it.glyph === "picture" ? "" : Desk.peek(it.path || "")
+            text = it.dir || win.face(it.glyph, it.name, 0, it.path) ? "" : Desk.peek(it.path || "")
         }
         Rectangle { anchors.fill: parent; color: Theme.veil; MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: look.visible = false
                     onWheel: function (e) { e.accepted = true } } }
@@ -1122,7 +1136,7 @@ AppWindow {
                 anchors { fill: parent; margins: 18; bottomMargin: 50 }
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
-                source: look.visible && look.it.glyph === "picture" ? "image://thumb/" + look.it.when + "/" + encodeURIComponent(look.it.path) : ""
+                source: look.visible && look.it.path && !look.it.dir ? win.face(look.it.glyph, look.it.name, look.it.when, look.it.path) : ""
                 sourceSize: Qt.size(1200, 900)
             }
             Text {
@@ -1136,7 +1150,7 @@ AppWindow {
                 font.family: "JetBrains Mono"; font.pixelSize: Theme.sizeXs
             }
             GlyphIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: -20; width: 99; height: 99
-                        visible: look.text === "" && look.it.glyph !== "picture"; glyph: look.it.glyph || "doc" }
+                        visible: look.text === "" && look.it.glyph !== "picture" && big.implicitWidth <= 1; glyph: look.it.glyph || "doc" }
             Text {
                 anchors { left: parent.left; right: bigOpen.left; bottom: parent.bottom; margins: 18; bottomMargin: 20 }
                 elide: Text.ElideMiddle

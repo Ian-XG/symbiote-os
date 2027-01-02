@@ -1,0 +1,40 @@
+#!/bin/bash
+# A small picture of what is in a film, a song or a PDF, written out as PNG:
+#
+#   symbiote-look film|music|pdf FILE WIDTH HEIGHT
+#
+# Files asks for these by itself, only because a folder was opened, and what
+# reads such files has been wrong before. So it is done where there is nothing
+# but the one file: no home, no network, no bus, nothing that can be written.
+# Where that cannot be had there is no picture either.
+kind=$1 file=$2 wide=$3 high=$4
+[[ -f $file && $wide =~ ^[1-9][0-9]{0,3}$ && $high =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
+shell=${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}
+
+apart=(bwrap --unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL
+	--setenv PATH /usr/bin --setenv LC_ALL C.UTF-8 --setenv HOME /tmp
+	--ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64
+	--dir /etc --dev /dev --proc /proc --tmpfs /tmp --chdir /tmp)
+for it in /etc/ld.so.cache /etc/alternatives /etc/fonts /var/cache/fontconfig "${shell%/*}"; do
+	[ ! -e "$it" ] || apart+=(--ro-bind "$it" "$it")
+done
+exec 2>/dev/null </dev/null
+ulimit -t 15 -v 4000000 -c 0
+
+frame() {	# [-ss SECONDS]
+	"${apart[@]}" --ro-bind "$file" /tmp/it -- timeout 12 ffmpeg -v quiet -nostdin -threads 1 \
+		-protocol_whitelist file -noaccurate_seek "$@" -i /tmp/it -map 0:v:0 -frames:v 1 \
+		-vf "scale='min($wide,iw*sar)':'min($high,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+		-threads 1 -c:v png -f image2pipe -
+}
+
+case $kind in
+	music) frame ;;
+	film)
+		# The first moment of many is black. One that is shorter has no other.
+		out=$(frame -ss 5 | base64 -w0)
+		if [ -n "$out" ]; then base64 -d <<<"$out"; else frame; fi
+		;;
+	pdf) "${apart[@]}" --ro-bind "$file" /tmp/it -- timeout 12 "$shell" --look /tmp/it "$wide" "$high" ;;
+	*) exit 2 ;;
+esac

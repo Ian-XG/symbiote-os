@@ -45,6 +45,7 @@
 #include "Leaving.h"
 #include "Reminder.h"
 #include "daily/Bell.h"
+#include "daily/Reader.h"
 #include "daily/Ringer.h"
 #include "PowerActions.h"
 #include "PixelIcons.h"
@@ -96,6 +97,11 @@ static qreal chooseScale(const QScreen *screen)
 
 int main(int argc, char *argv[])
 {
+    if (argc == 5 && !qstrcmp(argv[1], "--look")) {
+        QCoreApplication app(argc, argv);
+        return pdfLook(QString::fromLocal8Bit(argv[2]), QSize(atoi(argv[3]), atoi(argv[4])));
+    }
+
     // Wayland first: the session runs under labwc with no X server behind it.
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "wayland;xcb");

@@ -39,6 +39,7 @@
 #include "../Printers.h"
 #include "Sums.h"
 #include "Tasks.h"
+#include "Looks.h"
 #include "Thumbs.h"
 
 #include <QImageReader>
@@ -295,6 +296,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     engine.addImageProvider(QStringLiteral("px"), new PixelProvider);
     engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
+    engine.addImageProvider(QStringLiteral("look"), new LookProvider);
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("Store"), &store);
     ctx->setContextProperty(QStringLiteral("Apps"), &none);

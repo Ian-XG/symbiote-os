@@ -34,6 +34,18 @@ static std::unique_ptr<Pdf::Document> newDocument()
     return std::unique_ptr<Pdf::Document>(make ? make() : nullptr);
 }
 
+int pdfLook(const QString &path, const QSize &box)
+{
+    const auto doc = newDocument();
+    if (!doc || !doc->open(path, {}).isEmpty() || doc->pages() < 1) return 1;
+    const QSizeF page = doc->size(0);
+    if (page.width() < 1 || page.height() < 1) return 1;
+    const double scale = qMin(box.width() / page.width(), box.height() / page.height());
+    const QImage im = doc->draw(0, scale, {});
+    QFile out;
+    return !im.isNull() && out.open(stdout, QIODevice::WriteOnly) && im.save(&out, "PNG") ? 0 : 1;
+}
+
 /* The thread that draws. What is asked for last is done first, for that is what
  * is being looked at; searching waits until nothing is to be drawn. */
 class PdfWork : public QThread

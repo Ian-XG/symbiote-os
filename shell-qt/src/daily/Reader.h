@@ -26,6 +26,9 @@
  * Every change is made to both. */
 class PdfWork;
 
+/** The first page of a PDF, no larger than that, to the standard output: for symbiote-look. */
+int pdfLook(const QString &path, const QSize &box);
+
 class Reader : public QObject
 {
     Q_OBJECT
