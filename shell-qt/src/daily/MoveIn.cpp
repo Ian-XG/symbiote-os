@@ -1,4 +1,5 @@
 #include "MoveIn.h"
+#include "Plist.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -15,20 +16,29 @@
 
 // ── whose ──────────────────────────────────────────────────────
 
+bool MoveIn::isMac(const QString &folder)
+{
+    return QFileInfo(folder + s("/Library")).isDir() && !QFileInfo(folder + s("/AppData")).isDir();
+}
+
 static bool person(const QString &folder)
 {
-    return QFileInfo(folder + s("/AppData")).isDir() || QFileInfo(folder + s("/NTUSER.DAT")).exists();
+    return MoveIn::isMac(folder) || QFileInfo(folder + s("/AppData")).isDir() || QFileInfo(folder + s("/NTUSER.DAT")).exists();
 }
 
 QStringList MoveIn::peopleIn(const QString &place)
 {
     if (person(place))
         return {place};
-    QStringList out;
-    const QDir users(place + s("/Users"));
-    for (const QFileInfo &f : users.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks | QDir::Hidden)) {
+    QStringList out, tops{place + s("/Users")};
+    // A Mac has its system on one volume and its people on another, side by side.
+    for (const QFileInfo &f : QDir(place).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks))
+        if (place.contains(s("/symbiote-mac/"))) tops << f.filePath() + s("/Users");
+    for (const QString &top : std::as_const(tops))
+    for (const QFileInfo &f : QDir(top).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks | QDir::Hidden)) {
         const QString n = f.fileName().toLower();
-        if (n == s("public") || n == s("default") || n == s("default user") || n == s("all users") || n.startsWith(s("defaultuser")) || n == s("wdagutilityaccount"))
+        if (n == s("public") || n == s("default") || n == s("default user") || n == s("all users") || n.startsWith(s("defaultuser")) || n == s("wdagutilityaccount")
+            || n == s("shared") || n == s("guest") || n == s("deleted users"))
             continue;
         if (person(f.filePath()))
             out << f.filePath();
@@ -47,10 +57,10 @@ const Kind KINDS[] = {
     {"documents", "Documents", "doc", QStandardPaths::DocumentsLocation, "documents|documentos|dokumente|documenti|documenten"},
     {"pictures", "Pictures", "picture", QStandardPaths::PicturesLocation, "pictures|imágenes|images|bilder|imagens|immagini|afbeeldingen"},
     {"music", "Music", "music", QStandardPaths::MusicLocation, "music|música|musique|musik|musica|muziek"},
-    {"videos", "Videos", "film", QStandardPaths::MoviesLocation, "videos|vídeos|vidéos|video|video's"},
+    {"videos", "Videos", "film", QStandardPaths::MoviesLocation, "videos|movies|vídeos|vidéos|video|video's"},
     {"downloads", "Downloads", "download", QStandardPaths::DownloadLocation, "downloads|descargas|téléchargements|transferências|download"},
 };
-const char *const THEIRS = "appdata|application data|contacts|cookies|favorites|links|local settings|searches|3d objects|nethood|printhood|recent|sendto|start menu|templates|microsoftedgebackups|intelgraphicsprofiles|my documents|onedrivetemp";
+const char *const THEIRS = "library|applications|public|appdata|application data|contacts|cookies|favorites|links|local settings|searches|3d objects|nethood|printhood|recent|sendto|start menu|templates|microsoftedgebackups|intelgraphicsprofiles|my documents|onedrivetemp";
 
 /** Without the links: Windows keeps the old names of its folders as some. */
 QFileInfoList inside(const QString &folder, QDir::Filters what, bool links = false)
@@ -77,22 +87,39 @@ QList<MoveIn::Part> MoveIn::partsOf(const QString &folder)
     const auto take = [](Part &p, const QString &from) { for (const QFileInfo &f : inside(from, QDir::AllEntries | QDir::System, true)) p.from << f.filePath(); };
 
     QList<Part> others;
+    const bool mac = isMac(folder);
+    /** All of a cloud's folder: what it has of the known ones goes to them. */
+    const auto cloud = [&](const QString &from, Part &rest) {
+        for (const QFileInfo &g : inside(from, QDir::AllEntries | QDir::System, true)) {
+            const auto k = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const Kind &k) { return g.isDir() && among(k.names, g.fileName()); });
+            if (k == std::end(KINDS)) rest.from << g.filePath();
+            else if (!g.isSymLink()) take(out[k - std::begin(KINDS)], g.filePath());
+        }
+    };
+    if (mac) {
+        const QString clouds = folder + s("/Library/Mobile Documents/");
+        Part rest{s("icloud drive"), s("iCloud Drive"), s("globe"), home + s("/iCloud Drive"), {}, true};
+        cloud(clouds + s("com~apple~CloudDocs"), rest);
+        others << rest;
+        for (const char *app : {"Pages", "Numbers", "Keynote", "Preview", "TextEdit"}) {
+            const QString n = QLatin1String(app);
+            Part p{s("icloud ") + n.toLower(), n + s(", in iCloud"), s("globe"), home + s("/iCloud Drive/") + n, {}, true};
+            take(p, clouds + s("com~apple~") + n + s("/Documents"));
+            others << p;
+        }
+    }
     for (const QFileInfo &f : inside(folder, QDir::Dirs)) {
         const QString n = f.fileName();
         if (n.startsWith(QLatin1Char('.')) || among(THEIRS, n))
             continue;
-        const auto known = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const Kind &k) { return n.compare(QLatin1String(k.title), Qt::CaseInsensitive) == 0; });
+        const auto known = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const Kind &k) { return n.compare(QLatin1String(k.title), Qt::CaseInsensitive) == 0 || (mac && n == s("Movies") && k.to == QStandardPaths::MoviesLocation); });
         if (known != std::end(KINDS)) {
             take(out[known - std::begin(KINDS)], f.filePath());
             continue;
         }
         if (n == s("OneDrive") || n.startsWith(s("OneDrive - "))) {
             Part rest{n.toLower(), n, s("globe"), home + QLatin1Char('/') + n, {}, true};
-            for (const QFileInfo &g : inside(f.filePath(), QDir::AllEntries | QDir::System, true)) {
-                const auto k = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const Kind &k) { return g.isDir() && among(k.names, g.fileName()); });
-                if (k != std::end(KINDS)) take(out[k - std::begin(KINDS)], g.filePath());
-                else rest.from << g.filePath();
-            }
+            cloud(f.filePath(), rest);
             others << rest;
             continue;
         }
@@ -101,12 +128,45 @@ QList<MoveIn::Part> MoveIn::partsOf(const QString &folder)
         take(p, f.filePath());
         others << p;
     }
+    if (mac) {
+        // The library of Photos is a folder with the pictures as they were taken,
+        // and with many smaller ones of each. Only the first are worth bringing.
+        Part photos{s("photos"), s("Photos library"), s("picture"), out[2].to + s("/Photos library"), {}, true};
+        out[2].from.removeIf([&](const QString &p) {
+            if (!p.endsWith(s(".photoslibrary")) || !QFileInfo(p).isDir()) return false;
+            for (const char *in : {"/originals", "/Masters"}) take(photos, p + QLatin1String(in));
+            return true;
+        });
+        others.prepend(photos);
+    }
     out += others;
     out.removeIf([](const Part &p) { return p.from.isEmpty(); });
     return out;
 }
 
 // ── bookmarks ──────────────────────────────────────────────────
+
+QList<MoveIn::Mark> MoveIn::safari(const QByteArray &file)
+{
+    const std::function<QList<Mark>(const QVariantList &, int)> walk = [&](const QVariantList &in, int deep) {
+        QList<Mark> out;
+        for (const QVariant &v : in) {
+            if (deep > 100) break;
+            const QVariantMap o = v.toMap();
+            const QString kind = o[s("WebBookmarkType")].toString(), url = o[s("URLString")].toString();
+            if (kind == s("WebBookmarkTypeLeaf") && !url.isEmpty()) {
+                out << Mark{o[s("URIDictionary")].toMap()[s("title")].toString(), url, 0, {}};
+            } else if (kind == s("WebBookmarkTypeList")) {
+                const QString t = o[s("Title")].toString();
+                const Mark m{t == s("BookmarksBar") ? s("Bookmarks bar") : t == s("BookmarksMenu") ? s("Bookmarks menu") : t == s("com.apple.ReadingList") ? s("Reading list") : t, {}, 0,
+                             walk(o[s("Children")].toList(), deep + 1)};
+                if (!m.inside.isEmpty()) out << m;
+            }
+        }
+        return out;
+    };
+    return walk(readPlist(file).toMap()[s("Children")].toList(), 0);
+}
 
 /** Chrome and all that are made from it. */
 MoveIn::Mark MoveIn::chromium(const QJsonObject &o)
@@ -172,8 +232,16 @@ QList<MoveIn::Mark> MoveIn::marksOf(const QString &folder, QStringList *names)
     const std::pair<const char *, const char *> made[] = {
         {"Chrome", "Local/Google/Chrome/User Data"}, {"Edge", "Local/Microsoft/Edge/User Data"}, {"Brave", "Local/BraveSoftware/Brave-Browser/User Data"},
         {"Vivaldi", "Local/Vivaldi/User Data"}, {"Chromium", "Local/Chromium/User Data"}, {"Opera", "Roaming/Opera Software"}};
-    for (const auto &[name, where] : made) {
-        const QString top = folder + s("/AppData/") + QLatin1String(where);
+    const std::pair<const char *, const char *> macs[] = {
+        {"Chrome", "Google/Chrome"}, {"Edge", "Microsoft Edge"}, {"Brave", "BraveSoftware/Brave-Browser"}, {"Vivaldi", "Vivaldi"}, {"Chromium", "Chromium"},
+        {"Arc", "Arc/User Data"}, {"Opera", "com.operasoftware.Opera"}};
+    const bool mac = isMac(folder);
+    if (QFile f(folder + s("/Library/Safari/Bookmarks.plist")); mac && f.size() < (64 << 20) && f.open(QIODevice::ReadOnly)) add(s("Safari"), safari(f.readAll()));
+    QList<std::pair<const char *, const char *>> browsers;
+    if (mac) browsers.append({std::begin(macs), std::end(macs)}); else browsers.append({std::begin(made), std::end(made)});
+    const QString data = folder + (mac ? s("/Library/Application Support/") : s("/AppData/"));
+    for (const auto &[name, where] : std::as_const(browsers)) {
+        const QString top = data + QLatin1String(where);
         for (const QString &profile : QDir(top).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
             QFile f(top + QLatin1Char('/') + profile + s("/Bookmarks"));
             if (f.size() > (64 << 20) || !f.open(QIODevice::ReadOnly)) continue;
@@ -187,7 +255,7 @@ QList<MoveIn::Mark> MoveIn::marksOf(const QString &folder, QStringList *names)
             add(QLatin1String(name), in);
         }
     }
-    const QString top = folder + s("/AppData/Roaming/Mozilla/Firefox/Profiles");
+    const QString top = data + (mac ? s("Firefox/Profiles") : s("Roaming/Mozilla/Firefox/Profiles"));
     for (const QString &profile : QDir(top).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
         if (const QString f = top + QLatin1Char('/') + profile + s("/places.sqlite"); QFile::exists(f))
             add(s("Firefox"), firefox(f));
@@ -270,6 +338,7 @@ void MoveIn::look(const QStringList &places)
     m_pool.start([this, places, round, off] {
         QVariantList people;
         QList<std::pair<int, QList<Part>>> all;
+        QList<bool> macs;
         for (const QString &place : places)
             for (const QString &p : peopleIn(place)) {
                 if (*off) break;
@@ -280,13 +349,15 @@ void MoveIn::look(const QStringList &places)
                 for (const Part &a : parts)
                     rows << QVariantMap{{s("id"), a.id}, {s("t"), a.title}, {s("glyph"), a.glyph}, {s("to"), a.to}, {s("files"), -1}, {s("bytes"), 0}, {s("on"), a.on}};
                 all << std::pair(int(people.size()), parts);
-                people << QVariantMap{{s("name"), QFileInfo(p).fileName()}, {s("path"), p}, {s("place"), place}, {s("parts"), rows}, {s("marks"), marks}, {s("browsers"), names.join(s(", "))}};
+                macs << isMac(p);
+                people << QVariantMap{{s("name"), QFileInfo(p).fileName()}, {s("path"), p}, {s("place"), place}, {s("mac"), isMac(p)}, {s("parts"), rows}, {s("marks"), marks}, {s("browsers"), names.join(s(", "))}};
             }
         later([this, round, people] { if (round == m_round) { m_people = people; emit changed(); } });
         // How much there is takes longer: a folder after the other, as they are known.
         for (const auto &[who, parts] : all)
             for (int i = 0; i < parts.size() && !*off; ++i) {
                 FileJob j(FileJob::Copy, parts[i].from, parts[i].to, FileJob::Gather);
+                j.mac = macs.value(who);
                 j.weighing = off.get();
                 j.weigh();
                 if (*off) break;
@@ -328,6 +399,7 @@ void MoveIn::begin(const QString &folder, const QStringList &ids)
     emit changed();
     m_pool.start([this, folder, ids, off = m_stop, going = m_going] {
         QList<std::shared_ptr<FileJob>> jobs;
+        const bool mac = isMac(folder);
         QList<Part> parts = partsOf(folder);
         parts.removeIf([&](const Part &p) { return !ids.contains(p.id); });
         {
@@ -337,6 +409,7 @@ void MoveIn::begin(const QString &folder, const QStringList &ids)
         for (const Part &p : parts) {
             if (*off) break;
             auto j = std::make_shared<FileJob>(FileJob::Copy, p.from, p.to, FileJob::Gather);
+            j->mac = mac;
             { QMutexLocker l(&going->lock); going->job = j; }
             if (*off) j->stop = true;
             j->weigh();
@@ -376,14 +449,14 @@ void MoveIn::begin(const QString &folder, const QStringList &ids)
         if (ids.contains(s("bookmarks")) && !*off) {
             QStringList names;
             if (const QList<Mark> m = marksOf(folder, &names); count(m)) {
-                marks = put(s("Bookmarks from Windows.html"), page(m));
+                marks = put(mac ? s("Bookmarks from the Mac.html") : s("Bookmarks from Windows.html"), page(m));
                 if (marks.isEmpty()) { ++failed; errors << s("The bookmarks could not be written down"); }
             }
         }
         if (failed)
             list = put(s("What did not come.txt"), (s("These stayed where they were:\n\n") + errors.join(QLatin1Char('\n'))
                        + (failed > errors.size() ? s("\n\nand %1 more.").arg(failed - errors.size()) : QString()) + QLatin1Char('\n')).toUtf8());
-        const QVariantMap result{{s("files"), files}, {s("bytes"), bytes}, {s("same"), same}, {s("renamed"), renamed}, {s("online"), online},
+        const QVariantMap result{{s("files"), files}, {s("bytes"), bytes}, {s("same"), same}, {s("renamed"), renamed}, {s("online"), online}, {s("mac"), mac},
                                  {s("failed"), failed}, {s("marks"), marks}, {s("list"), list}, {s("stopped"), bool(*off)}};
         later([this, result] {
             m_busy = false;

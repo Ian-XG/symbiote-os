@@ -122,6 +122,53 @@ void Desk::watchDrives()
     m_poll.start(2000);
 }
 
+/* The disk of a Mac is opened by a program of ours, which puts each of its
+   volumes in a folder there. See symbiote-mac. */
+static QString macFolder(const QString &device)
+{
+    const QString base = qEnvironmentVariable("XDG_RUNTIME_DIR") + QStringLiteral("/symbiote-mac/") + QFileInfo(device).fileName();
+    const QStringList in = QDir(base).entryList(QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
+    return in.isEmpty() ? QString() : in.size() == 1 ? base + QLatin1Char('/') + in.first() : base;
+}
+
+bool Desk::isMac(const QString &device) const
+{
+    return std::any_of(m_drives.cbegin(), m_drives.cend(), [&](const QVariant &v) {
+        const QVariantMap d = v.toMap();
+        return d.value(QStringLiteral("device")) == device && d.value(QStringLiteral("fs")) == QLatin1String("apfs");
+    });
+}
+
+void Desk::openMac(const QString &device, const QString &secret)
+{
+    auto *p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [this, p, device](int code, QProcess::ExitStatus how) {
+        p->deleteLater();
+        const QString at = QString::fromUtf8(p->readAllStandardOutput()).trimmed();
+        if (how == QProcess::NormalExit && (code == 3 || code == 4)) {
+            emit locked(device, code == 4 ? QStringLiteral("That is not its password.") : QString());
+            return;
+        }
+        if (code != 0 || at.isEmpty()) {
+            emit trouble(QStringLiteral("Could not open the drive. ") + QString::fromUtf8(p->readAllStandardError()).trimmed().section(QLatin1Char('\n'), 0, 0));
+            emit notMounted(device);
+            return;
+        }
+        emit mounted(at);
+        lookForDrives();
+    });
+    connect(p, &QProcess::errorOccurred, this, [this, p, device](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart) return;
+        p->deleteLater();
+        emit trouble(QStringLiteral("Could not open the drive. What reads the disks of a Mac is not installed"));
+        emit notMounted(device);
+    });
+    p->start(QStringLiteral("symbiote-mac"), QStringList{QStringLiteral("open"), device} + (secret.isEmpty() ? QStringList() : QStringList{QStringLiteral("secret")}));
+    // Not among its arguments, where whoever looks at what is running could read it.
+    if (!secret.isEmpty()) p->write(secret.toUtf8() + '\n');
+    p->closeWriteChannel();
+}
+
 /* Two cheap looks at what the kernel says, and lsblk only when it says
    something else than last time. */
 void Desk::lookForDrives()
@@ -169,6 +216,8 @@ void Desk::lookForDrives()
                             if (at.isEmpty() && mp.startsWith('/'))
                                 at = mp;
                         }
+                        if (fs == "apfs")
+                            at = macFolder(o["path"].toString());
                         // A disc image somebody opened is in the list for as long as it is open.
                         if (ours || (type == "loop" && !at.startsWith("/media/") && !at.startsWith("/run/media/")))
                             continue;
@@ -204,17 +253,29 @@ static QString reason(const QByteArray &err, const QString &otherwise)
 
 void Desk::unmount(const QString &device)
 {
+    if (isMac(device)) {
+        run(QStringLiteral("symbiote-mac"), {QStringLiteral("close"), device}, [this](int, const QByteArray &, const QByteArray &) { lookForDrives(); });
+        return;
+    }
     run(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")},
         [this](int, const QByteArray &, const QByteArray &) { lookForDrives(); });
 }
 
 void Desk::letGo(const QString &device)
 {
+    if (isMac(device)) {
+        start(QStringLiteral("symbiote-mac"), {QStringLiteral("close"), device}, QStringLiteral("/"));
+        return;
+    }
     start(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")}, QStringLiteral("/"));
 }
 
 void Desk::mount(const QString &device, bool look)
 {
+    if (isMac(device)) {
+        openMac(device, {});
+        return;
+    }
     QStringList args{QStringLiteral("mount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")};
     if (look)
         args << QStringLiteral("-o") << QStringLiteral("ro");
@@ -244,6 +305,10 @@ static QString kernelName(const QString &device)
  * terminal or a file: this way it is never written down anywhere. */
 void Desk::unlock(const QString &device, const QString &passphrase, bool look)
 {
+    if (isMac(device)) {
+        openMac(device, passphrase);
+        return;
+    }
     const QString service = QStringLiteral("org.freedesktop.UDisks2");
     QDBusMessage m = QDBusMessage::createMethodCall(
         service, QStringLiteral("/org/freedesktop/UDisks2/block_devices/") + kernelName(device),
@@ -273,6 +338,17 @@ void Desk::unlock(const QString &device, const QString &passphrase, bool look)
 
 void Desk::eject(const QString &device)
 {
+    if (isMac(device)) {
+        run(QStringLiteral("symbiote-mac"), {QStringLiteral("close"), device}, [this, device](int code, const QByteArray &, const QByteArray &err) {
+            if (code != 0) {
+                emit trouble(QStringLiteral("Not ejected. ") + reason(err, {}));
+                return;
+            }
+            lookForDrives();
+            powerOff(device);
+        });
+        return;
+    }
     // Out of an encrypted one: it is locked again, and the drive is what is under it.
     const QString under = QDir(QStringLiteral("/sys/class/block/") + kernelName(device)
                                + QStringLiteral("/slaves")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).value(0);

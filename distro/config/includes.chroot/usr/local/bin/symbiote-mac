@@ -1,0 +1,84 @@
+#!/bin/bash
+# Open the disk of a Mac that is in APFS, only to read it, as who asks for it.
+#
+#   symbiote-mac open DEVICE [secret]    says the folder it is open in. With
+#                                        "secret", its password is the first
+#                                        line of what comes in.
+#   symbiote-mac close DEVICE
+#
+# A disk like that holds several volumes that share its room. The ones with
+# people's things are opened, each in a folder with its name; those the Mac
+# starts from, recovers with and swaps to are not.
+#
+# Ends with 3 if it is locked, and with 4 if that is not its password.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+what=${1:-} device=${2:-} secret=
+base=${XDG_RUNTIME_DIR:?}/symbiote-mac/$(basename -- "$device")
+[[ "$device" = /* && -e "$device" ]] || [ "$what" = close ] || { echo "There is no such disk" >&2; exit 1; }
+
+shut() {
+	local at
+	for at in "$base"/*/; do
+		[ -d "$at" ] || [ -L "${at%/}" ] || continue
+		fusermount3 -u -- "${at%/}" 2>/dev/null || { mountpoint -q -- "${at%/}" && fail=1; }
+		rmdir -- "${at%/}" 2>/dev/null
+	done
+	rmdir -- "$base" 2>/dev/null
+	return 0
+}
+
+case "$what" in
+close)
+	fail=
+	shut
+	[ -z "$fail" ] || { echo "Something is still using it. Close what has files open on it and try again" >&2; exit 1; }
+	exit 0 ;;
+open) ;;
+*) echo "symbiote-mac open|close DEVICE" >&2; exit 2 ;;
+esac
+
+[ "${3:-}" != secret ] || IFS= read -r secret || true
+if [ -r "$device" ]; then :; else echo "You are not allowed to read this disk" >&2; exit 1; fi
+
+# number, locked or not, name: of each volume
+list=$(fsapfsinfo "$device" 2>/dev/null | awk -F'\t+: ' '
+	/^\tName\t/ { if (n) print n "\t" l "\t" t; n++; l = 0; t = $2 }
+	/^\tIs locked/ { l = 1 }
+	END { if (n) print n "\t" l "\t" t }')
+[ -n "$list" ] || { echo "This disk cannot be read: it is damaged, or of a kind that only its Mac can open" >&2; exit 1; }
+
+umask 077
+mkdir -p "$base" || exit 1
+locked=0 opened=0 wrong=0
+while IFS=$'\t' read -r n shut_ name; do
+	case "$name" in Preboot|Recovery|VM|Update|xART|Hardware|iSCPreboot) continue ;; esac
+	if [ "$shut_" = 1 ] && [ -z "$secret" ]; then locked=1; continue; fi
+	name=${name//[\/[:cntrl:]]/ }
+	name=${name#"${name%%[!. ]*}"}
+	name=${name:0:80}
+	at=$base/${name:-Volume $n}
+	[ ! -d "$at" ] || at="$at $n"
+	mkdir -- "$at" || continue
+	with=()
+	if [ "$shut_" = 1 ]; then
+		# The key that a Mac gives for when its password is forgotten
+		if [[ "$secret" =~ ^([A-Z0-9]{4}-){5}[A-Z0-9]{4}$ ]]; then with=(-r "$secret"); else with=(-p "$secret"); fi
+	fi
+	if timeout 60 fsapfsmount -f "$n" "${with[@]}" "$device" "$at" >/dev/null 2>&1 </dev/null && timeout 10 mountpoint -q -- "$at"; then
+		opened=$((opened + 1)) last=$at
+	else
+		rmdir -- "$at" 2>/dev/null
+		[ "$shut_" = 0 ] || wrong=1
+	fi
+done <<< "$list"
+
+# All of it or nothing: with one volume closed, what somebody looks for is there.
+if [ "$locked" = 1 ] || [ "$wrong" = 1 ]; then
+	shut
+	[ "$wrong" = 0 ] || exit 4
+	exit 3
+fi
+[ "$opened" -gt 0 ] || { shut; echo "This disk cannot be read: it is damaged, or of a kind that only its Mac can open" >&2; exit 1; }
+if [ "$opened" = 1 ]; then echo "$last"; else echo "$base"; fi

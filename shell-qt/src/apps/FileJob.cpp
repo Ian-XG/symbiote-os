@@ -124,13 +124,38 @@ bool FileJob::residue(const QString &name)
     const QString n = name.toLower();
     return n == QLatin1String("desktop.ini") || n == QLatin1String("thumbs.db") || n == QLatin1String("ehthumbs.db")
            || n.startsWith(QLatin1String("~$")) || n.startsWith(QLatin1String("ntuser.")) || n.startsWith(QLatin1String("$recycle"))
-           || n == QLatin1String("system volume information");
+           || n == QLatin1String("system volume information") || n == QLatin1String(".ds_store") || n == QLatin1String(".localized") || n == QLatin1String("icon\r")
+           || n.startsWith(QLatin1String("._")) || n == QLatin1String(".fseventsd") || n.startsWith(QLatin1String(".spotlight-")) || n.startsWith(QLatin1String(".documentrevisions-"));
+}
+
+/** The same of iCloud: a small file that stands for it, or one that is as large
+ *  as it should be and holds nothing. The second can only be seen by reading. */
+static bool inCloud(const QString &path, const struct stat &st, bool sure)
+{
+    if (!S_ISREG(st.st_mode))
+        return false;
+    if (const QString n = path.section(QLatin1Char('/'), -1); n.startsWith(QLatin1Char('.')) && n.endsWith(QLatin1String(".icloud")))
+        return true;
+    if (!sure || st.st_size < 4096)
+        return false;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    for (int i = 0; i < 16; ++i) {
+        f.seek(st.st_size / 16 * i);
+        const QByteArray b = f.read(4096);
+        if (b.isEmpty() || b.count('\0') != b.size())
+            return false;
+    }
+    return true;
 }
 
 /** Its name and size are on the disk and what it holds is not: OneDrive keeps
  *  it and fetches it when asked. Read from here it would be all zeros. */
-static bool elsewhere(const QString &path, const struct stat &st)
+static bool elsewhere(const QString &path, const struct stat &st, bool mac, bool sure = false)
 {
+    if (mac)
+        return inCloud(path, st, sure);
     if (S_ISLNK(st.st_mode))
         return QFile::symLinkTarget(path).contains(QLatin1String("unsupported reparse"));
     return S_ISREG(st.st_mode) && st.st_size >= 4096 && st.st_blocks == 0;
@@ -204,7 +229,7 @@ void FileJob::measure(const QString &path, int depth)
     struct stat st;
     if (stop || (weighing && *weighing) || depth > DEEPEST || !look(path, &st))
         return;
-    if (policy == Gather && ((depth && residue(baseOf(path))) || S_ISLNK(st.st_mode) || elsewhere(path, st)))
+    if (policy == Gather && ((depth && residue(baseOf(path))) || S_ISLNK(st.st_mode) || elsewhere(path, st, mac)))
         return;
     ++items;
     if (S_ISREG(st.st_mode)) {
@@ -382,9 +407,9 @@ bool FileJob::copyTree(const QString &src, QString dst, bool replace, int depth)
         return false;
     }
     if (policy == Gather) {
-        if (elsewhere(src, st)) {
+        if (elsewhere(src, st, mac, true)) {
             ++online;
-            fail(src, QStringLiteral("it is only in OneDrive, and not on this disk"));
+            fail(src, mac ? QStringLiteral("it is only in iCloud, and not on this disk") : QStringLiteral("it is only in OneDrive, and not on this disk"));
             return false;
         }
         // Windows keeps the old names of its folders as links to the new ones.

@@ -2,7 +2,7 @@ import QtQuick
 import Symbiote
 import Symbiote.Parts as Parts
 
-/* What one had in Windows, brought here. See src/daily/MoveIn.h. */
+/* What one had in Windows or on a Mac, brought here. See src/daily/MoveIn.h. */
 AppWindow {
     id: win
     width: 760
@@ -14,6 +14,7 @@ AppWindow {
     property int who: 0
     readonly property var person: move.people[who] || null
     readonly property var parts: person ? person.parts.filter(function (p) { return p.files !== 0 }) : []
+    readonly property string system: person && person.mac ? "the Mac" : "Windows"
     /** What was changed from how it came: { id: bool } */
     property var choice: ({})
     function wanted(p) { return choice[p.id] !== undefined ? choice[p.id] : p.on }
@@ -36,7 +37,7 @@ AppWindow {
         id: move
         onFinished: {
             win.again = false
-            if (!win.active) Host.say(result.stopped ? "Moving in was stopped" : "Your things from Windows are here")
+            if (!win.active) Host.say(result.stopped ? "Moving in was stopped" : "Your things are here")
             if (win.leaving) win.close()
         }
     }
@@ -49,7 +50,10 @@ AppWindow {
     property var tried: []
     property string opening: ""
     readonly property var drives: Desk.drives.filter(function (d) { return d.device !== "" })
-    readonly property var shut: drives.filter(function (d) { return d.fs === "BitLocker" })
+    /** Macs that asked for a password. */
+    property var macs: []
+    readonly property var shut: drives.filter(function (d) { return d.fs === "BitLocker" || (d.path === "" && win.macs.indexOf(d.device) >= 0) })
+    readonly property bool shutMac: shut.length > 0 && shut[0].fs === "apfs"
     readonly property var places: Host.args.filter(function (a) { return a[0] === "/" })
                                   .concat(drives.filter(function (d) { return d.path !== "" }).map(function (d) { return d.path }))
     readonly property string key: places.join("\n")
@@ -57,7 +61,7 @@ AppWindow {
     function search() { if (!move.busy) move.look(places) }
     function settle() {
         if (move.busy || opening !== "") return
-        var d = drives.find(function (d) { return d.path === "" && d.fs === "ntfs" && d.bytes > 8e9 && win.tried.indexOf(d.device) < 0 })
+        var d = drives.find(function (d) { return d.path === "" && ["ntfs", "apfs", "hfsplus"].indexOf(d.fs) >= 0 && d.bytes > 8e9 && win.tried.indexOf(d.device) < 0 })
         if (!d) return
         tried = tried.concat([d.device])
         opening = d.device
@@ -72,14 +76,22 @@ AppWindow {
             Qt.callLater(win.settle)
         }
         function onNotMounted(device) { win.opening = ""; Qt.callLater(win.settle) }
-        function onLocked(device, why) { win.opening = ""; win.unlock(device, why) }
+        function onLocked(device, why) {
+            win.opening = ""
+            if (why !== "" || !win.drives.some(function (d) { return d.device === device && d.fs === "apfs" })) return win.unlock(device, why)
+            // Only looked at: whoever is here says when to open it.
+            if (win.macs.indexOf(device) < 0) win.macs = win.macs.concat([device])
+            Qt.callLater(win.settle)
+        }
         function onTrouble(why) { win.say(why) }
     }
     Component.onCompleted: { Desk.watchDrives(); Qt.callLater(settle) }
 
     function unlock(device, why) {
-        ask({ title: "This Windows is locked with BitLocker", field: "", secret: true,
-              text: (why ? why + " " : "") + "Type its password or its recovery key: 48 numbers with their dashes. It is at account.microsoft.com/devices/recoverykey",
+        var mac = drives.some(function (d) { return d.device === device && d.fs === "apfs" })
+        ask({ title: mac ? "This Mac is locked with FileVault" : "This Windows is locked with BitLocker", field: "", secret: true,
+              text: (why ? why + " " : "") + (mac ? (why ? "The disk inside a Mac with an Apple chip, or with the T2 chip of 2018, can only be opened by that Mac: copy from it to a drive there. " : "")
+                    + "Type the password you sign in with on it, or its recovery key: 24 letters and numbers with their dashes." : "Type its password or its recovery key: 48 numbers with their dashes. It is at account.microsoft.com/devices/recoverykey"),
               buttons: [{ t: "Open", a: "open", solid: true }],
               then: function (a, typed) { if (a && typed) { win.opening = device; Desk.unlock(device, typed.trim(), true) } } })
     }
@@ -127,12 +139,12 @@ AppWindow {
         GlyphIcon { anchors.horizontalCenter: parent.horizontalCenter; width: 44; height: 44; glyph: win.shut.length && !parent.looking ? "lock" : "transit" }
         Headline {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: parent.looking ? "Looking for your Windows…" : win.shut.length ? "There is a locked drive" : "No Windows here"
+            text: parent.looking ? "Looking for your things…" : win.shut.length ? "There is a locked drive" : "No Windows or Mac here"
         }
         Words {
             visible: !parent.looking
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: win.shut.length ? "Windows locks its disk by itself on many computers. With its key it can be opened here, only to read it."
+            text: win.shutMac ? "A Mac with FileVault locks its disk. With your password there it can be opened here, only to read it." : win.shut.length ? "Windows locks its disk by itself on many computers. With its key it can be opened here, only to read it."
                                   : "Plug in the disk it was on, or a drive with a copy of its Users folder, and it appears."
         }
         HudButton {
@@ -148,7 +160,7 @@ AppWindow {
         id: choosing
         visible: win.person !== null && !move.busy && !win.over
         anchors { fill: parent; topMargin: win.top + 6; leftMargin: 24; rightMargin: 24; bottomMargin: 16 }
-        Headline { id: big; anchors { left: parent.left; right: names.left; rightMargin: 12 } text: win.person ? win.person.name + "’s things, in Windows" : "" }
+        Headline { id: big; anchors { left: parent.left; right: names.left; rightMargin: 12 } text: win.person ? win.person.name + "’s things, in " + win.system : "" }
         HudDropdown {
             id: names
             visible: move.people.length > 1
@@ -161,7 +173,7 @@ AppWindow {
         Words {
             id: small
             anchors { left: parent.left; right: parent.right; top: big.bottom; topMargin: 6 }
-            text: "They are copied. Windows keeps its own, and nothing you have here is replaced."
+            text: "They are copied. " + (win.system === "Windows" ? "Windows" : "The Mac") + " keeps its own, and nothing you have here is replaced."
         }
         Flickable {
             id: flick
@@ -203,7 +215,7 @@ AppWindow {
                 color: !win.fits || move.passing ? Theme.accent : Theme.textMuted
                 text: !win.fits ? Desk.size(win.bytes) + " do not fit: there are " + Desk.size(win.room) + " free here. Leave something out."
                     : move.passing ? "This system runs from a stick and forgets when it is turned off. Install it first, and do this there."
-                    : (win.counted ? "" : "At least ") + Desk.size(win.bytes) + " of the " + Desk.size(win.room) + " free here. Passwords stay in Windows: export them from its browser."
+                    : (win.counted ? "" : "At least ") + Desk.size(win.bytes) + " of the " + Desk.size(win.room) + " free here. Passwords stay " + (win.system === "Windows" ? "in Windows: export them from its browser." : "on the Mac: export them from Safari or from your browser.")
             }
             HudButton {
                 id: go
@@ -263,8 +275,8 @@ AppWindow {
                 var t = [r.files || !r.same ? win.many(r.files, "file") + " came." : "Everything was here already."]
                 if (r.same && r.files) t.push(win.many(r.same, "file") + (r.same === 1 ? " was" : " were") + " here already.")
                 if (r.renamed) t.push(win.many(r.renamed, "file") + " had the name of another one here, and got a number.")
-                if (r.failed) t.push(win.many(r.failed, "file") + " did not come" + (r.online === r.failed ? ": OneDrive keeps them online, and not on that disk. Get them from onedrive.com."
-                                     : r.online ? ", " + win.number(r.online) + " of them because OneDrive keeps them online." : "."))
+                if (r.failed) t.push(win.many(r.failed, "file") + " did not come" + (r.online === r.failed ? (r.mac ? ": iCloud keeps them, and not that disk. Get them from icloud.com." : ": OneDrive keeps them online, and not on that disk. Get them from onedrive.com.")
+                                     : r.online ? ", " + win.number(r.online) + " of them because " + (r.mac ? "iCloud" : "OneDrive") + " keeps them online." : "."))
                 if (r.stopped) t.push("The next time it goes on from there.")
                 return t.join(" ")
             }
@@ -272,7 +284,7 @@ AppWindow {
         Words {
             visible: !!parent.r.marks
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: "The bookmarks are in “Bookmarks from Windows”, in Documents. In Firefox press Ctrl+Shift+O, then Import and Backup, Import Bookmarks from HTML."
+            text: "The bookmarks are in “Bookmarks from " + (move.result.mac ? "the Mac" : "Windows") + "”, in Documents. In Firefox press Ctrl+Shift+O, then Import and Backup, Import Bookmarks from HTML."
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter

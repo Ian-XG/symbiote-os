@@ -1,0 +1,6 @@
+# Let whoever may be the administrator here read the disk of a Mac.
+#
+# The kernel does not know APFS. What does is a program of the person's own, see
+# symbiote-mac, and it has to be able to read the disk. Only read, and only
+# volumes that say they are APFS.
+SUBSYSTEM=="block", ENV{ID_FS_TYPE}=="apfs", GROUP="sudo", MODE="0640"

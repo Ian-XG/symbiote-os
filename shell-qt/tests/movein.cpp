@@ -1,5 +1,6 @@
-// What somebody had in Windows, from a made-up one into a made-up home.
+// What somebody had in Windows and on a Mac, from a made-up one into a made-up home.
 #include "../src/daily/MoveIn.h"
+#include "../src/daily/Plist.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -147,6 +148,61 @@ int main(int argc, char **argv)
     m.look({ana});
     until([&] { return !m.looking(); });
     CHECK(m.property("people").toList().size() == 1);
+
+    // A Mac, with its system on one volume and its people on another.
+    const QByteArray marks = QByteArray::fromHex(
+        "62706c6973743030d60102030405060728291c2a2b584368696c6472656e555469746c655756657273696f6e5f100f576562426f6f6b6d61726b547970655464617461547768656ea4080b1e21d20204"
+        "090a57486973746f72795f1014576562426f6f6b6d61726b5479706550726f7879d30102040c1d1ca20d15d30e0f041013145d55524944696374696f6e6172795955524c537472696e67d11112557469"
+        "746c656e004100f1006f0073002000260020006400ed00610073002065e5672c5f101268747470733a2f2f612e6578616d706c652f5f1013576562426f6f6b6d61726b547970654c656166d301020416"
+        "1b1ca117d30e0f04181a14d111195f101478787878787878787878787878787878787878785f101268747470733a2f2f622e6578616d706c652f57526563657461735f1013576562426f6f6b6d61726b"
+        "547970654c6973745c426f6f6b6d61726b73426172d30102041f201ca05d426f6f6b6d61726b734d656e75d301020422271ca123d30e0f04242614d11125554c617465725f101268747470733a2f2f63"
+        "2e6578616d706c652f5f1015636f6d2e6170706c652e52656164696e674c69737450100343616263233ff800000000000000080015001e0024002c003e00430048004d0052005a00710078007b008200"
+        "90009a009d00a300c000d500eb00f200f400fb00fe0115012a013201480155015c015d016b01720174017b017e0184019901b101b201b401b80000000000000201000000000000002c00000000000000"
+        "0000000000000001c1");
+    const QString mac = d + "/symbiote-mac/sdz2", eva = mac + "/Macintosh HD - Data/Users/eva";
+    put(mac + "/Macintosh HD/System/x", "x");
+    for (const char *n : {"Shared", "Guest"}) put(mac + "/Macintosh HD - Data/Users/" + n + "/Library/x", "x");
+    put(eva + "/Library/Safari/Bookmarks.plist", marks);
+    put(eva + "/Library/Application Support/Google/Chrome/Default/Bookmarks", R"({"roots":{"bookmark_bar":{"type":"folder","children":[{"type":"url","name":"D","url":"https://d.example/"}]}}})");
+    put(eva + "/Library/Mobile Documents/com~apple~CloudDocs/Viaje/plan.txt", "plan");
+    put(eva + "/Library/Mobile Documents/com~apple~CloudDocs/Documents/nube.txt", "nube");
+    put(eva + "/Library/Mobile Documents/com~apple~CloudDocs/.lejos.pdf.icloud", "x");
+    put(eva + "/Library/Mobile Documents/com~apple~Pages/Documents/novela.pages", "PK");
+    put(eva + "/Documents/hola.txt", "hola");
+    put(eva + "/Documents/.DS_Store", "x");
+    put(eva + "/Documents/._hola.txt", "x");
+    put(eva + "/Documents/vacio.bin", QByteArray(9000, '\0'));
+    put(eva + "/Movies/peli.mov", "peli");
+    put(eva + "/Public/Drop Box/x", "x");
+    put(eva + "/Pictures/perro.png", "png");
+    put(eva + "/Pictures/Photos Library.photoslibrary/originals/A/A1.heic", "foto");
+    put(eva + "/Pictures/Photos Library.photoslibrary/resources/derivatives/A1.jpeg", "small");
+    m.look({mac});
+    until([&] { return !m.looking(); });
+    CHECK(m.property("people").toList().size() == 1);
+    const QVariantMap her = m.property("people").toList().value(0).toMap();
+    CHECK(her["name"] == "eva" && her["mac"] == true && her["marks"] == 4 && her["browsers"] == "Safari, Chrome");
+    CHECK(part(m, 0, "documents")["files"] == 3 && part(m, 0, "videos")["files"] == 1 && part(m, 0, "photos")["files"] == 1 && part(m, 0, "pictures")["files"] == 1);
+    CHECK(part(m, 0, "icloud drive")["files"] == 1 && part(m, 0, "icloud pages")["files"] == 1 && part(m, 0, "library").isEmpty() && part(m, 0, "public").isEmpty());
+    m.begin(eva, {"documents", "pictures", "photos", "videos", "icloud drive", "icloud pages", "bookmarks"});
+    until([&] { return !m.property("busy").toBool(); });
+    r = m.property("result").toMap();
+    CHECK(get(home + "/Documents/hola.txt") == "hola" && get(home + "/Documents/nube.txt") == "nube" && get(home + "/Videos/peli.mov") == "peli" && get(home + "/Pictures/perro.png") == "png");
+    CHECK(get(home + "/Pictures/Photos library/A/A1.heic") == "foto" && !QFile::exists(home + "/Pictures/Photos Library.photoslibrary"));
+    CHECK(get(home + "/iCloud Drive/Viaje/plan.txt") == "plan" && get(home + "/iCloud Drive/Pages/novela.pages") == "PK");
+    CHECK(!QFile::exists(home + "/Documents/.DS_Store") && !QFile::exists(home + "/Documents/._hola.txt") && !QFile::exists(home + "/Documents/vacio.bin"));
+    CHECK(r["mac"] == true && r["online"] == 2 && r["failed"] == 2 && get(r["list"].toString()).contains("vacio.bin: it is only in iCloud"));
+    const QByteArray safari = get(home + "/Documents/Bookmarks from the Mac.html");
+    CHECK(safari.contains(QByteArray("<A HREF=\"https://a.example/\">Años &amp; días 日本</A>")) && safari.contains("<H3>Recetas</H3>") && safari.contains("<H3>Reading list</H3>") && safari.contains("https://d.example/") && !safari.contains("History"));
+    // A list that is broken is nothing, or less: never a crash.
+    const QVariantMap list = readPlist(marks).toMap();
+    CHECK(list["Version"] == 3 && list["when"] == 1.5 && list["data"] == QByteArray("abc"));
+    for (int i = 0; i < 5000; ++i) {
+        QByteArray b = marks;
+        if (i % 5 == 0) b.truncate(i % b.size());
+        for (int k = 0; k < 4; ++k) if (!b.isEmpty()) b[(k % 2 ? b.size() - 1 - (i * 7 + k) % qMin<qsizetype>(60, b.size()) : (i * 7919 + k * 104729) % b.size())] = char(i * 31 + k * 57);
+        readPlist(b);
+    }
 
     std::printf("%d checks, %d failed\n", tried, bad);
     return bad ? 1 : 0;

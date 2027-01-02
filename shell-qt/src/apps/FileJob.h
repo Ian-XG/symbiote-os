@@ -29,7 +29,7 @@ class FileJob
 {
 public:
     enum Kind { Copy, Move, Erase, Trash, Restore, Empty };
-    /* Gather is for a folder that comes from Windows: folders of one name become
+    /* Gather is for a folder that comes from another system: folders of one name become
        one, what is here already and is the same is left, and what is not gets a
        name of its own, so that it can be stopped and begun again. */
     enum Policy { KeepBoth, Replace, Skip, Gather };
@@ -47,6 +47,9 @@ public:
     const Policy policy;
 
     std::atomic<bool> stop{false};
+    /** What is gathered is on the disk of a Mac, which is read through a program
+        that does not say how much room a file takes. */
+    bool mac = false;
     const std::atomic<bool> *weighing = nullptr;    // somebody else's: true is enough
     std::atomic<qint64> done{0}, total{0};
     std::atomic<int> items{0}, files{0};
@@ -63,7 +66,7 @@ public:
 
     static bool there(const QString &path);
     static QString freeName(const QString &path);
-    /** What Windows leaves in folders for itself: no one's file. */
+    /** What Windows and a Mac leave in folders for themselves: no one's file. */
     static bool residue(const QString &name);
     /** Rename unless something has that name. 0, or errno. */
     static int renameKeeping(const QString &from, const QString &to);

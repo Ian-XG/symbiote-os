@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Move in
-Comment=Bring your files and bookmarks from Windows
+Comment=Bring your files and bookmarks from Windows or a Mac
 Exec=symbiote-app movein
 Icon=system-file-manager
 Terminal=false

@@ -13,18 +13,18 @@
 #include <functional>
 #include <memory>
 
-/* What somebody had in Windows, brought into this home.
+/* What somebody had in Windows or on a Mac, brought into this home.
  *
  * It is looked for on the drives that are open: a folder Users, and in it the
- * people. From each of them their own folders, also when OneDrive has taken
- * them to itself, and the bookmarks of their browsers, which become one file
+ * people. From each of them their own folders, also when OneDrive or iCloud has
+ * taken them to itself, and the bookmarks of their browsers, which become one file
  * that any browser reads. Nothing over there is changed, and nothing that is
  * here is replaced: see FileJob's Gather. */
 class MoveIn : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool looking READ looking NOTIFY changed)
-    /** [{ name, path, place, parts: [{ id, t, glyph, to, files, bytes, on }], marks, browsers }]
+    /** [{ name, path, place, mac, parts: [{ id, t, glyph, to, files, bytes, on }], marks, browsers }]
      *  `files` is -1 until they have been counted. */
     Q_PROPERTY(QVariantList people MEMBER m_people NOTIFY changed)
     Q_PROPERTY(bool busy MEMBER m_busy NOTIFY changed)
@@ -51,6 +51,7 @@ public:
     Q_INVOKABLE void begin(const QString &person, const QStringList &ids);
     Q_INVOKABLE void stop();
 
+    static bool isMac(const QString &person);
     static QStringList peopleIn(const QString &place);
     static QList<Part> partsOf(const QString &person);
     /** One folder for each browser; `names` is which. */
@@ -66,6 +67,7 @@ private:
     void later(const std::function<void()> &what);
     static Mark chromium(const QJsonObject &node);
     static QList<Mark> firefox(const QString &file);
+    static QList<Mark> safari(const QByteArray &file);
 
     QThreadPool m_pool;
     QTimer m_tick;

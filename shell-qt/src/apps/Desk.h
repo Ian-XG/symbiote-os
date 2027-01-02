@@ -37,9 +37,9 @@ public:
     Q_INVOKABLE void mount(const QString &device, bool look = false);
     /** Opens an encrypted drive and mounts what is in it; `locked` when not. */
     Q_INVOKABLE void unlock(const QString &device, const QString &passphrase, bool look = false);
-    /** Closed, and not turned off: it is a part of this computer. */
     /** Of a kind that runs, rather than is looked at. */
     static bool program(const QString &mime);
+    /** Closed, and not turned off: it is a part of this computer. */
     Q_INVOKABLE void unmount(const QString &device);
     /** The same as the last thing a window does: it goes on without it. */
     Q_INVOKABLE void letGo(const QString &device);
@@ -110,6 +110,8 @@ private:
              const std::function<void(int, const QByteArray &, const QByteArray &)> &then);
     void start(const QString &program, const QStringList &args, const QString &in = {});
     void lookForDrives();
+    bool isMac(const QString &device) const;
+    void openMac(const QString &device, const QString &secret);
     void powerOff(const QString &device);
 
     QVariantList m_drives;

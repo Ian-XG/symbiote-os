@@ -62,9 +62,10 @@ gvfs-fuse
 exfatprogs
 ntfs-3g
 dosfstools
-# Reading an APFS disk is not possible on Debian at all;
-# HFS+ at least is. hfsutils and hfsprogs are gone from trixie — checked
-# against the archive rather than assumed, after hfsutils failed the build.
+# Disks of a Mac: the kernel reads HFS+, and this reads APFS, also one that is
+# locked with a password. See symbiote-mac. hfsutils and hfsprogs are gone from
+# trixie, checked against the archive.
+libfsapfs-utils
 hfsplus
 
 # The installer. Calamares partitions disks, sets up LUKS and writes a

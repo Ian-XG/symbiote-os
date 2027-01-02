@@ -64,7 +64,8 @@ read)
 	chmod -R a+r disks
 	fsapfsmount -h | head -50
 	fshfsmount -h | head -40
-	cp distro/check-mac.sh /tmp/it; chmod a+rx /tmp/it
+	bad=0
+	set +e
 	for f in disks/*.dmg; do
 		n=$(basename "$f" .dmg)
 		echo "== $n"
@@ -79,25 +80,22 @@ read)
 		case $n in
 		hfsplus)
 			# Its tool cannot mount anything in Debian: the kernel reads it, and
-			# bindfs makes what is in it that of who is sitting here.
-			mkdir -p /tmp/raw
-			mount -t hfsplus -o ro,loop "/tmp/$n.img" /tmp/raw || { echo "no hfsplus in this kernel: not tried"; continue; }
-			bindfs -r --force-user=somebody --force-group=somebody --perms=u+rD /tmp/raw "$at" ;;
-		locked)
-			set +e
-			fsapfsinfo "/tmp/$n.img" | grep "Name\|locked"
-			for i in 1 2; do as timeout 30 fsapfsmount -f $i "/tmp/$n.img" "$at" < /dev/null; echo "volume $i said $?"; timeout 5 ls "$at" || true; umount -l "$at" || true; done
-			for p in "" "wrong"; do
-				echo "-- with the password '$p'"
-				timeout -k 2 20 setpriv --reuid=somebody --regid=somebody --init-groups fsapfsmount -v -f all ${p:+-p "$p"} "/tmp/$n.img" "$at" < /dev/null > /tmp/said 2>&1 &
-				sleep 6
-				timeout 5 ls -la "$at" || true; timeout 5 ls -la "$at"/* || true
-				wait || true; head -c 1500 /tmp/said; umount -l "$at" || true
-			done
-			as timeout 30 fsapfsmount -f 2 -p "correct horse" "/tmp/$n.img" "$at" ;;
-		*) as fsapfsmount "/tmp/$n.img" "$at" ;;
+			# not that of the machines this runs on.
+			continue ;;
 		esac
-		as timeout 60 bash -c 'ls -la "$0"; r=$(find "$0" -maxdepth 2 -name sums | head -1); [ -n "$r" ] && cd "${r%/*}" && pwd && ls -ln Users/ana && md5sum -c sums && readlink "Users/ana/Pictures/a link"' "$at" || echo "FAILED $n"
+		open() { as env XDG_RUNTIME_DIR="$at" bash distro/config/includes.chroot/usr/local/bin/symbiote-mac open "/tmp/$n.img" "$@"; }
+		if [ "$n" = locked ]; then
+			open < /dev/null; [ $? = 3 ] || { echo "FAILED: it has to ask for a password"; bad=1; }
+			open secret <<< wrong; [ $? = 4 ] || { echo "FAILED: a wrong password"; bad=1; }
+			[ -z "$(ls "$at/symbiote-mac")" ] || { echo "FAILED: something stayed"; bad=1; }
+			where=$(open secret <<< "correct horse")
+		else
+			where=$(open < /dev/null)
+		fi
+		echo "open in $where"
+		as timeout 60 bash -c 'ls -la "$0"; r=$(find "$0" -maxdepth 2 -name sums | head -1); [ -n "$r" ] && cd "${r%/*}" && pwd && ls -ln Users/ana && md5sum -c sums && readlink "Users/ana/Pictures/a link"' "$where" || { echo "FAILED $n"; bad=1; }
+		as env XDG_RUNTIME_DIR="$at" bash distro/config/includes.chroot/usr/local/bin/symbiote-mac close "/tmp/$n.img"
+		[ ! -d "$at/symbiote-mac/$n.img" ] || { echo "FAILED: it does not close"; bad=1; }
 	done
-	;;
+	exit $bad ;;
 esac
