@@ -73,5 +73,9 @@ private:
     QVariantList m_list;
     QStringList m_saved;
     Trip *m_trip = nullptr;         // one at a time
+    /* Who one said one was to see which folders there are, so that it is not
+       asked again to open one. Tried once, and forgotten in two minutes. */
+    struct { QString host, user, domain, password; bool keep = false; } m_said;
+    QTimer m_forget;
     QTimer m_soon, m_turn;
 };

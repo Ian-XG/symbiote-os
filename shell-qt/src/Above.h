@@ -64,6 +64,7 @@ private:
     void refresh();
     void tick();
     void press();
+    bool light();
     void pump();
     void drop();
 
@@ -83,5 +84,6 @@ private:
     bool m_over = false, m_ready = false, m_dark = false;
     QString m_family = QStringLiteral("Inter"), m_lit;
     QTimer m_clock;
+    QElapsedTimer m_pressed;
     friend struct AboveEvents;
 };

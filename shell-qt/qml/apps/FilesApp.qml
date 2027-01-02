@@ -9,7 +9,7 @@ AppWindow {
     width: 980
     height: 620
     minimumWidth: 560
-    title: trash ? "Trash" : folder.path === Desk.home ? "Home" : far && folder.path === far.path ? far.t : Desk.nameOf(folder.path) || "Computer"
+    title: trash ? "Trash" : folder.path === Desk.home ? "Home" : root && folder.path === root.path ? root.t : Desk.nameOf(folder.path) || "Computer"
     extra: look.visible || letIn.visible
 
     readonly property bool trash: folder.path === "trash:"
@@ -21,6 +21,17 @@ AppWindow {
         for (var i = 0; i < l.length; i++)
             if (l[i].path && (folder.path === l[i].path || folder.path.indexOf(l[i].path + "/") === 0)) return l[i]
         return null
+    }
+    /** That, or the stick this is in: where its path begins, for a person. */
+    readonly property var root: {
+        if (far) return far
+        var l = Desk.drives, best = null
+        for (var i = 0; i < l.length; i++) {
+            var p = l[i].path
+            if (!p || p === "/" || Desk.home.indexOf(p + "/") === 0) continue
+            if ((folder.path === p || folder.path.indexOf(p + "/") === 0) && (!best || p.length > best.path.length)) best = l[i]
+        }
+        return best
     }
     property bool grid: Desk.recall("files/grid", false)
     onGridChanged: Desk.remember("files/grid", grid)
@@ -85,12 +96,16 @@ AppWindow {
         function onStateChanged() { if (!folder.loading && !folder.count) Qt.callLater(win.follow) }
     }
     function follow() {
+        if (folder.loading || folder.count || trash || !folder.path || Desk.isFolder(folder.path)) return
+        win.leave()
+    }
+    /** Out of a place that is no more, to the nearest one that is. */
+    function leave() {
         var gone = folder.path
-        if (folder.loading || folder.count || trash || !gone || Desk.isFolder(gone)) return
         var p = gone
         while (p !== "/" && !Desk.isFolder(p)) p = Desk.parentOf(p)
         // Where drives are put there is nothing else to see.
-        settle(p === "/" || /^\/(run\/)?media(\/|$)/.test(p) || /\/gvfs$/.test(p) ? Desk.home : p)
+        settle(p === gone || p === "/" || /^\/(run\/)?media(\/|$)/.test(p) || /\/gvfs$/.test(p) ? Desk.home : p)
         back = back.filter(function (b) { return b !== gone })
         say("“" + Desk.nameOf(gone).replace(/^[a-z-]+:.*$/, "What was open") + "” is no longer there")
     }
@@ -109,8 +124,8 @@ AppWindow {
         settle(p)
     }
     function up() {
-        // Above a phone or a server there is only the place where they are put.
-        if (trash || folder.path === "/" || (far && folder.path === far.path)) return
+        // Above a stick, a phone or a server there is only the place where they are put.
+        if (trash || folder.path === "/" || (root && folder.path === root.path)) return
         var from = folder.path
         go(Desk.parentOf(from))
         arrivals = [from]
@@ -133,7 +148,8 @@ AppWindow {
         var h = grid ? cells.cellHeight : 30
         var y = (grid ? Math.floor(row / Math.max(1, Math.floor(cells.width / cells.cellWidth))) : row) * h + view.originY
         if (y < view.contentY + view.topMargin) view.contentY = y - view.topMargin
-        else if (y + h > view.contentY + view.height - 46) view.contentY = y + h - view.height + 46
+        // The list is only as tall as what is in it; this is as tall as it can be.
+        else if (y + h > view.contentY + view.parent.height - 46) view.contentY = y + h - view.parent.height + 46
     }
 
     // ── doing things ───────────────────────────────────────────
@@ -242,7 +258,11 @@ AppWindow {
     Connections {
         target: Elsewhere
         function onOpened(path) { win.go(path) }
-        function onClosed(path) { if (folder.path.indexOf(path) === 0) win.follow() }
+        function onClosed(path) {
+            win.back = win.back.filter(function (b) { return b.indexOf(path) !== 0 })
+            win.ahead = win.ahead.filter(function (b) { return b.indexOf(path) !== 0 })
+            if (folder.path === path || folder.path.indexOf(path + "/") === 0) { win.settle(Desk.home); win.say("It is no longer connected") }
+        }
         function onFailed(why) { letIn.shut(); win.say(why) }
         function onAsked(what) { letIn.ask(what) }
         // A computer that was not seen before, or that is not the one it was.
@@ -814,7 +834,7 @@ AppWindow {
                 id: ways
                 ToolButton { glyph: "left"; tip: "Back"; enabled: win.back.length > 0 || win.searching; onClicked: win.goBack() }
                 ToolButton { glyph: "right"; tip: "Forward"; enabled: win.ahead.length > 0; onClicked: win.goAhead() }
-                ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/" && !(win.far && folder.path === win.far.path); onClicked: win.up() }
+                ToolButton { glyph: "up"; tip: "Up"; enabled: !win.trash && folder.path !== "/" && !(win.root && folder.path === win.root.path); onClicked: win.up() }
             }
 
             // Where this is; each part goes there, and the empty end is to type in.
@@ -829,9 +849,9 @@ AppWindow {
                 readonly property var parts: {
                     if (win.trash) return [{ t: "Trash", p: "trash:" }]
                     var out = [], p = folder.path
-                    if (win.far) {
-                        var d = win.far.path
-                        out.push({ t: win.far.t, p: d })
+                    if (win.root) {
+                        var d = win.root.path
+                        out.push({ t: win.root.t, p: d })
                         p.slice(d.length).split("/").forEach(function (s) { if (s) { d += "/" + s; out.push({ t: s, p: d }) } })
                         return out
                     }

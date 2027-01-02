@@ -98,6 +98,9 @@ Elsewhere::Elsewhere(QObject *parent) : QObject(parent)
     m_soon.setSingleShot(true);
     m_soon.setInterval(60);
     connect(&m_soon, &QTimer::timeout, this, &Elsewhere::look);
+    m_forget.setSingleShot(true);
+    m_forget.setInterval(120000);
+    connect(&m_forget, &QTimer::timeout, this, [this] { m_said = {}; });
     look();
     // Asking for the first time starts five services: after the window is there.
     QTimer::singleShot(350, this, &Elsewhere::start);
@@ -210,6 +213,12 @@ Elsewhere::Trip *Elsewhere::begin(const QString &uri, const QString &id)
         if (!t->me) return g_mount_operation_reply(op, G_MOUNT_OPERATION_ABORTED);
         // Or GLib answers by itself, as soon as it is idle, that nobody is here.
         g_signal_stop_emission_by_name(op, "ask-password");
+        if (!t->asked && !t->me->m_said.host.isEmpty() && t->me->m_said.host == QUrl(t->uri).host()) {
+            const auto was = std::exchange(t->me->m_said, {});
+            ++t->asked;
+            t->nobody = f & G_ASK_PASSWORD_ANONYMOUS_SUPPORTED;
+            return t->me->answer(was.user, was.domain, was.password, was.keep);
+        }
         t->nobody = f & G_ASK_PASSWORD_ANONYMOUS_SUPPORTED;
         Q_EMIT t->me->asked({{s("host"), QUrl(t->uri).host()}, {s("user"), t->user.isEmpty() ? text(user) : t->user}, {s("domain"), text(domain)}, {s("needsUser"), bool(f & G_ASK_PASSWORD_NEED_USERNAME)},
                              {s("needsDomain"), bool(f & G_ASK_PASSWORD_NEED_DOMAIN)}, {s("needsPassword"), bool(f & G_ASK_PASSWORD_NEED_PASSWORD)}, {s("canKeep"), bool(f & G_ASK_PASSWORD_SAVING_SUPPORTED)}, {s("again"), t->asked++ > 0}});
@@ -379,6 +388,10 @@ void Elsewhere::answer(const QString &user, const QString &domain, const QString
     if (!m_trip) return;
     GMountOperation *op = m_trip->op;
     m_trip->user = user;
+    if (const QUrl u(m_trip->uri); u.scheme() == s("smb") && u.path().size() <= 1) {
+        m_said = {u.host(), user, domain, password, keep};
+        m_forget.start();
+    }
     if (!user.isEmpty()) g_mount_operation_set_username(op, user.toUtf8().constData());
     if (!domain.isEmpty()) g_mount_operation_set_domain(op, domain.toUtf8().constData());
     g_mount_operation_set_anonymous(op, m_trip->nobody && user.isEmpty() && password.isEmpty());

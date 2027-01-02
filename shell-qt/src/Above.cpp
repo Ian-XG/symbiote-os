@@ -79,15 +79,8 @@ struct AboveEvents
         if (!s->m_over)
             return;
         s->m_at = {wl_fixed_to_double(x), wl_fixed_to_double(y)};
-        QString lit;
-        for (const Above::Card &c : std::as_const(s->m_cards))
-            for (const auto &p : c.parts)
-                if (p.second.contains(s->m_at))
-                    lit = p.first + c.path + c.id;
-        if (lit != s->m_lit) {
-            s->m_lit = lit;
+        if (s->light())
             s->refresh();
-        }
     }
     static void button(void *data, wl_pointer *, uint32_t, uint32_t, uint32_t which, uint32_t state)
     {
@@ -219,8 +212,23 @@ void Above::tick()
         refresh();
 }
 
+/** Whether what lies under the pointer is another button than before. */
+bool Above::light()
+{
+    QString lit;
+    for (const Card &c : std::as_const(m_cards))
+        for (const auto &p : c.parts)
+            if (p.second.contains(m_at))
+                lit = p.first + c.path + c.id;
+    return std::exchange(m_lit, lit) != lit;
+}
+
 void Above::press()
 {
+    // The cards move up to fill a gap: the second half of a double click is
+    // not meant for the one that has just come under the pointer.
+    if (m_pressed.isValid() && m_pressed.elapsed() < 400)
+        return;
     for (int i = 0; i < m_cards.size(); ++i) {
         const Card c = m_cards[i];
         if (!c.box.contains(m_at))
@@ -236,6 +244,7 @@ void Above::press()
         if (!c.id.isEmpty() && c.since.elapsed() < 800)
             return;
         m_cards.removeAt(i);
+        m_pressed.start();
         refresh();
         if (!c.id.isEmpty())
             emit answered(c.id, int(c.words.indexOf(what)));
@@ -314,6 +323,12 @@ void Above::refresh()
         m_size = {};
     }
     if (size != m_size) {
+        // It hangs from the corner below, so what is under a pointer that stays
+        // still is another place of it now, and nobody tells us.
+        if (m_over && m_ready) {
+            m_at += QPointF(size.width() - m_size.width(), size.height() - m_size.height());
+            light();
+        }
         m_size = size;
         zwlr_layer_surface_v1_set_size(m_layer, uint32_t(size.width()), uint32_t(size.height()));
         if (!m_ready)
