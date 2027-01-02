@@ -10,6 +10,16 @@
 # arguments, which swayidle silently ignored — so the idle watchdog started,
 # the desktop never did, and the screen stayed black with no error anywhere.
 
+# On a machine with no driver for its graphics card the compositor is a window on
+# the whole of a plain screen (see symbiote-session), and starts out smaller.
+if [ -n "$SYMBIOTE_BASIC" ]; then
+	wlr-randr --output X11-1 --custom-mode "$SYMBIOTE_BASIC"
+fi
+
+if [ "$1" = --signin ]; then
+	exec /opt/symbiote/shell-qt/symbiote-shell-qt --app signin
+fi
+
 # The idle watchdog runs alongside the shell rather than inside it, so it keeps
 # working while the shell restarts.
 # And it is started again should it ever stop: without it nothing locks.

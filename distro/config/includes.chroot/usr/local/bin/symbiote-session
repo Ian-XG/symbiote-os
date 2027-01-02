@@ -43,8 +43,44 @@ if [ "$1" = --signin ]; then
 elif [ -e "$SESSION_LOG" ] && [ ! -O "$SESSION_LOG" ]; then
 	SESSION_LOG="/tmp/symbiote-session-$(id -un).log"
 fi
-exec > >(tee -a "$SESSION_LOG") 2>&1
-echo "=== symbiote session $(date) ==="
+if [ -z "$SYMBIOTE_BASIC" ]; then
+	exec > >(tee -a "$SESSION_LOG") 2>&1
+	echo "=== symbiote session $(date) ==="
+fi
+
+# A graphics card newer than this kernel has no driver, and then there is no
+# /dev/dri at all. The compositor draws on nothing else, so on such a machine
+# there was a line of text and no desktop. What is left is the screen the
+# firmware set up, /dev/fb0. An X server can draw on that, and the compositor
+# can draw on an X server: slow, in one size, and a whole desktop, from which
+# the driver can be installed.
+#
+# A card that is only slow to wake is waited for: once its driver comes, it
+# takes that screen away from whoever was using it. SYMBIOTE_BASIC says how big
+# the screen is, and that this is the second time through here.
+has_card() { ls "${SYMBIOTE_DRI:-/dev/dri}"/card* >/dev/null 2>&1; }
+if [ -z "$SYMBIOTE_BASIC" ] && ! has_card; then
+	udevadm settle --timeout=10 2>/dev/null
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+		has_card && break
+		sleep 0.5
+	done
+	fb=$(cat "${SYMBIOTE_FB:-/sys/class/graphics/fb0}/virtual_size" 2>/dev/null)
+	mode=$(cat "${SYMBIOTE_FB:-/sys/class/graphics/fb0}/modes" 2>/dev/null | sed -n 's/^[A-Z]:\([0-9]*x[0-9]*\).*/\1/p' | head -n1)
+	size=${mode:-${fb/,/x}}
+	if ! has_card && [[ $size =~ ^[0-9]+x[0-9]+$ ]] && command -v xinit >/dev/null; then
+		echo "no driver for the graphics card: drawing on the firmware's screen, $size"
+		export SYMBIOTE_BASIC="$size"
+		export XAUTHORITY="$XDG_RUNTIME_DIR/symbiote-xauth"
+		(umask 077; : > "$XAUTHORITY"; xauth -q add :7 . "$(mcookie)") 2>/dev/null
+		exec xinit "$(readlink -f "$0")" "$@" -- "${SYMBIOTE_XORG:-/usr/bin/Xorg}" :7 "vt${XDG_VTNR:-1}" \
+			-keeptty -nolisten tcp -noreset -s 0 -auth "$XAUTHORITY"
+	fi
+fi
+if [ -n "$SYMBIOTE_BASIC" ]; then
+	export WLR_BACKENDS=x11
+	panel_w=${SYMBIOTE_BASIC%x*}
+fi
 
 # The keyboard the installer was told about. The compositor asks its own
 # environment and nothing else, so without this an installed system had the
@@ -213,7 +249,7 @@ fi
 
 if [ "$1" = --signin ]; then
 	exec labwc -C /usr/share/symbiote/signin \
-		-S "/opt/symbiote/shell-qt/symbiote-shell-qt --app signin"
+		-S "/usr/local/bin/symbiote-startup --signin"
 fi
 
 # Where programs keep passwords. It opens with the one of the account; where

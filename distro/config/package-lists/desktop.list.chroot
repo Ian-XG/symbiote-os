@@ -98,6 +98,25 @@ firmware-intel-graphics
 firmware-intel-misc
 firmware-misc-nonfree
 
+# This was left out once, because "nouveau drives the display without it". It
+# does so for old cards. From the RTX 40 on, the driver does not start at all
+# without the firmware, and Debian's kernel has no simpledrm to fall back on, so
+# there was no /dev/dri and no desktop.
+firmware-nvidia-graphics
+
+# For a card that is newer than the kernel, whoever made it: the desktop is then
+# drawn on the screen the firmware set up. symbiote-session says how. The
+# wrapper is what lets the X server be started from a session and not as root.
+xserver-xorg-core
+xserver-xorg-legacy
+xserver-xorg-video-fbdev
+xserver-xorg-input-libinput
+xinit
+xauth
+
+# Saver, balanced and performance, in Settings and under the battery.
+power-profiles-daemon
+
 # Corrections for the processor itself, from who made it, loaded at each start.
 # Without them some laptops hang, and known holes in the processor stay open.
 intel-microcode
@@ -122,8 +141,7 @@ amd64-microcode
 #       straight back.
 #   firmware-qcom-soc (305 MB), -netronome (144 MB), -marvell-prestera (60 MB)
 #       phones, server NICs and switch ASICs. Nothing that boots this.
-#   firmware-nvidia-*  (185 MB for the set) nouveau drives the display without
-#       it, and the image has a 2 GB ceiling to stay a single-file release.
+#   firmware-nvidia-tegra and the like: boards, not computers.
 firmware-linux
 firmware-iwlwifi
 firmware-realtek

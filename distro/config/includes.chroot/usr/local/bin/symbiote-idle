@@ -29,6 +29,12 @@ if [ "${1:-}" = --unless-watched ]; then
 fi
 U='symbiote-idle --unless-watched'
 
+# On the firmware's own screen (see symbiote-session) it only locks: what is put
+# out there does not come on again.
+if [ -n "$SYMBIOTE_BASIC" ]; then
+	exec swayidle -w timeout 600 "$U symbiote-lock" before-sleep 'symbiote-lock'
+fi
+
 if [ -n "$DIM" ]; then
 	exec swayidle -w \
 		timeout 300  "$U brightnessctl -s set 10%" \
