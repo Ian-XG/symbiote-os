@@ -1,7 +1,7 @@
 # Can the disk of a Mac be read with what is on the image?
 #
-# The kernel of the runner writes one in each of the two forms they have, and
-# Debian's own tools read them back, as somebody who is not the administrator.
+# A Mac makes one in each of the forms they have, and Debian's own tools read
+# them back, as somebody who is not the administrator.
 name: Mac disks
 
 on:
@@ -14,28 +14,29 @@ on:
   workflow_dispatch:
 
 jobs:
-  read:
-    # An older kernel, which the module for APFS still builds on.
-    runs-on: ubuntu-24.04
+  make:
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Make the disks
-        run: |
-          set -eu
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq linux-headers-$(uname -r) >/dev/null
-          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) >/dev/null || true
-          sudo apt-get install -y -qq apfs-dkms apfsprogs hfsprogs >/dev/null || { cat /var/lib/dkms/*/*/build/make.log | tail -40; exit 1; }
-          sudo modprobe apfs; sudo modprobe hfsplus
-          mkdir -p disks at
-          truncate -s 300M disks/apfs.img; mkapfs -L "Macintosh HD - Data" disks/apfs.img
-          truncate -s 200M disks/hfsplus.img; mkfs.hfsplus -v "Macintosh HD" disks/hfsplus.img
-          for kind in apfs hfsplus; do
-            sudo mount -t $kind -o loop$([ $kind = apfs ] && echo ,readwrite) disks/$kind.img at
-            sudo bash distro/check-mac.sh fill at
-            sudo umount at
-          done
+      - run: bash distro/check-mac.sh make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disks
+          path: disks/*.gz
+          retention-days: 3
+
+  read:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: disks
+          path: disks
       - name: Read them in Debian
         run: |
+          gunzip disks/*.gz
           docker run --rm --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined -v "$PWD:/w" -w /w debian:trixie bash distro/check-mac.sh read
