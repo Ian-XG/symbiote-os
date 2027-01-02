@@ -41,8 +41,8 @@ make)
 	one apfs -fs APFS
 	one cased -fs "Case-sensitive APFS"
 	one hfsplus -fs HFS+J
-	# One with a password, as FileVault makes them.
-	hdiutil create -size 120m -type UDIF -fs APFS -volname Whole disks/locked.dmg
+	# One with a password, as FileVault makes them. There is one volume for each 512 MB.
+	hdiutil create -size 1100m -type UDIF -fs APFS -volname Whole disks/locked.dmg
 	disk=$(hdiutil attach disks/locked.dmg | awk '/Apple_APFS/ {print $1}' | head -1)
 	box=$(diskutil info -plist "$(hdiutil info | awk '/\/Volumes\/Whole/ {print $1}')" | plutil -extract APFSContainerReference raw -)
 	echo "$disk in $box"
