@@ -24,6 +24,7 @@ class MapView : public QQuickItem
     Q_PROPERTY(QColor ink MEMBER m_ink NOTIFY lookChanged)
     Q_PROPERTY(QColor paper MEMBER m_paper NOTIFY lookChanged)
     Q_PROPERTY(QString face MEMBER m_face NOTIFY lookChanged)
+    Q_PROPERTY(double radius MEMBER m_radius NOTIFY lookChanged)
     /** Changes every time something moves: for what is put on top. */
     Q_PROPERTY(int step READ step NOTIFY moved)
     /** How many metres a point of the screen is, in the middle. */
@@ -96,6 +97,7 @@ private:
 
     QStringList m_files;
     QString m_live, m_face;
+    double m_radius = 0;
     QColor m_ink = Qt::black, m_paper = Qt::white;
     QPointF m_centre{0.5, 0.42};
     double m_zoom = 1.6;

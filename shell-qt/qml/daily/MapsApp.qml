@@ -115,6 +115,9 @@ AppWindow {
         ink: Theme.accent
         paper: Theme.paper
         face: Theme.face
+        radius: win.filling ? 0 : 16
+        layer.enabled: !softwareRender && radius > 0
+        layer.effect: ShaderEffect { property var source; property size size: Qt.size(view.width, view.height); property real radius: view.radius; fragmentShader: "qrc:/shaders/round.frag.qsb" }
         onMissing: function (t) { if (win.goneOnline) core.want(t) }
         onMoved: if (win.cutting) asks.restart()
         Keys.onPressed: function (e) {

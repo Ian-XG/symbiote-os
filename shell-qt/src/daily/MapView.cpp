@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGRectangleNode>
+#include <QSGRendererInterface>
 #include <QSet>
 #include <algorithm>
 #include <cmath>
@@ -548,16 +549,41 @@ QSGNode *MapView::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         back->appendChildNode(image);
         m_new = !m_frame.image.isNull();
     }
-    back->setRect(boundingRect());
+    // Without a graphics card there are no shaders to round the corners with.
+    const bool plain = window()->rendererInterface()->graphicsApi() == QSGRendererInterface::Software;
+    back->setRect(plain ? QRectF() : boundingRect());
     const double a = 0.12;
     back->setColor(QColor::fromRgbF(float(m_paper.redF() * (1 - a) + m_ink.redF() * a), float(m_paper.greenF() * (1 - a) + m_ink.greenF() * a), float(m_paper.blueF() * (1 - a) + m_ink.blueF() * a)));
     auto *image = static_cast<QSGImageNode *>(back->firstChild());
-    if (m_new) { image->setTexture(window()->createTextureFromImage(m_frame.image, QQuickWindow::TextureIsOpaque)); m_new = false; }
+    if (m_new && !plain) { image->setTexture(window()->createTextureFromImage(m_frame.image, QQuickWindow::TextureIsOpaque)); m_new = false; }
     const double k = std::pow(2.0, m_zoom - m_frame.zoom), full = SIDE * std::pow(2.0, m_zoom);
     QPointF d = m_frame.centre - m_centre;
     d.rx() -= std::round(d.x());
     const QPointF c = d * full + QPointF(width() / 2, height() / 2);
     const QSizeF s(m_frame.w * k, m_frame.h * k);
-    image->setRect(m_frame.image.isNull() ? QRectF() : QRectF(c.x() - s.width() / 2, c.y() - s.height() / 2, s.width(), s.height()));
+    const QRectF at(c.x() - s.width() / 2, c.y() - s.height() / 2, s.width(), s.height());
+    if (!plain) { image->setRect(m_frame.image.isNull() ? QRectF() : at); return back; }
+    const double dpr = window()->effectiveDevicePixelRatio();
+    QImage all(QSizeF(width() * dpr, height() * dpr).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+    all.fill(Qt::transparent);
+    {
+        QPainter p(&all);
+        p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        p.scale(dpr, dpr);
+        p.setPen(Qt::NoPen);
+        QPainterPath edge;
+        edge.addRoundedRect(boundingRect(), m_radius, m_radius);
+        p.fillPath(edge, back->color());
+        if (!m_frame.image.isNull()) {
+            QBrush b(m_frame.image);
+            b.setTransform(QTransform::fromTranslate(at.x(), at.y()).scale(at.width() / m_frame.image.width(), at.height() / m_frame.image.height()));
+            QPainterPath in;
+            in.addRect(at);
+            p.fillPath(edge.intersected(in), b);
+        }
+    }
+    image->setTexture(window()->createTextureFromImage(all));
+    image->setRect(boundingRect());
+    m_new = false;
     return back;
 }
