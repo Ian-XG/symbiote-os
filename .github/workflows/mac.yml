@@ -39,4 +39,5 @@ jobs:
       - name: Read them in Debian
         run: |
           gunzip disks/*.gz
-          docker run --rm --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined -v "$PWD:/w" -w /w debian:trixie bash distro/check-mac.sh read
+          sudo modprobe hfsplus || { sudo apt-get update -q; sudo apt-get install -yq "linux-modules-extra-$(uname -r)"; sudo modprobe hfsplus; } || echo "no hfsplus on $(uname -r)"
+          docker run --rm --privileged -v "$PWD:/w" -w /w debian:trixie bash distro/check-mac.sh read

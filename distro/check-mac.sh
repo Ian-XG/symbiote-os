@@ -55,7 +55,7 @@ make)
 	;;
 read)
 	apt-get update -qq
-	apt-get install -y -qq --no-install-recommends libfsapfs-utils libfshfs-utils fuse3 ntfs-3g fdisk file </dev/null >/dev/null 2>&1
+	apt-get install -y -qq --no-install-recommends libfsapfs-utils libfshfs-utils fuse3 ntfs-3g fdisk file bindfs </dev/null >/dev/null 2>&1
 	dpkg -l | awk '/fsapfs|fshfs|fuse/ {print $2, $3}'
 	ls -l /usr/bin/*fuse* /dev/fuse
 	ldd /usr/bin/fsapfsmount /usr/bin/fshfsmount | grep fuse
@@ -73,9 +73,26 @@ read)
 		dd if="$f" of="/tmp/$n.img" bs=512 skip="${from:-0}" status=none
 		chmod a+r "/tmp/$n.img"
 		blkid -p "/tmp/$n.img" || file "/tmp/$n.img"
-		[ "$n" = hfsplus ] && it=fshfsmount || it=fsapfsmount
-		[ "$n" = locked ] && { fsapfsinfo "/tmp/$n.img"; set -- -p "correct horse"; } || set --
-		su somebody -s /bin/bash -c 'mkdir -p /tmp/at-$0; "${@:2}" /tmp/$0.img /tmp/at-$0; find /tmp/at-$0 -maxdepth 5 | head -40; ls -ln /tmp/at-$0/*/Users/ana /tmp/at-$0/Users/ana; cd "$(dirname "$(find /tmp/at-$0 -maxdepth 3 -name sums | head -1)")" && pwd && time md5sum -c sums; readlink "Users/ana/Pictures/a link"' "$n" x "$it" "$@" || echo "FAILED $n"
+		as() { setpriv --reuid=somebody --regid=somebody --init-groups "$@"; }
+		at=/tmp/at-$n
+		as mkdir -p "$at"
+		case $n in
+		hfsplus)
+			# Its tool cannot mount anything in Debian: the kernel reads it, and
+			# bindfs makes what is in it that of who is sitting here.
+			mkdir -p /tmp/raw
+			mount -t hfsplus -o ro,loop "/tmp/$n.img" /tmp/raw && bindfs -r --force-user=somebody --force-group=somebody --perms=u+rD /tmp/raw "$at" ;;
+		locked)
+			fsapfsinfo "/tmp/$n.img" | grep -A1 "Name\|locked"
+			for p in "" "wrong"; do
+				echo "-- with the password '$p'"
+				as timeout 30 fsapfsmount ${p:+-p "$p"} "/tmp/$n.img" "$at" < /dev/null; echo "said $?"
+				ls -la "$at" "$at"/*; as fusermount3 -u "$at"
+			done
+			as fsapfsmount -p "correct horse" "/tmp/$n.img" "$at" ;;
+		*) as fsapfsmount "/tmp/$n.img" "$at" ;;
+		esac
+		as bash -c 'ls -la "$0"; r=$(find "$0" -maxdepth 2 -name sums | head -1); [ -n "$r" ] && cd "${r%/*}" && pwd && ls -ln Users/ana && md5sum -c sums && readlink "Users/ana/Pictures/a link"' "$at" || echo "FAILED $n"
 	done
 	;;
 esac
