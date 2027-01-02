@@ -367,7 +367,8 @@ int main(int argc, char **argv)
     qputenv("SYMBIOTE_GPSD", QByteArray::number(ntohs(a.sin_port)));
     Gps g;
     g.setOn(true);
-    const int peer = accept4(fd, nullptr, nullptr, SOCK_CLOEXEC);
+    int peer;
+    do peer = accept4(fd, nullptr, nullptr, SOCK_CLOEXEC); while (peer < 0 && errno == EINTR);
     char b[200] = {};
     CHECK(read(peer, b, sizeof b - 1) > 0 && QByteArray(b).startsWith("?WATCH={"));
     const auto tell = [&](const QByteArray &d) { return write(peer, d.constData(), size_t(d.size())) == d.size(); };
