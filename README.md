@@ -128,6 +128,9 @@ the program, ends before it was; shutting down asks about it first.
   the official page it was read on ([how they are kept](docs/guides.md)); a mode
   that makes the battery last; tools that need no network; and whole books, up
   to all of Wikipedia, to download and read without a connection.
+- **Maps**: an area of OpenStreetMap to download, from a few streets to a
+  country, and then look at, search, measure and pin with no connection; where
+  one is, with a GPS receiver on USB.
 - **Models**: language models that run on this computer, with what each size
   takes and whether it fits its memory. They are suggested, searched for on
   Hugging Face or added from a `.gguf` file, and talked to in the terminal.

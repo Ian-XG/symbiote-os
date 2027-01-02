@@ -29,8 +29,11 @@ template<typename F> static bool until(F f, int ms = 15000)
     return f();
 }
 
+template<typename F> static bool anybody(const QList<QByteArray> &l, F f) { return std::any_of(l.cbegin(), l.cend(), f); }
+
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     qputenv("SYMBIOTE_TESTING", "1");
     qputenv("no_proxy", "127.0.0.1");
     QCoreApplication app(argc, argv);
@@ -143,7 +146,7 @@ int main(int argc, char **argv)
     // ── Hugging Face ───────────────────────────────────────────
     m.find("what & co");
     CHECK(until([&] { return m.property("found").toList().size() == 2; }));
-    CHECK(std::any_of(s.asked().cbegin(), s.asked().cend(), [](const QByteArray &q) { return q.contains("search=what%20%26%20co "); }));
+    CHECK(anybody(s.asked(), [](const QByteArray &q) { return q.contains("search=what%20%26%20co "); }));
     CHECK(m.property("found").toList()[0].toMap()["licence"] == "mit" && m.property("found").toList()[1].toMap()["closed"].toBool());
     m.look("who/what-GGUF");
     m.look("shut/one");

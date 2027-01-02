@@ -32,6 +32,15 @@ public:
         const quint32 rgba = id.section(QLatin1Char('/'), 1, 1).toUInt(nullptr, 16);
         const QColor ink(int(rgba >> 24), int(rgba >> 16 & 255), int(rgba >> 8 & 255), int(rgba & 255));
 
+        const QImage out = picture(name, ink);
+        if (size)
+            *size = out.size();
+        return out;
+    }
+
+    /** One of them, a dot for a dot. */
+    static QImage picture(const QString &name, const QColor &ink)
+    {
         QImage out(11, 11, QImage::Format_ARGB32_Premultiplied);
         out.fill(Qt::transparent);
         const char *map = drawing(name);
@@ -39,8 +48,6 @@ public:
             for (int x = 0; x < 11; ++x)
                 if (map[y * 12 + x] == 'X')
                     out.setPixelColor(x, y, ink);
-        if (size)
-            *size = out.size();
         return out;
     }
 
@@ -545,6 +552,42 @@ private:
              "..XXX.XXX../"
              "...XXXXX.../"
              "....XXX...."},
+            {"ruler",
+             ".......X.../"
+             "......X.X../"
+             ".....X...X./"
+             "....X.X...X/"
+             "...X...X.X./"
+             "..X.X...X../"
+             ".X...X.X.../"
+             "X.X...X..../"
+             ".X...X...../"
+             "..X.X....../"
+             "...X......."},
+            {"cross",
+             "...XXXXX.../"
+             "...XXXXX.../"
+             "...XXXXX.../"
+             "XXXXXXXXXXX/"
+             "XXXXXXXXXXX/"
+             "XXXXXXXXXXX/"
+             "XXXXXXXXXXX/"
+             "XXXXXXXXXXX/"
+             "...XXXXX.../"
+             "...XXXXX.../"
+             "...XXXXX..."},
+            {"fuel",
+             "XXXXXX...../"
+             "X....X.X.../"
+             "X....X..X../"
+             "X....X...X./"
+             "XXXXXX...X./"
+             "XXXXXXXX.X./"
+             "XXXXXX.X.X./"
+             "XXXXXX.X.X./"
+             "XXXXXX..X../"
+             "XXXXXX...../"
+             "XXXXXXX...."},
             {"flame",
              ".....X...../"
              "....XX...../"

@@ -46,7 +46,8 @@ want elsewhere "apps/Elsewhere" "apps/Elsewhere"
 want looks "" ""
 want survive "daily/Survive daily/Fetch daily/Shelf" "daily/Survive daily/Fetch daily/Shelf"
 want models "daily/Models" "daily/Models"
-names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes starter elsewhere looks survive models"
+want maps "daily/Maps daily/MapView daily/Gps" "daily/Maps daily/MapView daily/Tiles"
+names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes starter elsewhere looks survive models maps"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"

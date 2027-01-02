@@ -7,6 +7,9 @@
 #include "../daily/Player.h"
 #include "../daily/Archive.h"
 #include "../daily/Fonts.h"
+#include "../daily/Gps.h"
+#include "../daily/MapView.h"
+#include "../daily/Maps.h"
 #include "../daily/Models.h"
 #include "../daily/Shelf.h"
 #include "../daily/Survive.h"
@@ -87,6 +90,7 @@ const Known APPS[] = {
     {"movein", "MoveInApp", "Move in"},
     {"survival", "SurvivalApp", "Survival"},
     {"models", "ModelsApp", "Models"},
+    {"maps", "MapsApp", "Maps"},
     // Before there is a desktop: run by symbiote-signin, for greetd.
     {"signin", "SignIn", "Sign in"},
 };
@@ -240,6 +244,9 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     qmlRegisterType<Archive>("Symbiote.Parts", 1, 0, "Archive");
     qmlRegisterType<Survive>("Symbiote.Parts", 1, 0, "Survive");
     qmlRegisterType<Shelf>("Symbiote.Parts", 1, 0, "Shelf");
+    qmlRegisterType<Gps>("Symbiote.Parts", 1, 0, "Gps");
+    qmlRegisterType<MapView>("Symbiote.Parts", 1, 0, "MapView");
+    qmlRegisterType<Maps>("Symbiote.Parts", 1, 0, "Maps");
     qmlRegisterType<Models>("Symbiote.Parts", 1, 0, "Models");
     qmlRegisterType<Fonts>("Symbiote.Parts", 1, 0, "Fonts");
     qmlRegisterType<Disks>("Symbiote.Parts", 1, 0, "Disks");

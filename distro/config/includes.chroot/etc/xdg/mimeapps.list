@@ -48,6 +48,8 @@ application/vnd.ms-powerpoint.presentation.macroEnabled.12=symbiote.slides.deskt
 
 # Plain text, and the config and source files that are plain text wearing a hat
 text/calendar=symbiote.calendar.desktop
+application/gpx+xml=symbiote.maps.desktop
+x-scheme-handler/geo=symbiote.maps.desktop
 text/plain=symbiote.editor.desktop
 text/markdown=symbiote.editor.desktop
 text/x-log=symbiote.editor.desktop

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Maps
+Comment=Maps to download, and to look at with no connection
+Exec=symbiote-app maps %u
+Icon=applications-internet
+Terminal=false
+Categories=Utility;Maps;
+MimeType=x-scheme-handler/geo;application/gpx+xml;
+Keywords=map;gps;streets;offline;openstreetmap;gpx;
+StartupWMClass=symbiote.maps

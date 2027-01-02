@@ -72,6 +72,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"movein", {"symbiote-app", {"movein"}}},
         {"survival", {"symbiote-app", {"survival"}}},
         {"models", {"symbiote-app", {"models"}}},
+        {"maps", {"symbiote-app", {"maps"}}},
         /* PentAI asks for a provider and a key on first run, so it opens in a
            terminal that stays after it exits — otherwise the wizard would
            flash past and the window would vanish. */
@@ -92,7 +93,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
              {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"}, {"symbiote.store", "store"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"},
-             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}, {"symbiote.camera", "camera"}, {"symbiote.movein", "movein"}, {"symbiote.survival", "survival"}, {"symbiote.models", "models"}})
+             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}, {"symbiote.camera", "camera"}, {"symbiote.movein", "movein"}, {"symbiote.survival", "survival"}, {"symbiote.models", "models"}, {"symbiote.maps", "maps"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     m_ownWindows = m_byWindow;
