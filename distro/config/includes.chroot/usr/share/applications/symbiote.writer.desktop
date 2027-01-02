@@ -7,4 +7,4 @@ Icon=x-office-document
 Terminal=false
 Categories=Office;WordProcessor;
 StartupWMClass=symbiote.writer
-MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-word.document.macroEnabled.12;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/rtf;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-word.document.macroEnabled.12;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/rtf;application/msword;

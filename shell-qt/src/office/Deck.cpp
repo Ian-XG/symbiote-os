@@ -1,5 +1,7 @@
 #include "Deck.h"
 
+#include "Zip.h"
+
 #include <QBuffer>
 #include <QClipboard>
 #include <QDir>
@@ -164,7 +166,11 @@ void Deck::changedAll(bool reset)
 QString Deck::read(const QString &path, QStringList *losses)
 {
     State s;
-    const QString why = readPptx(path, &s, losses);
+    Zip zip;
+    const bool open = zip.open(path).isEmpty() && zip.has(QStringLiteral("content.xml"));
+    QFile f(path);
+    const bool old = f.open(QIODevice::ReadOnly) && f.read(4) == "\xD0\xCF\x11\xE0";
+    const QString why = old ? readPpt(path, &s, losses) : open ? readOdp(path, &s, losses) : readPptx(path, &s, losses);
     if (!why.isEmpty())
         return why;
     adopt(s);

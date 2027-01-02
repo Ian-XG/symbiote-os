@@ -39,7 +39,7 @@ AppWindow {
         return ""
     }
     function save(next, anyway, known) {
-        if (!file.path) return saveAs(next)
+        if (!file.path || older(file.path)) return saveAs(next)
         if (file.losses.length && !known)
             return ask({ title: "Some of it would be lost", text: "This is in the file, but Slides cannot write it:\n– " + file.losses.join("\n– ") + "\nA copy leaves the file as it is.",
                          buttons: [{ t: "Save anyway", a: "save" }, { t: "Save a copy…", a: "as", solid: true }],
@@ -53,6 +53,8 @@ AppWindow {
                           + (file.keepDraft() ? "a copy is kept aside." : "there is no room for a copy: leave this open."), buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }
+    /** Kinds that are opened here and not written: what is saved is a .pptx next to them. */
+    function older(path) { return /\.(odp|otp|ppt|pps|pot)$/i.test(path) }
     function plainName() { return file.name ? file.name.replace(/\.[^.]*$/, "") : (file.titleOf(0) || "Presentation").replace(/[\/\\:*?"<>|\n]/g, " ").slice(0, 60).trim() }
     function saveAs(next) {
         picker.pick({ title: "Save as", save: true, name: plainName() + ".pptx", folder: file.path ? Desk.parentOf(file.path) : Desk.home,
@@ -84,7 +86,7 @@ AppWindow {
         leaving(function () { win.sure = true; win.close() })
     }
     function open() {
-        picker.pick({ title: "Open", only: ["pptx", "ppsx", "potx", "pptm"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
+        picker.pick({ title: "Open", only: ["pptx", "ppsx", "potx", "pptm", "odp", "ppt", "pps"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) { if (file.untouched) win.load(p); else Desk.app("slides", [p]); canvas.forceActiveFocus() } })
     }
     function picture(to) {
@@ -159,7 +161,7 @@ AppWindow {
                 var p = d.hasUrls ? Desk.toPaths(d.urls) : [], at = canvas.toSlide(d.x, d.y)
                 d.accept(Qt.CopyAction)
                 if (!p.length) { if (d.hasText) file.dropText(d.text, at.x, at.y); return }
-                if (/\.(pptx|ppsx|potx|pptm)$/i.test(p[0])) { if (file.untouched) win.load(p[0]); else Desk.app("slides", p); return }
+                if (/\.(pptx|ppsx|potx|pptm|odp|ppt|pps)$/i.test(p[0])) { if (file.untouched) win.load(p[0]); else Desk.app("slides", p); return }
                 chooser.mode = ""
                 for (var i = 0; i < Math.min(p.length, 30); i++) { var no = file.addPicture(p[i], at.x + i * 14, at.y + i * 14); if (no) win.say(no) }
             }

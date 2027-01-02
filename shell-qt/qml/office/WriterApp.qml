@@ -42,7 +42,7 @@ AppWindow {
     }
 
     // ── files ──────────────────────────────────────────────────
-    readonly property var kinds: ["docx", "txt", "md", "html", "htm", "odt", "rtf"]
+    readonly property var kinds: ["docx", "txt", "md", "html", "htm", "odt", "rtf", "doc"]
     function load(path) {
         var no = file.load(path)
         if (no) return ask({ title: "It could not be opened", text: Desk.nameOf(path) + ": " + no + ".\nThe file has not been touched." })

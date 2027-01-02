@@ -2,6 +2,7 @@
 
 #include "SheetPaper.h"
 #include "SheetXlsx.h"
+#include "Zip.h"
 
 #include <QColor>
 #include <QFile>
@@ -58,9 +59,11 @@ QString Book::read(const QString &path, QStringList *losses)
     const QByteArray head = f.peek(4);
     QString why;
     if (head.startsWith("PK")) {
-        why = readXlsx(path, core, losses);
+        Zip zip;
+        const bool open = zip.open(path).isEmpty() && zip.has(QStringLiteral("content.xml"));
+        why = open ? readOds(path, core, losses) : readXlsx(path, core, losses);
     } else if (head == QByteArray("\xd0\xcf\x11\xe0", 4)) {
-        why = QStringLiteral("It is in the old format, or locked with a password, and neither can be read here");
+        why = readXls(path, core, losses);
     } else {
         why = readText(f.readAll(), QFileInfo(path).fileName(), core, &m_text, losses);
     }

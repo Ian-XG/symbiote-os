@@ -162,6 +162,7 @@ QString readDocx(PaperModel *m, const QString &path, QStringList *losses);
 QByteArray writeDocx(PaperModel *m, QString *why);
 QString readText(PaperModel *m, const QString &path, const QString &ending, QStringList *losses);
 QString readOdt(PaperModel *m, const QString &path, QStringList *losses);
+QString readDoc(PaperModel *m, const QByteArray &raw, QStringList *losses);
 QString readRtf(PaperModel *m, const QByteArray &raw, QStringList *losses);
 void takeHtml(PaperModel *m, const QString &html);
 void takePlain(PaperModel *m, const QString &text);

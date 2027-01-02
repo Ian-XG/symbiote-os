@@ -40,11 +40,13 @@ AppWindow {
         if (text(path)) grid.fitAll()
         grid.forceActiveFocus()
     }
+    /** Kinds that are opened here and not written: what is saved is an .xlsx next to them. */
+    function older(path) { return /\.(ods|ots|xls|xlt)$/i.test(path) }
     function text(path) { return /\.(csv|tsv|tab|txt)$/i.test(path) }
     /** Then `next`, if it was saved. */
     function save(next, anyway) {
         if (grid.typing && !grid.commit(0, 0)) return
-        if (!file.path) return saveAs(next)
+        if (!file.path || older(file.path)) return saveAs(next)
         // What cannot be written is said before it is gone.
         var gone = text(file.path) ? file.lostAsText() : file.losses
         if (gone.length && !agreed)
@@ -101,7 +103,7 @@ AppWindow {
         leaving(function () { win.sure = true; win.close() })
     }
     function open() {
-        picker.pick({ title: "Open", only: ["xlsx", "xlsm", "csv", "tsv", "txt"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
+        picker.pick({ title: "Open", only: ["xlsx", "xlsm", "ods", "xls", "csv", "tsv", "txt"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) { win.take(p); grid.forceActiveFocus() } })
     }
     // A window that is in use is left alone.

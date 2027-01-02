@@ -29,10 +29,12 @@ want logic "apps/Scan apps/Sums AccountService UpdateService Printers Defaults A
     "apps/Scan apps/Sums apps/Real AccountService UpdateService Printers Defaults Authority Sound Hardware daily/Hours daily/Notes daily/Diary daily/Ics daily/Player"
 want backup "apps/Backup" "apps/Backup"
 want shop "apps/Shop" "apps/Shop"
-want sheet "" "$(echo office/{Value,Functions,Sheet{Core,Edit,Read,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
+want sheet "" "$(echo office/{Value,Functions,Ole,Sheet{Core,Edit,Read,Ods,Xls,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Zip})"
 want paper "Printers $(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
-    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx},OfficeFile,Zip}) Printers"
-want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write},OfficeFile,Zip}) Printers"
+    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx,Doc},Ole,OfficeFile,Zip}) Printers"
+want slides "Printers office/Deck office/OfficeFile" "$(echo office/{Deck{,Model,Shapes,Paint,Themes,Read,Write,Odp,Ppt},Ole,OfficeFile,Zip}) Printers"
+want older "Printers $(echo office/{PaperModel,PaperLayout,Paper,OfficeFile})" \
+    "$(echo office/{Paper{Model,Layout,,Pdf,Text,Other,Templates,Docx,Doc},Deck{Model,Shapes,Paint,Themes,Read,Write,Odp,Ppt},Value,Functions,Sheet{Core,Edit,Read,Ods,Xls,Write,Text,Maths,Words,Tables,Statistics,Money,Network},Ole,OfficeFile,Zip}) Printers"
 want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
 want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob"
 want fonts "daily/Fonts" "daily/Fonts"
@@ -48,7 +50,7 @@ want machine "Firmware Monitors Inputs" "Firmware Monitors Inputs"
 want survive "daily/Survive daily/Fetch daily/Shelf" "daily/Survive daily/Fetch daily/Shelf"
 want models "daily/Models" "daily/Models"
 want maps "daily/Maps daily/MapView daily/Gps" "daily/Maps daily/MapView daily/Tiles"
-names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes starter elsewhere looks machine survive models maps"
+names="files logic backup shop sheet paper slides older reader archive fonts disks movein camera playing modes starter elsewhere looks machine survive models maps"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"
@@ -63,6 +65,7 @@ g++ -shared $flags src/pdf/Poppler.cpp -o "$work/symbiote-pdf.so" $(pkg-config -
 wait
 
 mkdir "$work/out"
+cp tests/older.zip "$work"
 as=()
 if [ "$(id -u)" = 0 ]; then
     chmod 755 "$work"
@@ -88,7 +91,7 @@ go() {   # name, arguments: in a home of its own
     # made-up daemon.
     local bus=()
     [[ "$1" != shop && "$1" != disks && "$1" != playing && "$1" != modes ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
-    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" \
+    "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" SYMBIOTE_OLDER="$work/older.zip" ${SEED:+SEED="$SEED"} \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }
 pids=()

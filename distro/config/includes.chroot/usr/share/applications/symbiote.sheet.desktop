@@ -7,4 +7,4 @@ Icon=x-office-spreadsheet
 Terminal=false
 Categories=Office;Spreadsheet;
 StartupWMClass=symbiote.sheet
-MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values;application/vnd.ms-excel.sheet.macroEnabled.12;
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values;application/vnd.ms-excel.sheet.macroEnabled.12;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.spreadsheet-template;application/vnd.ms-excel;

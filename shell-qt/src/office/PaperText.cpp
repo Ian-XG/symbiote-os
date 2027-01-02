@@ -417,7 +417,9 @@ QString readText(PaperModel *m, const QString &path, const QString &ending, QStr
     const QByteArray raw = f.readAll();
     if (ending == QLatin1String("rtf") || raw.startsWith("{\\rtf"))
         return readRtf(m, raw, losses);
-    if (raw.startsWith("PK\x03\x04") || raw.startsWith("%PDF") || raw.startsWith("\xD0\xCF\x11\xE0"))
+    if (raw.startsWith("\xD0\xCF\x11\xE0"))
+        return readDoc(m, raw, losses);
+    if (raw.startsWith("PK\x03\x04") || raw.startsWith("%PDF"))
         return QStringLiteral("This is not text, whatever its name says");
     if (ending == QLatin1String("html") || ending == QLatin1String("htm") || ending == QLatin1String("xhtml")) {
         takeHtml(m, decoded(raw));
