@@ -1,0 +1,12 @@
+# Started by Settings: symbiote-nvidia@on.service puts the driver NVIDIA makes,
+# symbiote-nvidia@off.service takes it out. polkit lets whoever may use sudo
+# start these two alone.
+[Unit]
+Description=NVIDIA driver: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-nvidia %i
+ExecStopPost=/usr/local/bin/symbiote-nvidia ended
+StateDirectory=symbiote-nvidia
+TimeoutStartSec=infinity

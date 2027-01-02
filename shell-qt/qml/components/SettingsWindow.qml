@@ -50,7 +50,7 @@ Item {
         { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
         { key: "SECURITY",   label: "Security",   glyph: "shield" },
         { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches" },
-        { key: "HARDWARE",   label: "Hardware",   glyph: "chip", more: "components drivers firmware camera fingerprint sound card not working" },
+        { key: "HARDWARE",   label: "Hardware",   glyph: "chip", more: "components drivers firmware camera fingerprint sound card not working nvidia graphics geforce rtx gtx" },
         { key: "SYSTEM",     label: "System",     glyph: "pulse" },
         { key: "ABOUT",      label: "About",      glyph: "info" }
     ]
@@ -1372,6 +1372,10 @@ Item {
             // HARDWARE ─────────────────────────────────────────
             Section {
                 key: "HARDWARE"
+                Notice {
+                    visible: CardDriver.plain
+                    text: "No driver here knows this graphics card yet, so the desktop is drawn on the plain screen that the computer starts with: in one size, without its video and a little slower. Newer versions of the system bring more drivers."
+                }
                 SettingGroup {
                     title: "This computer"
                     SettingRow {
@@ -1388,6 +1392,43 @@ Item {
                             text: "Save"
                             enabled: !Hardware.looking
                             onClicked: { var f = Hardware.report(); root.told(f ? "Saved in Documents as “Hardware report.txt”" : "It could not be saved", !f) }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "NVIDIA"
+                    visible: CardDriver.card || CardDriver.state === "busy"
+                    Notice {
+                        visible: !!CardDriver.code
+                        text: "At the next start a blue screen asks about a key, because Secure Boot is on. Choose Enroll MOK, Continue, Yes, and type " + CardDriver.code + ". Write it down now: it is asked only once."
+                    }
+                    SettingRow {
+                        readonly property string now: CardDriver.state
+                        label: now === "busy" ? "One moment" : now === "on" ? "Their driver is in use" : now === "restart" ? "It is in" : now === "idle" ? "It is in, and did not start"
+                             : now === "failed" ? "That did not work" : "The driver NVIDIA makes"
+                        hint: now === "busy" ? (CardDriver.step || "Getting ready") : now === "on" ? "Games, video and hashcat use the whole card"
+                            : now === "restart" ? "It is used from the next start"
+                            : now === "idle" ? (CardDriver.code ? "The blue screen was passed without the key. Take it out and put it in again to be asked once more" : "The desktop goes on without it. Take it out, and the card has the one it had")
+                            : now === "failed" ? CardDriver.error
+                            : Updates.live ? "For games, video and hashcat. It can be put in once the system is installed"
+                            : "For games, video and hashcat. About 1 GB from Debian, some minutes, and a restart. It is not free software. The desktop does not need it"
+                        separator: now === "busy"
+                        Row {
+                            spacing: 8
+                            visible: CardDriver.state !== "busy"
+                            HudButton { visible: CardDriver.state === "restart" || CardDriver.state === "on" || CardDriver.state === "idle"; text: "Take it out"; onClicked: CardDriver.turn(false) }
+                            HudButton { visible: CardDriver.state === "restart"; text: "Restart"; variant: "solid"; onClicked: Leaving.begin("restart") }
+                            HudButton { visible: !Updates.live && (CardDriver.state === "off" || CardDriver.state === "failed"); text: CardDriver.state === "failed" ? "Try again" : "Put it in"; onClicked: CardDriver.turn(true) }
+                        }
+                    }
+                    Item {
+                        visible: CardDriver.state === "busy"
+                        width: parent.width; height: 26
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            height: 4; radius: 2; color: Theme.rule
+                            Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * CardDriver.percent / 100
+                                        Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durMed) } } }
                         }
                     }
                 }

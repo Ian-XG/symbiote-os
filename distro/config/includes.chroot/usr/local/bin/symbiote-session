@@ -68,13 +68,32 @@ if [ -z "$SYMBIOTE_BASIC" ] && ! has_card; then
 	fb=$(cat "${SYMBIOTE_FB:-/sys/class/graphics/fb0}/virtual_size" 2>/dev/null)
 	mode=$(cat "${SYMBIOTE_FB:-/sys/class/graphics/fb0}/modes" 2>/dev/null | sed -n 's/^[A-Z]:\([0-9]*x[0-9]*\).*/\1/p' | head -n1)
 	size=${mode:-${fb/,/x}}
-	if ! has_card && [[ $size =~ ^[0-9]+x[0-9]+$ ]] && command -v xinit >/dev/null; then
+	x=${SYMBIOTE_XORG:-/usr/bin/Xorg}
+	if ! has_card && [[ $size =~ ^[0-9]+x[0-9]+$ ]] && [ -x "$x" ]; then
 		echo "no driver for the graphics card: drawing on the firmware's screen, $size"
 		export SYMBIOTE_BASIC="$size"
 		export XAUTHORITY="$XDG_RUNTIME_DIR/symbiote-xauth"
 		(umask 077; : > "$XAUTHORITY"; xauth -q add :7 . "$(mcookie)") 2>/dev/null
-		exec xinit "$(readlink -f "$0")" "$@" -- "${SYMBIOTE_XORG:-/usr/bin/Xorg}" :7 "vt${XDG_VTNR:-1}" \
-			-keeptty -nolisten tcp -noreset -s 0 -auth "$XAUTHORITY"
+		# Not with xinit: with that on a live system, Debian starts an X session
+		# of its own in the place of this one. The server wants the console for
+		# its input, which a shell takes from what it starts beside itself.
+		exec 4<&0
+		"$x" :7 "vt${XDG_VTNR:-1}" -keeptty -nolisten tcp -terminate -s 0 -auth "$XAUTHORITY" <&4 4<&- &
+		server=$!
+		exec 4<&-
+		for _ in $(seq 100); do
+			[ -S /tmp/.X11-unix/X7 ] && break
+			kill -0 "$server" 2>/dev/null || break
+			sleep 0.2
+		done
+		if [ -S /tmp/.X11-unix/X7 ] && kill -0 "$server" 2>/dev/null; then
+			DISPLAY=:7 "$(readlink -f "$0")" "$@"
+			kill "$server" 2>/dev/null
+			wait "$server"
+			exit 0
+		fi
+		echo "the plain screen did not open either"
+		exit 1
 	fi
 fi
 if [ -n "$SYMBIOTE_BASIC" ]; then

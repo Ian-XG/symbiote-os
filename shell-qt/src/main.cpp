@@ -36,6 +36,7 @@
 #include "TimeService.h"
 #include "NotificationService.h"
 #include "VpnService.h"
+#include "CardDriver.h"
 #include "Modes.h"
 #include "PowerService.h"
 #include "AppLauncher.h"
@@ -158,6 +159,7 @@ int main(int argc, char *argv[])
     VpnService vpn;
     PowerService power;
     Modes modes;
+    CardDriver cardDriver;
     AppLauncher apps;
     PowerActions powerActions;
     // What the security panel says about updates is ten minutes old at most;
@@ -209,6 +211,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Vpn"), &vpn);
     ctx->setContextProperty(QStringLiteral("Power"), &power);
     ctx->setContextProperty(QStringLiteral("Modes"), &modes);
+    ctx->setContextProperty(QStringLiteral("CardDriver"), &cardDriver);
     ctx->setContextProperty(QStringLiteral("Apps"), &apps);
     ctx->setContextProperty(QStringLiteral("PowerActions"), &powerActions);
     ctx->setContextProperty(QStringLiteral("Store"), &prefsStore);

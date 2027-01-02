@@ -111,7 +111,6 @@ xserver-xorg-core
 xserver-xorg-legacy
 xserver-xorg-video-fbdev
 xserver-xorg-input-libinput
-xinit
 xauth
 
 # Saver, balanced and performance, in Settings and under the battery.

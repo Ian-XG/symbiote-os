@@ -166,6 +166,7 @@ qt_add_executable(symbiote-shell-qt
     src/ThemeService.h
     src/PowerService.cpp
     src/Modes.cpp
+    src/CardDriver.cpp
     src/AppLauncher.cpp
 )
 

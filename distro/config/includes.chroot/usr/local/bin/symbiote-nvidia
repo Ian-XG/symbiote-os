@@ -1,0 +1,149 @@
+#!/bin/bash
+# Puts the driver NVIDIA makes for its cards, or takes it away again, for
+# Settings. Run as root by symbiote-nvidia@on.service and @off.service.
+#
+# It is not on the image: it is large, it is not free software, and the one that
+# comes with the kernel already draws the desktop on most cards. What it is for
+# is games, video and hashcat. Debian's own package, built here for the kernel
+# there is; it takes some minutes.
+#
+# If it does not build, everything is taken out again and the card goes on with
+# what it had. And if it builds and then does not start, there is still the plain
+# screen of symbiote-session, and "off".
+set -o pipefail
+DIR=${SYMBIOTE_NVIDIA_DIR:-/var/lib/symbiote-nvidia}
+APT="${SYMBIOTE_APT:-apt-get}"
+DETECT="${SYMBIOTE_DETECT:-nvidia-detect}"
+MOK="${SYMBIOTE_MOKUTIL:-mokutil}"
+DKMS="${SYMBIOTE_DKMS:-dkms}"
+ROOT=${SYMBIOTE_ROOT:-}
+LOG=$DIR/log
+CONF=$ROOT/etc/modprobe.d/symbiote-nvidia.conf
+KEY=$ROOT/var/lib/dkms/mok.pub
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 NEEDRESTART_MODE=a
+mkdir -p "$DIR"
+
+put() {   # state percent step error code
+	printf 'state=%s\npercent=%s\nstep=%s\nerror=%s\ncode=%s\n' "$1" "$2" "$3" "${4//$'\n'/ }" "$5" > "$DIR/state.new"
+	chmod 644 "$DIR/state.new"
+	mv "$DIR/state.new" "$DIR/state"
+}
+fail() {
+	local said
+	said=$(grep -E '^(E|Err|W):' "$LOG" | tail -n1)
+	case "$said" in
+		*resolv*|*"Could not connect"*|*"Network is unreachable"*) said="There is no way to the internet." ;;
+		*"free space"*) said="There is not enough room on the disk." ;;
+		*lock*) said="Something else is installing packages. Try again when it is done." ;;
+		*) said=${1:-It stopped without saying why.} ;;
+	esac
+	put failed 0 "" "$said"
+	exit 1
+}
+follow() {   # from percent, how many
+	local kind what part text now last=-1
+	while IFS=: read -r kind what part text; do
+		part=${part%%.*}
+		[[ $part =~ ^[0-9]+$ ]] || continue
+		case "$kind" in
+			dlstatus) now=$(($1 + part * $2 / 200)); text=Downloading ;;
+			pmstatus) now=$(($1 + $2 / 2 + part * $2 / 200))
+				case "$what" in *dkms*) text="Building it for this kernel, which takes some minutes" ;; *) text="Installing $what" ;; esac ;;
+			*) continue ;;
+		esac
+		[ "$now" -ge "$last" ] || continue
+		last=$now
+		put installing "$now" "$text"
+	done
+}
+# The whole of it may take packages out: those of the driver that was there
+# before. The desktop's own must never be among them.
+get() {   # from percent, how many, packages
+	local from=$1 many=$2
+	shift 2
+	if $APT -s --no-install-recommends install "$@" 2>>"$LOG" | grep -qE '^Remv (symbiote|labwc|greetd|linux-image|network-manager|systemd)'; then
+		echo "E: it would take out a part of the system" >>"$LOG"
+		return 1
+	fi
+	$APT -y --no-install-recommends -o APT::Status-Fd=3 \
+		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+		-o DPkg::Lock::Timeout=60 install "$@" 3>&1 >>"$LOG" 2>&1 | follow "$from" "$many"
+	return "${PIPESTATUS[0]}"
+}
+remove() {
+	local there
+	rm -f "$CONF"
+	mapfile -t there < <(dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' '*nvidia*' 2>/dev/null \
+		| sed -n 's/^[a-z-]* //p' | grep -vE '^(firmware-nvidia-graphics|nvidia-detect)(:|$)')
+	[ ${#there[@]} = 0 ] || $APT -y purge "${there[@]}" >>"$LOG" 2>&1 || return 1
+	update-initramfs -u -k all >>"$LOG" 2>&1
+	return 0
+}
+
+case "$1" in
+on)
+	: > "$LOG"
+	chmod 600 "$LOG"
+	put installing 2 "Getting ready"
+	! grep -qw boot=live "${SYMBIOTE_CMDLINE:-/proc/cmdline}" || fail "It needs a restart, and a live system forgets it. Install the system first."
+	dpkg --configure -a >>"$LOG" 2>&1
+	put installing 4 "Reading what there is"
+	$APT -o APT::Update::Error-Mode=any update >>"$LOG" 2>&1 || fail
+	get 5 5 nvidia-detect || fail
+	said=$($DETECT 2>&1)
+	echo "$said" >>"$LOG"
+	driver=$(sed -n 's/^ \{2,\}\(nvidia-[a-z0-9-]*driver\) *$/\1/p' <<<"$said" | head -n1)
+	case "$said" in
+		*"No NVIDIA GPU detected"*) fail "There is no NVIDIA card here." ;;
+	esac
+	# An old card has a driver of its own, and some are no longer made.
+	[ -n "$driver" ] || fail "Debian's driver is not made for this card: it is too new for it or too old. It goes on as it is."
+	get 10 75 linux-headers-amd64 mokutil "$driver" || { why=$(tail -n1 "$LOG"); remove; fail "It could not be installed, and was taken out again. ${why:0:160}"; }
+	put installing 88 "Looking whether it was built"
+	# Every kernel there is: the next start may be with the newest.
+	for k in $(ls "$ROOT/lib/modules"); do
+		[ -e "$ROOT/boot/vmlinuz-$k" ] || continue
+		$DKMS status -k "$k" 2>>"$LOG" | grep -q 'nvidia.*installed' && continue
+		echo "not built for $k" >>"$LOG"
+		put installing 89 "It was not built. Taking it out again"
+		remove
+		fail "It could not be built for this kernel, and was taken out again. The card goes on as it was."
+	done
+	# The compositor draws through KMS, which this driver leaves off.
+	echo 'options nvidia-drm modeset=1 fbdev=1' > "$CONF"
+	put installing 92 "Putting it where the system starts from"
+	update-initramfs -u -k all >>"$LOG" 2>&1
+	code=
+	if $MOK --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' && [ -f "$KEY" ] \
+		&& ! $MOK --test-key "$KEY" 2>/dev/null | grep -q 'already enrolled'; then
+		# With Secure Boot only what was signed by a key that the computer knows
+		# is run. dkms made one, and signs with it; the computer asks for it once,
+		# on a blue screen before the system starts, with this number.
+		code=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
+		code=$(printf '%08d' $((code % 100000000)))
+		$MOK --generate-hash="$code" > "$DIR/hash" 2>>"$LOG"
+		if ! $MOK --import "$KEY" --hash-file "$DIR/hash" >>"$LOG" 2>&1; then
+			rm -f "$DIR/hash"
+			remove
+			fail "Secure Boot is on, and its key could not be handed in. Turn Secure Boot off in the computer's own settings and try again."
+		fi
+		rm -f "$DIR/hash"
+	fi
+	$APT clean >>"$LOG" 2>&1
+	put restart 100 "" "" "$code"
+	;;
+off)
+	: > "$LOG"
+	put removing 30 "Taking it out"
+	remove || fail "It could not be taken out."
+	put undone 0 ""
+	;;
+ended)
+	grep -qxE 'state=(installing|removing)' "$DIR/state" 2>/dev/null && fail "It was stopped before it was done."
+	exit 0
+	;;
+*)
+	echo "usage: symbiote-nvidia on|off" >&2
+	exit 2
+	;;
+esac

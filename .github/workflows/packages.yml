@@ -15,6 +15,7 @@ on:
       - "distro/config/package-lists/**"
       - "distro/config/includes.chroot/usr/share/symbiote/printing-packages"
       - "distro/config/includes.chroot/usr/local/bin/symbiote-printing"
+      - "distro/config/includes.chroot/usr/local/bin/symbiote-nvidia"
       - ".github/workflows/packages.yml"
   pull_request:
     paths:
@@ -118,3 +119,55 @@ jobs:
           grep -E "^(Need to get|After this)|^Fetched" /var/lib/symbiote-printing/log
           echo "$(( $(du -sxm / 2>/dev/null | cut -f1) - before )) MB on the disk"
           dpkg -l cups-browsed 2>/dev/null | grep -q ^ii && { echo "cups-browsed came along"; exit 1; } || true
+
+  # The driver NVIDIA makes, for real but for the card and the firmware's keys:
+  # downloaded, built for Debian's kernel, signed, and taken out again.
+  nvidia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put the driver in, and take it out
+        run: |
+          set -eu
+          rm -f /etc/apt/sources.list.d/debian.sources
+          for s in "debian trixie" "debian trixie-updates" "debian-security trixie-security"; do
+            echo "deb http://deb.debian.org/$s main contrib non-free non-free-firmware"
+          done > /etc/apt/sources.list
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends linux-image-amd64 initramfs-tools firmware-nvidia-graphics mokutil openssl >/dev/null
+          it="$PWD/distro/config/includes.chroot/usr/local/bin/symbiote-nvidia"
+          D=/var/lib/symbiote-nvidia
+          mkdir /stub
+          printf '#!/bin/sh\nnvidia-detect; echo "--"; cat /stub/said\n' > /stub/detect
+          printf '#!/bin/sh\ncase "$1" in --sb-state) echo "SecureBoot enabled";; --test-key) echo "is not enrolled";; --import) echo "$@" > /stub/asked; cat "$4" >> /stub/asked; test -s "$2";; *) exec mokutil "$@";; esac\n' > /stub/mok
+          chmod +x /stub/*
+          export SYMBIOTE_DETECT=/stub/detect SYMBIOTE_MOKUTIL=/stub/mok SYMBIOTE_CMDLINE=/dev/null
+          show() { echo "--- $1"; cat $D/state; }
+
+          echo "== a card it is not made for"
+          echo "Uh oh. Your card is not supported by any driver version up to 550.163.01." > /stub/said
+          ! "$it" on; show "too new"; grep -x state=failed $D/state; grep "not made for this card" $D/state
+
+          echo "== one it is made for"
+          printf 'Your card is supported by all driver versions.\nIt is recommended to install the\n    nvidia-driver\npackage.\n' > /stub/said
+          "$it" on || { tail -60 $D/log; show failed; exit 1; }
+          show in; cat /stub/asked; dkms status
+          grep -x state=restart $D/state; grep -xE 'code=[0-9]{8}' $D/state
+          m=$(find /lib/modules -name 'nvidia*drm.ko*' | head -n1); modinfo "$m" | grep -E "^(version|signer|vermagic)"
+          modinfo -F signer "$m" | grep .
+          grep modeset=1 /etc/modprobe.d/symbiote-nvidia.conf
+          modprobe --showconfig | grep -i "blacklist nouveau"
+          grep -E "^(Need to get|After this)|^Fetched" $D/log
+
+          echo "== and out"
+          "$it" off; show out; grep -x state=undone $D/state
+          [ -z "$(find /lib/modules -name 'nvidia*drm.ko*')" ]
+          ! modprobe --showconfig | grep -i "blacklist nouveau"
+          dpkg -s firmware-nvidia-graphics >/dev/null; [ -n "$(ls /boot/vmlinuz-*)" ]
+
+          echo "== one that does not build"
+          printf '#!/bin/sh\nexit 0\n' > /stub/dkms; chmod +x /stub/dkms
+          ! SYMBIOTE_DKMS=/stub/dkms "$it" on; show "not built"; grep "could not be built" $D/state
+          [ ! -e /etc/modprobe.d/symbiote-nvidia.conf ]; ! dpkg -s nvidia-driver 2>/dev/null | grep "ok installed"
