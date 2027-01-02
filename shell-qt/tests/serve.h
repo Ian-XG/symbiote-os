@@ -4,10 +4,14 @@
 #include <QList>
 #include <arpa/inet.h>
 #include <atomic>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 #include <functional>
 #include <mutex>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <thread>
 #include <unistd.h>
 
@@ -29,12 +33,19 @@ public:
         m_run = std::thread([this] {
             for (;;) {
                 const int c = accept4(m_fd, nullptr, nullptr, SOCK_CLOEXEC);
+                // A program of ours that ended interrupts this, and is no reason to close.
+                if (c < 0 && (errno == EINTR || errno == ECONNABORTED)) continue;
+                if (c < 0 && !m_over) std::fprintf(stderr, "Serve: no longer answers, %s\n", std::strerror(errno));
                 if (c < 0) return;
+                // Nor may one who says nothing keep the others waiting.
+                const timeval most{5, 0};
+                setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
                 QByteArray q;
                 char b[4096];
                 qsizetype body = -1;
                 while (body < 0 || q.size() < body) {
                     const ssize_t r = read(c, b, sizeof b);
+                    if (r < 0 && errno == EINTR) continue;
                     if (r <= 0) break;
                     q.append(b, r);
                     const qsizetype e = q.indexOf("\r\n\r\n");
@@ -42,13 +53,13 @@ public:
                 }
                 { std::lock_guard<std::mutex> g(m_lock); m_asked << q; }
                 const QByteArray out = m_answer(q);
-                for (qsizetype i = 0; i < out.size();) { const ssize_t w = send(c, out.constData() + i, size_t(out.size() - i), MSG_NOSIGNAL); if (w <= 0) break; i += w; }
+                for (qsizetype i = 0; i < out.size();) { const ssize_t w = send(c, out.constData() + i, size_t(out.size() - i), MSG_NOSIGNAL); if (w < 0 && errno == EINTR) continue; if (w <= 0) break; i += w; }
                 shutdown(c, SHUT_WR);
                 close(c);
             }
         });
     }
-    ~Serve() { shutdown(m_fd, SHUT_RDWR); close(m_fd); if (m_run.joinable()) m_run.join(); }
+    ~Serve() { m_over = true; shutdown(m_fd, SHUT_RDWR); close(m_fd); if (m_run.joinable()) m_run.join(); }
     QList<QByteArray> asked() { std::lock_guard<std::mutex> g(m_lock); return m_asked; }
     static QByteArray ok(const QByteArray &body) { return "HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body; }
     /** The part that was asked for; `most` bytes of it before it hangs up. */
@@ -70,5 +81,6 @@ private:
     std::mutex m_lock;
     QList<QByteArray> m_asked;
     std::thread m_run;
+    std::atomic<bool> m_over{false};
     int m_fd = -1;
 };

@@ -139,6 +139,8 @@ int main(int argc, char **argv)
     // How fast, and gone
     m.measure("good:1b");
     CHECK(until([&] { return !mine().isEmpty() && mine()[0].toMap()["speed"].toDouble() == 12.5; }));
+    if (bad) for (const QByteArray &q : s.asked()) std::printf("  asked: %s\n", q.left(q.indexOf('\r')).constData());
+    if (bad) std::printf("  said: %s\n", qPrintable(said.join(u'|')));
     m.remove("good:1b");
     CHECK(until([&] { return mine().isEmpty(); }));
     CHECK(s.asked().last().startsWith("GET /api/tags"));
