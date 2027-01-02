@@ -16,6 +16,8 @@ on:
       - "distro/config/includes.chroot/usr/share/symbiote/printing-packages"
       - "distro/config/includes.chroot/usr/local/bin/symbiote-printing"
       - "distro/config/includes.chroot/usr/local/bin/symbiote-nvidia"
+      - "distro/check-sources.sh"
+      - "shell-qt/src/daily/**"
       - ".github/workflows/packages.yml"
   pull_request:
     paths:
@@ -179,3 +181,11 @@ jobs:
           printf '#!/bin/sh\nexit 0\n' > /stub/dkms; chmod +x /stub/dkms
           not env SYMBIOTE_DKMS=/stub/dkms "$it" on; show "not built"; grep "could not be built" $D/state
           [ ! -e /etc/modprobe.d/symbiote-nvidia.conf ]; not installed nvidia-driver; not blacklisted
+
+  # What the apps download is somebody else's, and can move or go.
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash distro/check-sources.sh

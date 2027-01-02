@@ -431,6 +431,33 @@ Window {
 
     Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
 
+    /** See Prefs.blackout. */
+    function blackout(on) {
+        if (on === Prefs.blackout) return
+        if (on) {
+            Store.setValue("power/before", JSON.stringify({ theme: Prefs.theme, night: Prefs.nightMode, motion: Prefs.motion, spin: Prefs.spin, scanline: Prefs.scanline,
+                screen: Prefs.idleScreen, sleep: Prefs.sleepBattery, mode: Modes.now, light: Media.backlightAvailable ? Media.brightness : -1, bluetooth: Bluetooth.powered }))
+            Prefs.blackout = true
+            Prefs.theme = "dark"; Prefs.motion = "off"; Prefs.spin = false; Prefs.scanline = false
+            Prefs.idleScreen = 2; Prefs.sleepBattery = 10
+            if (Modes.list.length) Modes.set("power-saver")
+            if (Media.backlightAvailable) Media.setBrightness(Math.min(15, Media.brightness))
+            if (Bluetooth.powered) Bluetooth.setPowered(false)
+        } else {
+            var b = {}
+            try { b = JSON.parse(Store.value("power/before", "") || "{}") } catch (e) {}
+            Store.setValue("power/before", "")
+            Prefs.blackout = false
+            Prefs.theme = b.theme || "light"; Prefs.nightMode = !!b.night; Prefs.motion = b.motion || "full"
+            Prefs.spin = b.spin !== false; Prefs.scanline = b.scanline !== false
+            Prefs.idleScreen = b.screen === undefined ? 15 : b.screen; Prefs.sleepBattery = b.sleep === undefined ? 30 : b.sleep
+            if (Modes.list.length) Modes.set(b.mode || "balanced")
+            if (Media.backlightAvailable) Media.setBrightness(b.light > 0 ? b.light : 60)
+            if (b.bluetooth) Bluetooth.setPowered(true)
+        }
+        Modes.idleChanged()
+    }
+
     /* All of these are in rc.xml as well, and come in through here when some
        program has the keyboard. As shortcuts of this window alone they did
        nothing as soon as anything was open. */
@@ -442,6 +469,7 @@ Window {
             if (what.indexOf("say:") === 0) { win.notify(what.slice(4)); return }
             if (what.indexOf("fail:") === 0) { win.notify(what.slice(5), true); return }
             if (what.indexOf("start:") === 0) { Apps.refresh(); win.openEntry(what.slice(6)); return }
+            if (what.indexOf("blackout:") === 0) { win.blackout(what.slice(9) === "on"); return }
             if (what.indexOf("settings:") === 0) { settingsPanel.section = what.slice(9); win.openSettings(); return }
             switch (what) {
             case "programs":  Apps.refresh(); break

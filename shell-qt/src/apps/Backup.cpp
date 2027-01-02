@@ -308,7 +308,7 @@ void Backup::run()
         for (const QString &m : mountedIn(home, m_place))
             args << QStringLiteral("--exclude") << literal(m);
         // What can be had again, or was thrown away.
-        for (const char *no : {"/.cache", "/.local/share/Trash", "/.ollama/models", "/.config/symbiote/backup"})
+        for (const char *no : {"/.cache", "/.local/share/Trash", "/.ollama/models", "/.local/share/symbiote/library", "/.local/share/symbiote/maps", "/.config/symbiote/backup"})
             args << QStringLiteral("--exclude") << home + QLatin1String(no);
         restic(args, [this](const QJsonObject &o) {
             const QString kind = o["message_type"].toString();

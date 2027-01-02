@@ -35,6 +35,12 @@ zstd
 # What Camera makes its films with.
 ffmpeg
 
+# What Survival reads its library with, what tells Maps where a GPS receiver on
+# USB says it is, and what listens to a radio receiver on USB.
+kiwix-tools
+gpsd
+rtl-sdr
+
 # Where Chrome, VS Code, Discord and the rest keep passwords. Opened with the
 # password of the account when signing in.
 gnome-keyring

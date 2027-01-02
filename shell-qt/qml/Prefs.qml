@@ -40,6 +40,7 @@ QtObject {
         idleLock   = Store.value("power/lock",           idleLock)
         idleScreen = Store.value("power/screen",         idleScreen)
         sleepBattery = Store.value("power/sleepBattery", sleepBattery)
+        blackout   = Store.value("power/before", "") !== ""
         sleepMains = Store.value("power/sleepMains",     sleepMains)
 
         taskbarEdge = Store.value("layout/taskbarEdge", taskbarEdge)
@@ -113,6 +114,10 @@ QtObject {
     property int idleScreen: 15
     property int sleepBattery: 30
     property int sleepMains: 0
+
+    /** Dark, dim, slow and quiet while the power is out. What everything was
+     *  before is kept in the file, so that it comes back after a restart too. */
+    property bool blackout: false
 
     function minuteOf(d) { return d.getHours() * 60 + d.getMinutes() }
     /** Kept by the desktop's clock. */
@@ -250,6 +255,7 @@ QtObject {
         { id: "disks",    glyph: "drive",    title: "Disks",        short: "Disks",    code: "DSK_47", kind: "app",  category: "", search: "format erase usb stick drive partition image iso write burn smart health" },
         { id: "camera",   glyph: "camera",   title: "Camera",       short: "Camera",   code: "CAM_48", kind: "app",  category: "", search: "webcam photo picture video film selfie" },
         { id: "movein",   glyph: "transit",  title: "Move in",      short: "Move in",  code: "MOV_49", kind: "app",  category: "", search: "windows migrate transfer import documents bookmarks onedrive old computer" },
+        { id: "survival", glyph: "ring",     title: "Survival",     short: "Survival", code: "SOS_50", kind: "app",  category: "", search: "blackout power cut emergency offline guide first aid water kit morse sos library wikipedia medicine off grid cyberdeck" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Survival
+Comment=Guides, tools and a library for when there is no power or network
+Exec=symbiote-app survival
+Icon=help-about
+Terminal=false
+Categories=Utility;
+Keywords=blackout;emergency;offline;first aid;morse;sos;
+StartupWMClass=symbiote.survival

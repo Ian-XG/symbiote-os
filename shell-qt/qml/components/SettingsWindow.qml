@@ -39,7 +39,7 @@ Item {
         { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
         { key: "SCREENS",    label: "Screens",    glyph: "display", more: "monitor resolution scale rotate refresh hdmi" },
         { key: "SOUND", label: "Sound", glyph: "volume", more: "speaker headphones microphone volume audio output input" },
-        { key: "POWER",      label: "Power",      glyph: "power", more: "battery saver performance balanced sleep suspend lock screen off idle energy" },
+        { key: "POWER",      label: "Power",      glyph: "power", more: "battery saver performance balanced sleep suspend lock screen off idle energy blackout emergency" },
         { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true, more: "wi-fi internet hotspot ethernet password country" },
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
@@ -1483,6 +1483,16 @@ Item {
                             current: Modes.now
                             onPicked: function (v) { Modes.set(v) }
                         }
+                    }
+                }
+
+                SettingGroup {
+                    title: "No power, or little of it"
+                    SettingRow {
+                        label: "Blackout mode"
+                        hint: Prefs.blackout ? "On. Everything goes back to how it was when you turn it off" : "Dark, dim, slow and quiet, until you turn it off"
+                        separator: false
+                        HudToggle { on: Prefs.blackout; onToggled: Windows.asked(Prefs.blackout ? "blackout:off" : "blackout:on") }
                     }
                 }
 
