@@ -37,11 +37,12 @@ want reader "daily/Reader Printers" "daily/Reader daily/PageView Printers"
 want archive "daily/Archive apps/Folder" "daily/Archive apps/Folder apps/FileJob"
 want fonts "daily/Fonts" "daily/Fonts"
 want disks "daily/Disks" "daily/Disks"
+want movein "daily/MoveIn" "daily/MoveIn apps/FileJob"
 want camera "daily/Camera" "daily/Camera"
 want playing "Playing" "Playing"
 want modes "Modes" "Modes"
 want elsewhere "apps/Elsewhere" "apps/Elsewhere"
-names="files logic backup shop sheet paper slides reader archive fonts disks camera playing modes elsewhere"
+names="files logic backup shop sheet paper slides reader archive fonts disks movein camera playing modes elsewhere"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"

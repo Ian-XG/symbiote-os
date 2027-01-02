@@ -24,8 +24,10 @@ there you can always go back.
 | WhatsApp | ZapZap in the Store, or the browser |
 | Photoshop, Illustrator | GIMP or Krita, Inkscape: other programs, not the same ones |
 | Premiere | Kdenlive, Shotcut |
-| Outlook, Calendar | Thunderbird, Calendar |
-| Paint, Camera, Clock, Sticky Notes | Drawing, Camera, Clocks, Notes, on the *Everyday* shelf of the Store |
+| Outlook | Thunderbird, in the Store |
+| Camera, Clock, Sticky Notes, Calendar | **Camera**, **Clock**, **Notes** and **Calendar** |
+| Paint | Drawing, in the Store |
+| Media Player, Adobe Reader | **Player** and **Reader** |
 | 7-Zip, WinRAR | Comes with the system: zip, 7z, rar, tar |
 | Rufus, Disk Management | **Disks**, which comes with the system |
 | Notepad, Calculator, Snipping Tool, Task Manager | **Editor**, **Calculator**, **Capture**, **Monitor** |
@@ -51,7 +53,24 @@ lid, a second screen, and the printer (*Settings → Printers* turns it on). Wha
 installed either. *Settings → Hardware* says which part has no driver, and its
 *Save* writes the list in Documents, to send when asking for help.
 
-## 4. Next to Windows first
+## 4. Bring your things
+
+**Move in** finds the Windows on the disk, or on one you plug in, and copies from
+it Desktop, Documents, Pictures, Music, Videos, Downloads, what is in OneDrive's
+folder and the bookmarks of Chrome, Edge, Brave, Opera, Vivaldi and Firefox.
+
+- Windows is only read. Nothing there changes, and nothing you have here is
+  replaced. It can be stopped, and goes on from there.
+- A disk locked with BitLocker asks for its recovery key.
+- Files that OneDrive keeps only online are not on the disk: a list says which.
+  In Windows, right click on the folder, *Always keep on this device*, brings
+  them first.
+- Passwords of browsers cannot be read from outside Windows. Export them there.
+
+Do it in the installed system. What is brought to a stick is gone when it is
+turned off.
+
+## 5. Next to Windows first
 
 *Install alongside* keeps both and asks which one to start; the README says what
 to do in Windows before. Use it for some weeks. When you notice that you have not

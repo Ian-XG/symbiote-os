@@ -123,6 +123,7 @@ the program, ends before it was; shutting down asks about it first.
 - **Disks**: what is on each drive and how it is doing, emptying one, locking it
   with a password, and writing an image to a stick.
 - **Camera**: pictures and films, on only while it is looked at.
+- **Move in**: brings the files and bookmarks of a Windows, which is only read.
 - **Player**, for films and music: subtitles and sound tracks, chapters, speed,
   a list that goes on by itself, the picture on the record, and the place where
   a long film was left. The keys with a triangle on them work, locked or not.

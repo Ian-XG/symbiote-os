@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Move in
+Comment=Bring your files and bookmarks from Windows
+Exec=symbiote-app movein
+Icon=system-file-manager
+Terminal=false
+Categories=Utility;
+StartupWMClass=symbiote.movein

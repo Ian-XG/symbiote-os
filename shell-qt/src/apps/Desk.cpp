@@ -176,7 +176,7 @@ void Desk::lookForDrives()
                             {"t", !label.isEmpty() ? label : size(bytes) + (out_ ? " drive" : " disk")},
                             {"path", at}, {"device", o["path"].toString()}, {"removable", out_},
                             {"locked", fs == "crypto_LUKS" || fs == "BitLocker"},
-                            {"glyph", out_ ? "usb" : "drive"},
+                            {"glyph", out_ ? "usb" : "drive"}, {"fs", fs}, {"bytes", bytes},
                             {"note", QStringLiteral("%1 %2 %3").arg(name, size(bytes), fs).trimmed()}});
                     }
                 };
@@ -200,13 +200,22 @@ static QString reason(const QByteArray &err, const QString &otherwise)
     return s.isEmpty() ? otherwise : s;
 }
 
-void Desk::mount(const QString &device)
+void Desk::unmount(const QString &device)
 {
-    run(QStringLiteral("udisksctl"), {QStringLiteral("mount"), QStringLiteral("-b"), device,
-                                      QStringLiteral("--no-user-interaction")},
-        [this](int code, const QByteArray &out, const QByteArray &err) {
+    run(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")},
+        [this](int, const QByteArray &, const QByteArray &) { lookForDrives(); });
+}
+
+void Desk::mount(const QString &device, bool look)
+{
+    QStringList args{QStringLiteral("mount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")};
+    if (look)
+        args << QStringLiteral("-o") << QStringLiteral("ro");
+    run(QStringLiteral("udisksctl"), args,
+        [this, device](int code, const QByteArray &out, const QByteArray &err) {
             if (code != 0) {
                 emit trouble(QStringLiteral("Could not open the drive. ") + reason(err, {}));
+                emit notMounted(device);
                 return;
             }
             QString at = QString::fromUtf8(out).section(QLatin1String(" at "), 1).trimmed();
@@ -226,16 +235,16 @@ static QString kernelName(const QString &device)
 
 /* Asked over the bus and not with udisksctl, which reads the passphrase from a
  * terminal or a file: this way it is never written down anywhere. */
-void Desk::unlock(const QString &device, const QString &passphrase)
+void Desk::unlock(const QString &device, const QString &passphrase, bool look)
 {
     const QString service = QStringLiteral("org.freedesktop.UDisks2");
     QDBusMessage m = QDBusMessage::createMethodCall(
         service, QStringLiteral("/org/freedesktop/UDisks2/block_devices/") + kernelName(device),
         service + QStringLiteral(".Encrypted"), QStringLiteral("Unlock"));
-    m << passphrase << QVariantMap{};
+    m << passphrase << (look ? QVariantMap{{QStringLiteral("read-only"), true}} : QVariantMap{});
     // Working the key out takes seconds on purpose, and more on a slow machine.
     auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(m, 120000), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, device, w] {
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, device, look, w] {
         w->deleteLater();
         const QDBusPendingReply<QDBusObjectPath> r = *w;
         if (r.isError()) {
@@ -251,7 +260,7 @@ void Desk::unlock(const QString &device, const QString &passphrase)
         for (QRegularExpressionMatch c = coded.match(name); c.hasMatch(); c = coded.match(name, c.capturedStart() + 1))
             name.replace(c.capturedStart(), 3, QChar(c.captured(1).toInt(nullptr, 16)));
         lookForDrives();
-        mount(QStringLiteral("/dev/") + name);
+        mount(QStringLiteral("/dev/") + name, look);
     });
 }
 

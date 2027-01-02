@@ -249,6 +249,7 @@ QtObject {
         { id: "fonts",    glyph: "text",     title: "Fonts",        short: "Fonts",    code: "FNT_46", kind: "app",  category: "", search: "typeface ttf otf letters characters symbols install" },
         { id: "disks",    glyph: "drive",    title: "Disks",        short: "Disks",    code: "DSK_47", kind: "app",  category: "", search: "format erase usb stick drive partition image iso write burn smart health" },
         { id: "camera",   glyph: "camera",   title: "Camera",       short: "Camera",   code: "CAM_48", kind: "app",  category: "", search: "webcam photo picture video film selfie" },
+        { id: "movein",   glyph: "transit",  title: "Move in",      short: "Move in",  code: "MOV_49", kind: "app",  category: "", search: "windows migrate transfer import documents bookmarks onedrive old computer" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },

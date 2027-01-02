@@ -12,6 +12,7 @@
 #   symbiote-app fonts [FILE]...
 #   symbiote-app disks [IMAGE]
 #   symbiote-app camera
+#   symbiote-app movein [FOLDER]...
 #   symbiote-app store [INSTALLER]
 #   symbiote-app scan [TARGET]
 #   symbiote-app capture [PICTURE]

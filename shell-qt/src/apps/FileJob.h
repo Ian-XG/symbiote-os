@@ -29,12 +29,17 @@ class FileJob
 {
 public:
     enum Kind { Copy, Move, Erase, Trash, Restore, Empty };
-    enum Policy { KeepBoth, Replace, Skip };
+    /* Gather is for a folder that comes from Windows: folders of one name become
+       one, what is here already and is the same is left, and what is not gets a
+       name of its own, so that it can be stopped and begun again. */
+    enum Policy { KeepBoth, Replace, Skip, Gather };
 
     FileJob(Kind kind, const QStringList &from, const QString &into = {}, Policy policy = KeepBoth)
         : kind(kind), from(from), into(into), policy(policy) {}
 
     void run();
+    /** Only how much there is: total and files. run() does it when nobody has. */
+    void weigh();
 
     const Kind kind;
     const QStringList from;
@@ -42,17 +47,24 @@ public:
     const Policy policy;
 
     std::atomic<bool> stop{false};
+    const std::atomic<bool> *weighing = nullptr;    // somebody else's: true is enough
     std::atomic<qint64> done{0}, total{0};
-    std::atomic<int> items{0};
+    std::atomic<int> items{0}, files{0};
     QString current();
 
     // To be read once run() is back.
     QStringList errors;
     int failed = 0;
+    int wrote = 0;                          // files that were copied
+    int same = 0;                           // here already
+    int renamed = 0;                        // another of that name was here
+    int online = 0;                         // only its name is on that disk
     QList<QPair<QString, QString>> moved;   // where it was, where it is
 
     static bool there(const QString &path);
     static QString freeName(const QString &path);
+    /** What Windows leaves in folders for itself: no one's file. */
+    static bool residue(const QString &name);
     /** Rename unless something has that name. 0, or errno. */
     static int renameKeeping(const QString &from, const QString &to);
     /** Every trash there is for this person: at home, and on each drive. */
@@ -72,7 +84,7 @@ private:
     void measure(const QString &path, int depth = 0);
     void place(const QString &src, QString dst);
     bool shift(const QString &src, const QString &dst, bool replace);
-    bool copyTree(const QString &src, const QString &dst, bool replace, int depth = 0);
+    bool copyTree(const QString &src, QString dst, bool replace, int depth = 0);
     bool copyFile(const QString &src, const QString &dst, bool replace);
     bool carry(const QString &src, const QString &dst, bool replace);
     bool copyLink(const QString &src, const QString &dst, bool replace);

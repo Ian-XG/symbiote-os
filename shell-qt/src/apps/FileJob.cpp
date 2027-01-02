@@ -18,6 +18,7 @@
 #include <linux/fs.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 #include <vector>
 
@@ -71,8 +72,8 @@ void FileJob::say(const QString &path)
 void FileJob::fail(const QString &path, const QString &why)
 {
     ++failed;
-    if (errors.size() < 40)
-        errors.append(QStringLiteral("%1: %2").arg(baseOf(path), why));
+    if (errors.size() < (policy == Gather ? 2000 : 40))
+        errors.append(QStringLiteral("%1: %2").arg(policy == Gather ? path : baseOf(path), why));
 }
 void FileJob::fail(const QString &path, int err)
 {
@@ -118,6 +119,23 @@ QString FileJob::freeName(const QString &path)
     }
 }
 
+bool FileJob::residue(const QString &name)
+{
+    const QString n = name.toLower();
+    return n == QLatin1String("desktop.ini") || n == QLatin1String("thumbs.db") || n == QLatin1String("ehthumbs.db")
+           || n.startsWith(QLatin1String("~$")) || n.startsWith(QLatin1String("ntuser.")) || n.startsWith(QLatin1String("$recycle"))
+           || n == QLatin1String("system volume information");
+}
+
+/** Its name and size are on the disk and what it holds is not: OneDrive keeps
+ *  it and fetches it when asked. Read from here it would be all zeros. */
+static bool elsewhere(const QString &path, const struct stat &st)
+{
+    if (S_ISLNK(st.st_mode))
+        return QFile::symLinkTarget(path).contains(QLatin1String("unsupported reparse"));
+    return S_ISREG(st.st_mode) && st.st_size >= 4096 && st.st_blocks == 0;
+}
+
 int FileJob::renameKeeping(const QString &from, const QString &to)
 {
     const QByteArray a = raw(from), b = raw(to);
@@ -158,6 +176,19 @@ static mode_t usual(mode_t m)
     return m & ~mask;
 }
 
+/** From a drive that keeps no permissions, where every file says that anybody
+ *  may do anything with it, and run it. */
+static bool plain(int fd, mode_t mode)
+{
+    struct statfs fs;
+    if ((mode & 0777) != 0777 || ::fstatfs(fd, &fs) != 0)
+        return false;
+    switch (static_cast<unsigned long>(fs.f_type)) {
+    case 0x4d44: case 0x2011BAB0: case 0x7366746e: case 0x5346544e: case 0x65735546: return true;   // fat, exfat, ntfs3, ntfs, fuse
+    default: return false;
+    }
+}
+
 /** Something that is handed whole files and asked for whole files. */
 static bool gadget(const QString &path)
 {
@@ -170,11 +201,15 @@ static bool gadget(const QString &path)
 void FileJob::measure(const QString &path, int depth)
 {
     struct stat st;
-    if (stop || depth > DEEPEST || !look(path, &st))
+    if (stop || (weighing && *weighing) || depth > DEEPEST || !look(path, &st))
+        return;
+    if (policy == Gather && ((depth && residue(baseOf(path))) || S_ISLNK(st.st_mode) || elsewhere(path, st)))
         return;
     ++items;
-    if (S_ISREG(st.st_mode))
+    if (S_ISREG(st.st_mode)) {
+        ++files;
         total += st.st_size;
+    }
     QStringList in;
     if (S_ISDIR(st.st_mode) && names(path, &in))
         for (const QString &n : std::as_const(in))
@@ -282,7 +317,7 @@ bool FileJob::copyFile(const QString &src, const QString &dst, bool replace)
     }
     if (!err && !stop) {
         // A drive without permissions refuses this, and that is no reason to stop.
-        (void)!::fchmod(out, st.st_mode & 0777);
+        (void)!::fchmod(out, plain(in, st.st_mode) ? usual(0666) : st.st_mode & 0777);
         const timespec times[2] = {st.st_atim, st.st_mtim};
         (void)!::futimens(out, times);
     }
@@ -299,6 +334,7 @@ bool FileJob::copyFile(const QString &src, const QString &dst, bool replace)
         ::unlink(temp.constData());
     if (err)
         fail(src, err);
+    wrote += !err && !stop;
     return !err && !stop;
 }
 
@@ -328,7 +364,7 @@ bool FileJob::copyLink(const QString &src, const QString &dst, bool replace)
     return false;
 }
 
-bool FileJob::copyTree(const QString &src, const QString &dst, bool replace, int depth)
+bool FileJob::copyTree(const QString &src, QString dst, bool replace, int depth)
 {
     if (stop)
         return false;
@@ -341,6 +377,32 @@ bool FileJob::copyTree(const QString &src, const QString &dst, bool replace, int
     if (depth > DEEPEST) {
         fail(src, QStringLiteral("too many folders inside folders"));
         return false;
+    }
+    if (policy == Gather) {
+        if (elsewhere(src, st)) {
+            ++online;
+            fail(src, QStringLiteral("it is only in OneDrive, and not on this disk"));
+            return false;
+        }
+        // Windows keeps the old names of its folders as links to the new ones.
+        if (S_ISLNK(st.st_mode) || (depth && residue(baseOf(src))))
+            return true;
+        if (!S_ISDIR(st.st_mode) || (look(dst, &old) && !S_ISDIR(old.st_mode))) {
+            const QString wanted = dst;
+            const qsizetype dot = [&] { const QString n = baseOf(dst); const qsizetype d = n.lastIndexOf(QLatin1Char('.')); return dst.size() - n.size() + (d > 0 && S_ISREG(st.st_mode) ? d : n.size()); }();
+            for (int n = 2; look(dst, &old); ++n) {
+                if (S_ISREG(old.st_mode) && S_ISREG(st.st_mode) && old.st_size == st.st_size && qAbs(old.st_mtim.tv_sec - st.st_mtim.tv_sec) <= 2) {
+                    ++same;
+                    done += st.st_size;
+                    return true;
+                }
+                if (S_ISDIR(old.st_mode) && S_ISDIR(st.st_mode))
+                    break;
+                dst = QStringLiteral("%1 (%2)%3").arg(wanted.left(dot)).arg(n).arg(wanted.mid(dot));
+            }
+            if (dst != wanted)
+                ++renamed;
+        }
     }
     const bool had = look(dst, &old);
     if (had && S_ISDIR(old.st_mode) != S_ISDIR(st.st_mode)) {
@@ -373,7 +435,7 @@ bool FileJob::copyTree(const QString &src, const QString &dst, bool replace, int
         all = copyTree(src + QLatin1Char('/') + n, dst + QLatin1Char('/') + n, replace, depth + 1) && all;
     if (!had) {
         // Last, or a folder nobody may write to could not have been filled.
-        (void)!::chmod(raw(dst).constData(), gadget(src) ? usual(0777) : st.st_mode & 0777);
+        (void)!::chmod(raw(dst).constData(), gadget(src) || policy == Gather ? usual(0777) : st.st_mode & 0777);
         const timespec times[2] = {st.st_atim, st.st_mtim};
         if (st.st_mtim.tv_sec > 0)
             (void)!::utimensat(AT_FDCWD, raw(dst).constData(), times, 0);
@@ -599,11 +661,17 @@ void FileJob::restore(const QString &path)
 
 // ── all of it ──────────────────────────────────────────────────
 
+void FileJob::weigh()
+{
+    for (const QString &p : from)
+        measure(p);
+}
+
 void FileJob::run()
 {
     if (kind == Copy || kind == Move) {
-        for (const QString &p : from)
-            measure(p);
+        if (!items)
+            weigh();
         for (const QString &p : from) {
             if (stop)
                 break;
