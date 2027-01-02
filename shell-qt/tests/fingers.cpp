@@ -1,6 +1,7 @@
 // Fingers in place of the password, against a made-up fprintd.
 #include "../src/Fingers.h"
 
+#include <QStandardPaths>
 #include <QCoreApplication>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
@@ -154,8 +155,10 @@ int main(int argc, char **argv)
     r.has.removeAll("left-thumb");
     is(f.learning() + learnt, "right-index-finger", "what nobody asked for is not listened to");
 
+    is(QFile::exists(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/symbiote/finger-known") ? "there" : "gone", "there", "the lock screen can say so");
     f.forget("right-index-finger"), wait(300);
     is(names(f.known()) + r.has.join(' ') + (r.claimed ? "held" : ""), "", "forgotten");
+    is(QFile::exists(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/symbiote/finger-known") ? "there" : "gone", "gone", "and the lock screen no longer speaks of it");
     r.there = false;
     f.look(), wait(200);
     is(f.present() ? "yes" : "no", "no", "pulled out");

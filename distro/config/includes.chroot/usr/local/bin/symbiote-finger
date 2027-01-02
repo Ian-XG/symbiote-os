@@ -15,9 +15,12 @@ case "${1:-}" in
 watch)
 	who=$(id -un)
 	command -v fprintd-verify >/dev/null 2>&1 || exit 0
-	[ "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/symbiote/finger-lock" 2>/dev/null)" != off ] || exit 0
+	own=${XDG_CONFIG_HOME:-$HOME/.config}/symbiote
+	[ "$(cat "$own/finger-lock" 2>/dev/null)" != off ] || exit 0
 	LC_ALL=C; export LC_ALL
-	fprintd-list "$who" 2>/dev/null | grep -Eq '^ *- #[0-9]+: ' || exit 0
+	fprintd-list "$who" 2>/dev/null | grep -Eq '^ *- #[0-9]+: ' || { rm -f "$own/finger-known"; exit 0; }
+	# For the next time it is locked: see symbiote-lock.
+	mkdir -p "$own" && echo yes > "$own/finger-known"
 
 	said=$(mktemp) || exit 1
 	reading=

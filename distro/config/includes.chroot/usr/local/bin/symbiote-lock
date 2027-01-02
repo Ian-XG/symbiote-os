@@ -36,7 +36,10 @@ case "$scale" in 1|2|3|4) ;; *) scale=1 ;; esac
 
 made="${XDG_RUNTIME_DIR:-/tmp}/symbiote-lock"
 mkdir -p -m 700 "$made"
-sed "s|@NAME@|$name|" "$LOOKS/lock/$layout.ui" > "$made/lock.ui"
+own=${XDG_CONFIG_HOME:-$HOME/.config}/symbiote
+# Only said where a finger does open it: symbiote-finger leaves word.
+if [ -e "$own/finger-known" ] && [ "$(cat "$own/finger-lock" 2>/dev/null)" != off ]; then drop=; else drop='/id="finger-label"/d'; fi
+sed -e "$drop" -e "s|@NAME@|$name|" "$LOOKS/lock/$layout.ui" > "$made/lock.ui"
 sed "s|@SCALE@|$scale|" "$LOOKS/lock/lock.css" > "$made/looks.css"
 cat > "$made/lock.css" <<CSS
 @import url("file://$made/looks.css");

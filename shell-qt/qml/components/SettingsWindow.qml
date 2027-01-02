@@ -1890,6 +1890,7 @@ Item {
                         label: Fingers.learning === "" ? (Fingers.known.length ? "Add another" : "Add a finger") : Fingers.say || "Waiting for your password"
                         hint: Account.hasPassword === "no" ? "An account without a password opens by itself. Set one first."
                             : Fingers.error ? Fingers.error
+                            : Fingers.learning !== "" && Fingers.say === "" ? "So that nobody else teaches it theirs"
                             : Fingers.learning !== "" ? Fingers.known.length ? "Another finger, or the same one a bit to the side" : "The one you would touch it with"
                             : "The reader keeps what it learns on this computer. After it was turned off, it is the password that opens it."
                         separator: Fingers.known.length > 0

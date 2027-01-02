@@ -44,6 +44,9 @@ public:
     /** Whose password to ask for: mine if it will do, or the first that does. */
     static QString whom(const QList<Party> &parties, uint me);
     /** One line of polkit's helper: what it is, and the words. */
+    /** What is asked for in words a person knows, where the program's own are
+        about its insides; otherwise those. */
+    static QString plain(const QString &action, const QString &text, const QString &unit);
     static QString line(const QString &raw, QString *kind);
 
 signals:

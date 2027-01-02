@@ -207,6 +207,9 @@ int main(int argc, char **argv)
     is(Authority::whom({user(65534), user(0)}, 0), "root", "oneself before anybody");
     is(Authority::whom({{"unix-group", {{"gid", 0u}}}}, 0), "", "a group has no password");
 
+    is(Authority::plain("org.freedesktop.systemd1.manage-units", "theirs", "symbiote-finger@on.service"), "Let a finger stand for the password in a terminal", "in plain words");
+    is(Authority::plain("org.freedesktop.systemd1.manage-units", "theirs", "ssh.service"), "theirs", "what is not ours says it itself");
+
     // Notes, between the page and the file.
     const QString md = "Trip\n- [ ] bags\n  - [x] tent\n- one\n* two\na - b\n";
     is(Notes::fromDisk(md), QString::fromUtf8("Trip\n□ bags\n  ■ tent\n• one\n• two\na - b\n"), "a note, as it is seen");

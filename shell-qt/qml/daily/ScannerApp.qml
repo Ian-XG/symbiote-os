@@ -15,6 +15,7 @@ AppWindow {
     minimumWidth: 760
     minimumHeight: 480
     thins: false
+    extra: picker.visible
     readonly property var all: core.pages
     property int at: 0
     readonly property var page: all[at] || null
@@ -79,7 +80,7 @@ AppWindow {
                 core.save(p, small === true)
             } })
     }
-    function print() { if (all.length && !leaving) toPaper({ title: all.length === 1 ? "A sheet" : all.length + " sheets", pdf: function () { win.save("pdf") }, send: function (how) { return core.print(how) } }) }
+    function putOnPaper() { if (all.length && !leaving) toPaper({ title: all.length === 1 ? "A sheet" : all.length + " sheets", pdf: function () { win.save("pdf") }, send: function (how) { return core.print(how) } }) }
     function step(n) { if (!cropping) at = Math.max(0, Math.min(all.length - 1, at + n)) }
     function crop() {
         if (!page) return
@@ -93,7 +94,7 @@ AppWindow {
         else if (a.indexOf("all ") === 0) core.wear(-1, a.slice(4))
         else if (a === "small") save("pdf", true)
         else if (a === "jpg" || a === "png" || a === "pdf") save(a)
-        else if (a === "print") print()
+        else if (a === "print") putOnPaper()
         else if (a === "bring") choose()
         else if (a === "address") address()
         else if (a === "look") core.look()
@@ -107,7 +108,7 @@ AppWindow {
     Key { sequences: ["Return", "Enter"]; autoRepeat: false; onActivated: if (win.cropping) win.crop(); else win.go() }
     Key { sequences: ["Escape"]; onActivated: if (win.cropping) win.cropping = false; else if (core.busy) core.stop() }
     Key { sequences: [StandardKey.Save]; onActivated: win.save("pdf") }
-    Key { sequences: [StandardKey.Print]; onActivated: win.print() }
+    Key { sequences: [StandardKey.Print]; onActivated: win.putOnPaper() }
     Key { sequences: [StandardKey.Open]; onActivated: win.choose() }
     Key { sequences: [StandardKey.Undo]; onActivated: core.undo() }
     Key { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; onActivated: core.redo() }
@@ -408,7 +409,7 @@ AppWindow {
             visible: win.all.length > 0
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 }
             ToolButton { glyph: "save"; tip: "Save as PDF  Ctrl S"; enabled: !core.busy && !win.leaving; onClicked: win.save("pdf") }
-            ToolButton { glyph: "printer"; tip: "Print: a copy  Ctrl P"; enabled: !core.busy && !win.leaving; onClicked: win.print() }
+            ToolButton { glyph: "printer"; tip: "Print: a copy  Ctrl P"; enabled: !core.busy && !win.leaving; onClicked: win.putOnPaper() }
             ToolButton { id: as; glyph: "down"; tip: "Save as…"; enabled: !core.busy && !win.leaving
                 onClicked: win.popup(as, 0, as.height + 8, [{ label: "PDF…", action: "pdf" }, { label: "Small PDF, to send…", action: "small" }, { label: win.all.length > 1 ? "Pictures, JPG…" : "Picture, JPG…", action: "jpg" }, { label: win.all.length > 1 ? "Pictures, PNG…" : "Picture, PNG…", action: "png" }]) }
         }

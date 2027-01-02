@@ -85,7 +85,7 @@ AppWindow {
                           grid.forceActiveFocus()
                       } })
     }
-    function print() {
+    function putOnPaper() {
         if (grid.typing && !grid.commit(0, 0)) return
         toPaper({ title: file.name || "Untitled", pdf: function () { win.exportAs("pdf") }, send: function (how) { return file.print(how) } })
     }
@@ -116,7 +116,7 @@ AppWindow {
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
     Key { sequences: ["Ctrl+N"]; onActivated: Desk.app("sheet", []) }
     Key { sequences: ["Ctrl+W"]; onActivated: win.close() }
-    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.putOnPaper() }
     Key { sequences: ["Ctrl+F"]; onActivated: finder.begin(false) }
     Key { sequences: ["Ctrl+H"]; onActivated: finder.begin(true) }
     Key { sequences: ["F3"]; onActivated: finder.go(false) }
@@ -188,7 +188,7 @@ AppWindow {
         case "names": return names()
         case "saveas": return saveAs()
         case "pdf": return exportAs("pdf")
-        case "print": return print()
+        case "print": return putOnPaper()
         case "csv": return exportAs("csv")
         case "files": Desk.app("files", ["--select", file.path]); break
         case "keys": keys.visible = true; return

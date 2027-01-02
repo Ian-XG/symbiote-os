@@ -128,6 +128,10 @@ QString ProcessMonitor::terminate(int pid)
     if (pid == int(getpid()))
         return QStringLiteral("that is the shell itself");
 
+    // symbiote-shell-run: without it a desktop that falls does not come back.
+    if (pid == int(getppid()))
+        return QStringLiteral("that is what brings the shell back if it stops");
+
     /* Killing the compositor takes the whole desktop with it, including every
        window the operator has open. Naming the reason is more use than a
        generic refusal. */

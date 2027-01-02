@@ -9,6 +9,20 @@ work=$(mktemp -d /var/tmp/symbiote-test.XXXXXX)
 other=$(mktemp -d /dev/shm/symbiote-test.XXXXXX)
 trap 'rm -rf -- "$work" "$other"' EXIT
 
+# A window's keys rest while a dialog lies over it, and each app has to say that
+# its file picker is open: without that, Enter in Save started another scan.
+for f in $(grep -rl "FilePicker {" qml); do
+    for id in $(grep -o "FilePicker { *id: [a-z]*" "$f" | sed 's/.* //'); do
+        grep -q "extra:.*\b$id\.visible" "$f" || { echo "$f: its keys go on working behind $id"; exit 1; }
+    done
+done
+
+# Names Qt keeps for itself: built in it lets them by, and read from a file the
+# whole window is refused.
+if grep -rnE "^ *function (print|gc|eval|qsTr|escape|unescape|parseInt|parseFloat|isNaN|isFinite|encodeURI|decodeURI)\(" qml; then
+    echo "Qt does not take a function of that name"; exit 1
+fi
+
 declare -A parts
 all=()
 want() {   # name, headers with signals, sources: compiled once, whoever wants them

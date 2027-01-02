@@ -11,6 +11,7 @@ AppWindow {
     minimumWidth: 620
     minimumHeight: 440
     covered: true
+    extra: picking.visible
 
     /** "" | "found" | "maps" | "pins" */
     property string side: ""

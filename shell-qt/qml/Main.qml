@@ -67,9 +67,9 @@ Window {
                                    || desktopMenu.visible || iconMenu.visible
     property bool lifted: false
     readonly property Item deck: lifted ? front.contentItem : win.contentItem
-    function lift() {
+    function lift(anyway) {
         // Settings may be in a window too, with every other one put away.
-        var up = Windows.windows.some(function (w) { return !w.minimized }) || settingsShown && settingsLifted
+        var up = anyway === true || Windows.windows.some(function (w) { return !w.minimized }) || settingsShown && settingsLifted
         if (up !== lifted) {
             Fx.crossing = true
             lifted = up
@@ -81,8 +81,18 @@ Window {
         // What is behind, for the glass to bend: once this one is out of the way.
         Photos.dropScreen()
         if (lifted) settle.restart()
-        else settle.stop()
+        else { settle.stop(); if (!win.active) { win.requestActivate(); deaf.restart() } }
     }
+    /* With the last window closed or put away, the compositor leaves the
+       keyboard with nobody: it does not look among what is kept at the bottom.
+       So a menu opened by its key showed a field that took nothing, and no key
+       moved the icons. The desktop asks for it. */
+    readonly property bool bare: !(settingsShown && settingsLifted) && !Windows.windows.some(function (w) { return !w.minimized })
+    onBareChanged: if (bare) backToUs.restart(); else backToUs.stop()
+    // It is refused while the pointer is taken to be over what was just put
+    // away. A window that has just come is given the keyboard, whatever else.
+    Timer { id: deaf; interval: 150; onTriggered: if (win.menuUp && !win.lifted && !win.active) win.lift(true) }
+    Timer { id: backToUs; interval: 120; onTriggered: if (win.bare) win.requestActivate() }
     function handKeys() { if (launcherOpen) launcherPanel.takeKeys(); else if (clipOpen) clipPanel.takeKeys() }
     /* The click that opens a menu may be the one that brings the keyboard to
        the desktop. Opened in the same breath, the menu got the keyboard first
@@ -168,7 +178,8 @@ Window {
         onVisibleChanged: if (visible) WorkArea.catchInside(over, catches)
         onActiveChanged: if (active && win.settingsShown) win.settingsFront = true
 
-        Shortcut { sequences: ["Escape"]; onActivated: win.settingsOpen = false }
+        // A menu over it goes first.
+        Shortcut { sequences: ["Escape"]; onActivated: win.closeTopmost() }
     }
     /** One of these at a time: opened by a key, two used to lie on each other. */
     function alone(which) {
@@ -184,7 +195,7 @@ Window {
     onDropOpenChanged: if (dropOpen) alone("dropOpen")
     onClipOpenChanged: if (clipOpen) alone("clipOpen")
     readonly property bool frontNeeded: menuUp
-    onFrontNeededChanged: if (!frontNeeded) front.visible = false
+    onFrontNeededChanged: if (!frontNeeded) { front.visible = false; if (bare) backToUs.restart() }
 
     Window {
         id: front

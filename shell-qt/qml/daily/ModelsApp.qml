@@ -11,6 +11,7 @@ AppWindow {
     minimumWidth: 640
     minimumHeight: 420
     thins: false
+    extra: picking.visible
 
     property string page: "chosen"
     property string open: ""

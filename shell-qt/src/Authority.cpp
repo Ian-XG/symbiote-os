@@ -149,6 +149,19 @@ QString Authority::whom(const QList<Party> &parties, uint me)
     return first;
 }
 
+QString Authority::plain(const QString &action, const QString &text, const QString &unit)
+{
+    if (action == QLatin1String("net.reactivated.fprint.device.enroll"))
+        return s("Change which fingers this computer knows");
+    if (action == QLatin1String("org.freedesktop.systemd1.manage-units")) {
+        if (unit == QLatin1String("symbiote-finger@on.service"))
+            return s("Let a finger stand for the password in a terminal");
+        if (unit == QLatin1String("symbiote-finger@off.service"))
+            return s("Ask for the password in a terminal, and not a finger");
+    }
+    return text;
+}
+
 QString Authority::line(const QString &raw, QString *kind)
 {
     const int cut = raw.indexOf(u' ');
@@ -221,7 +234,7 @@ void Authority::next()
     bool number = false;
     if (pid.toInt(&number) > 0 && number)
         program = QFileInfo(QFile::symLinkTarget(s("/proc/%1/exe").arg(pid))).fileName();
-    set({{"message", a.message}, {"action", a.action}, {"who", a.who}, {"program", program},
+    set({{"message", plain(a.action, a.message, a.details.value(s("unit")))}, {"action", a.action}, {"who", a.who}, {"program", program},
          {"command", a.details.value(s("command_line"))}, {"prompt", s("Password")}, {"hidden", true}, {"busy", true}});
     begin();
 }

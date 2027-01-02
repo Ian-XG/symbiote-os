@@ -12,7 +12,7 @@ AppWindow {
     minimumWidth: 680
     minimumHeight: 440
     thins: false
-    extra: dark.visible
+    extra: dark.visible || picking.visible
 
     property string page: "mode"
     property string words: ""

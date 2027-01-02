@@ -167,7 +167,7 @@ AppWindow {
         view.markSelected(kind, kind === "highlight" ? "#ffe14d" : ink)
     }
     function undo() { var p = core.undo(); if (p >= 0 && Math.abs(p - view.page) > 1) toPage(p) }
-    function print() { if (here) toPaper({ title: core.name, pdf: function () { win.saveAs() }, send: function (how) { return core.print(how) } }) }
+    function putOnPaper() { if (here) toPaper({ title: core.name, pdf: function () { win.saveAs() }, send: function (how) { return core.print(how) } }) }
     function use(t) { filler.done(true); tool = tool === t ? "" : t; view.selectNone(); if (tool && !mayMark) { tool = ""; say("Whoever made it does not let it be marked") } }
 
     component Key: Shortcut { enabled: !win.modal && !filler.visible }
@@ -175,7 +175,7 @@ AppWindow {
     Key { sequences: ["Ctrl+O"]; onActivated: win.choose() }
     Key { sequences: ["Ctrl+S"]; onActivated: if (core.modified) win.save(); else win.say("There is nothing new to save") }
     Key { sequences: ["Ctrl+Shift+S"]; onActivated: if (win.here) win.saveAs() }
-    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.putOnPaper() }
     Key { sequences: ["Ctrl+W"]; onActivated: win.close() }
     Key { sequences: ["Ctrl+F", "/"]; onActivated: win.find() }
     Key { sequences: ["F3", "Ctrl+G"]; onActivated: core.step(1) }
@@ -232,7 +232,7 @@ AppWindow {
         case "open": return choose()
         case "save": return save()
         case "saveAs": return saveAs()
-        case "print": return print()
+        case "print": return putOnPaper()
         case "undo": return undo()
         case "files": return Desk.app("files", ["--select", core.path])
         case "drop": return Desk.sendWithDrop([core.path])

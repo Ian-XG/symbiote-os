@@ -101,7 +101,7 @@ AppWindow {
         picker.pick({ title: "Open", folder: file.path ? Desk.parentOf(file.path) : Desk.home, only: kinds,
                       then: function (p) { if (!file.blank) Desk.app("writer", [p]); else win.load(p); view.forceActiveFocus() } })
     }
-    function print() {
+    function putOnPaper() {
         toPaper({ title: file.name || "Untitled", pdf: function () { win.exportAs("pdf") }, send: function (how) { return file.print(how) } })
     }
     function leaving(next) {
@@ -167,7 +167,7 @@ AppWindow {
     Key { sequences: ["Ctrl+Shift+S"]; onActivated: win.saveAs() }
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
     Key { sequences: ["Ctrl+N"]; onActivated: Desk.app("writer", []) }
-    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.putOnPaper() }
     Key { sequences: ["Ctrl+W"]; onActivated: win.close() }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+F"]; onActivated: finder.begin(false) }
     Shortcut { enabled: !win.modal; sequences: ["Ctrl+H"]; onActivated: finder.begin(true) }
@@ -329,7 +329,7 @@ AppWindow {
         case "new": return Desk.app("writer", [])
         case "save": return save()
         case "saveAs": return saveAs()
-        case "print": return print()
+        case "print": return putOnPaper()
         case "calm": return calm()
         case "white": whitePaper = !whitePaper; break
         case "smart": file.smart = !file.smart; break

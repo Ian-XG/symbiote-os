@@ -56,6 +56,8 @@ void AccountService::look()
 
 void AccountService::clear()
 {
+    // It may have been changed somewhere else, as in a terminal.
+    if (!busy()) look();
     if (m_error.isEmpty() && !m_saved)
         return;
     m_error.clear();

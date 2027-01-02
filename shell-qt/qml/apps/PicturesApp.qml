@@ -104,7 +104,7 @@ AppWindow {
     Key { sequences: ["Escape"]; onActivated: if (win.full) win.visibility = Window.Windowed; else win.reset() }
     Key { sequences: ["Delete"]; onActivated: win.trash() }
     Key { sequences: ["Ctrl+O"]; onActivated: win.open() }
-    Key { sequences: ["Ctrl+P"]; onActivated: win.print() }
+    Key { sequences: ["Ctrl+P"]; onActivated: win.putOnPaper() }
     Key { sequences: ["Ctrl+C"]; onActivated: if (win.path) { Desk.putFiles([win.path], false); win.say("Picture copied") } }
 
     Item {
@@ -181,11 +181,11 @@ AppWindow {
             onWheel: function (e) { win.zoomTo(win.zoom * Math.pow(1.0015, e.angleDelta.y || e.pixelDelta.y * 2), e.x, e.y) }
         }
     }
-    function print() {
+    function putOnPaper() {
         if (path) toPaper({ title: path.split("/").pop(), pages: false, send: function (how) { return Printing.sendPicture(win.path, how) } })
     }
     onPicked: function (a) {
-        if (a === "print") print()
+        if (a === "print") putOnPaper()
         else if (a === "copy") { Desk.putFiles([path], false); say("Picture copied") }
         else if (a === "files") Desk.app("files", ["--select", path])
         else if (a === "drop") Desk.sendWithDrop([path])

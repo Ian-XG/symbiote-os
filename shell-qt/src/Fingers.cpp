@@ -6,6 +6,7 @@
 #include <QDBusPendingReply>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -16,6 +17,9 @@ static const QString WHO = s("net.reactivated.Fprint"), DEVICE = s("net.reactiva
 static const QStringList ALL{s("right-index-finger"), s("left-index-finger"), s("right-thumb"), s("left-thumb"), s("right-middle-finger"), s("left-middle-finger"),
                              s("right-ring-finger"), s("left-ring-finger"), s("right-little-finger"), s("left-little-finger")};
 
+/** What symbiote-lock reads to say that a finger opens it: asking the reader
+    there would keep the screen open meanwhile. symbiote-finger corrects it. */
+static QString noted() { return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + s("/symbiote/finger-known"); }
 static QString setting() { return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + s("/symbiote/finger-lock"); }
 
 QString Fingers::name(const QString &f)
@@ -136,6 +140,8 @@ void Fingers::look()
             m_known.clear();
             const QStringList has = a.value(0).toStringList();
             for (const QString &f : ALL) if (has.contains(f)) m_known << f;
+            if (m_known.isEmpty()) QFile::remove(noted());
+            else if (QDir().mkpath(QFileInfo(noted()).path())) { if (QFile f(noted()); f.open(QIODevice::WriteOnly)) f.write("yes\n"); }
             emit changed();
         });
     });
