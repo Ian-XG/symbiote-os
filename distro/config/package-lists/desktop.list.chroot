@@ -277,6 +277,12 @@ bolt
 thermald
 iio-sensor-proxy
 
+# Scanners, on a cable and on the network, for the Paper Scanner. What would
+# share them with other computers stays off (see 0300-security).
+libsane1
+sane-utils
+sane-airscan
+
 # symbiote-persist auto adds a partition in the free space of the boot medium:
 # sfdisk comes with util-linux, partprobe does not.
 parted

@@ -16,6 +16,3 @@ printer-driver-hpcups
 # To add one by hand.
 system-config-printer
 cups-pk-helper
-# The glass on top of it.
-sane-airscan
-simple-scan

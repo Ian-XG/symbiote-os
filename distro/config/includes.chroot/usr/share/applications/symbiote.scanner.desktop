@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Paper Scanner
+Comment=Scan papers and photos, and save them as PDF or pictures
+Exec=symbiote-app scanner %F
+Icon=scanner
+Terminal=false
+Categories=Graphics;Scanning;
+Keywords=scan;document;copy;pdf;
+StartupWMClass=symbiote.scanner

@@ -972,6 +972,18 @@ private:
              "..X.XXX.X../"
              "..X.....X../"
              "..XXXXXXX.."},
+            {"scanner",
+             "XXX......../"
+             "X..XXX...../"
+             ".XX...XXX../"
+             "...XXX...XX/"
+             "......XXXXX/"
+             "XXXXXXXXXXX/"
+             "X.........X/"
+             "X.XXXXXXX.X/"
+             "X.........X/"
+             "X.......X.X/"
+             "XXXXXXXXXXX"},
             {"store",
              "...XXXXX.../"
              "...X...X.../"

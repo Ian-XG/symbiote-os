@@ -15,6 +15,7 @@
 #include "../daily/Survive.h"
 #include "../daily/Disks.h"
 #include "../daily/Camera.h"
+#include "../daily/Scanner.h"
 #include "../daily/MoveIn.h"
 #include "../daily/Reader.h"
 #include "../daily/Screen.h"
@@ -86,7 +87,7 @@ const Known APPS[] = {
     {"reader", "ReaderApp", "Reader"},   {"archive", "ArchiveApp", "Archives"},
     {"fonts", "FontsApp", "Fonts"},
     {"disks", "DisksApp", "Disks"},
-    {"camera", "CameraApp", "Camera"},
+    {"camera", "CameraApp", "Camera"}, {"scanner", "ScannerApp", "Paper Scanner"},
     {"movein", "MoveInApp", "Move in"},
     {"survival", "SurvivalApp", "Survival"},
     {"models", "ModelsApp", "Models"},
@@ -250,6 +251,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     qmlRegisterType<Models>("Symbiote.Parts", 1, 0, "Models");
     qmlRegisterType<Fonts>("Symbiote.Parts", 1, 0, "Fonts");
     qmlRegisterType<Disks>("Symbiote.Parts", 1, 0, "Disks");
+    qmlRegisterType<Scanner>("Symbiote.Parts", 1, 0, "Scanner");
     qmlRegisterType<Camera>("Symbiote.Parts", 1, 0, "Camera");
     qmlRegisterType<MoveIn>("Symbiote.Parts", 1, 0, "MoveIn");
     qmlRegisterType<CameraView>("Symbiote.Parts", 1, 0, "CameraView");
@@ -312,6 +314,7 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     engine.addImageProvider(QStringLiteral("art"), new ArtProvider);
     engine.addImageProvider(QStringLiteral("thumb"), new ThumbProvider);
     engine.addImageProvider(QStringLiteral("look"), new LookProvider);
+    engine.addImageProvider(QStringLiteral("sheet"), new SheetProvider);
     auto *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("Store"), &store);
     ctx->setContextProperty(QStringLiteral("Apps"), &none);

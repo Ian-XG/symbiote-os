@@ -118,7 +118,7 @@ jobs:
           before=$(du -sxm / 2>/dev/null | cut -f1)
           "$it" on || { tail -40 /var/lib/symbiote-printing/log; cat /var/lib/symbiote-printing/state; exit 1; }
           grep -x state=on /var/lib/symbiote-printing/state
-          for p in lp lpstat lpoptions system-config-printer simple-scan; do command -v "$p"; done
+          for p in lp lpstat lpoptions system-config-printer; do command -v "$p"; done
           id -nG somebody | grep -qw lpadmin
           ls /usr/share/cups/data | head -20
           grep -E "^(Need to get|After this)|^Fetched" /var/lib/symbiote-printing/log

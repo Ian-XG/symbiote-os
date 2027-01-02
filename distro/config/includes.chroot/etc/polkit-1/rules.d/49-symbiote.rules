@@ -114,6 +114,13 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 
+    /* Scanners on the network, which say they are there for some seconds. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && action.lookup("verb") === "start"
+        && action.lookup("unit") === "symbiote-seek.service") {
+        return polkit.Result.YES;
+    }
+
     /* Printing, on and off. Which packages that means is on the disk, where
      * only root writes. */
     if (action.id === "org.freedesktop.systemd1.manage-units"

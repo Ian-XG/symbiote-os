@@ -1,0 +1,6 @@
+# Scanners on a cable, for whoever sits at the computer.
+#
+# What SANE knows to be a scanner it gives to a group of its own, which accounts
+# are not in. This gives it to the group that can already use cameras as well,
+# and takes nothing away: a printer that also scans is still the printer's.
+ACTION!="remove", ENV{DEVNAME}!="", ENV{libsane_matched}=="yes", RUN+="/bin/setfacl -m g:video:rw $env{DEVNAME}"

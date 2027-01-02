@@ -123,6 +123,9 @@ the program, ends before it was; shutting down asks about it first.
 - **Disks**: what is on each drive and how it is doing, emptying one, locking it
   with a password, and writing an image to a stick.
 - **Camera**: pictures and films, on only while it is looked at.
+- **Paper Scanner**: papers and photos, from the glass or the feeder, on a cable or
+  on the network, to PDF, to pictures or straight to the printer; straightened,
+  cropped and with the paper made white.
 - **Move in**: brings the files and bookmarks of a Windows or a Mac, which is only read.
 - **Survival**: guides for a power cut, first aid, water and the rest, each with
   the official page it was read on ([how they are kept](docs/guides.md)); a mode

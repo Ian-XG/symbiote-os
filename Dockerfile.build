@@ -50,6 +50,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       sqlite3 \
       flatpak \
       dbus-daemon \
+      sane-utils \
+      sane-airscan \
       bsdutils \
       zlib1g-dev \
       wayland-protocols \

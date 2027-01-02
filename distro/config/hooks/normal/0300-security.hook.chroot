@@ -37,6 +37,10 @@ systemctl mask ssh.service 2>/dev/null || true
 systemctl disable tor.service 2>/dev/null || true
 systemctl disable tor@default.service 2>/dev/null || true
 
+# Scanning from here needs nothing listening: that is for lending the scanner.
+systemctl disable saned.socket 2>/dev/null || true
+systemctl mask saned.socket 2>/dev/null || true
+
 # Lynis audits the machine when somebody runs it. Its package also does so every
 # day by itself, which takes minutes of processor and asks the network about its
 # own version.

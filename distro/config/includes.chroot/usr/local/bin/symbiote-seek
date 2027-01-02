@@ -1,0 +1,27 @@
+#!/bin/sh
+# Let what is on this network say that it is there, for some seconds.
+#
+#   symbiote-seek [SECONDS]        the Paper Scanner does this (symbiote-seek.service)
+#
+# It adds one rule to the chain that printing uses, for local addresses and that
+# one port, and takes the same rule away again: what printing put there stays.
+set -eu
+seconds=${1:-6}
+case $seconds in ''|*[!0-9]*) echo "symbiote-seek: how many seconds?" >&2; exit 2 ;; esac
+
+# Whoever took the firewall down, or wrote another, has no such chain.
+nft list chain inet filter print_in >/dev/null 2>&1 || exit 0
+
+rule=
+close() {
+	[ -z "$rule" ] || nft delete rule inet filter print_in handle "$rule" 2>/dev/null || true
+	rule=
+}
+trap close EXIT
+trap 'exit 0' INT TERM HUP
+
+rule=$(nft -ea add rule inet filter print_in \
+	ip saddr '{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 }' udp dport 5353 accept |
+	sed -n 's/.*# handle \([0-9][0-9]*\)$/\1/p' | tail -n 1)
+sleep "$seconds" &
+wait $!

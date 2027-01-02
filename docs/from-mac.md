@@ -39,6 +39,7 @@ starts).
 | Preview | **Reader** and **Pictures** |
 | Finder, Spotlight | **Files**, and the search of the launcher |
 | Notes, Calendar, Clock, Calculator, Photo Booth | **Notes**, **Calendar**, **Clock**, **Calculator**, **Camera** |
+| Image Capture, scanning in Preview | **Paper Scanner** |
 | QuickTime Player, Music with your own files | **Player** |
 | Time Machine | **Backup**, which makes copies of its own. Those of Time Machine are not read |
 | Disk Utility, Activity Monitor, Screenshot, TextEdit | **Disks**, **Monitor**, **Capture**, **Editor** |
