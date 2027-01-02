@@ -81,18 +81,22 @@ read)
 			# Its tool cannot mount anything in Debian: the kernel reads it, and
 			# bindfs makes what is in it that of who is sitting here.
 			mkdir -p /tmp/raw
-			mount -t hfsplus -o ro,loop "/tmp/$n.img" /tmp/raw && bindfs -r --force-user=somebody --force-group=somebody --perms=u+rD /tmp/raw "$at" ;;
+			mount -t hfsplus -o ro,loop "/tmp/$n.img" /tmp/raw || { echo "no hfsplus in this kernel: not tried"; continue; }
+			bindfs -r --force-user=somebody --force-group=somebody --perms=u+rD /tmp/raw "$at" ;;
 		locked)
-			fsapfsinfo "/tmp/$n.img" | grep -A1 "Name\|locked"
+			fsapfsinfo "/tmp/$n.img" | grep "Name\|locked"
+			for i in 1 2; do as timeout 30 fsapfsmount -f $i "/tmp/$n.img" "$at" < /dev/null; echo "volume $i said $?"; timeout 5 ls "$at" || true; umount -l "$at" || true; done
 			for p in "" "wrong"; do
 				echo "-- with the password '$p'"
-				as timeout 30 fsapfsmount ${p:+-p "$p"} "/tmp/$n.img" "$at" < /dev/null; echo "said $?"
-				ls -la "$at" "$at"/*; as fusermount3 -u "$at"
+				timeout -k 2 20 setpriv --reuid=somebody --regid=somebody --init-groups fsapfsmount -v -f all ${p:+-p "$p"} "/tmp/$n.img" "$at" < /dev/null > /tmp/said 2>&1 &
+				sleep 6
+				timeout 5 ls -la "$at" || true; timeout 5 ls -la "$at"/* || true
+				wait || true; head -c 1500 /tmp/said; umount -l "$at" || true
 			done
-			as fsapfsmount -p "correct horse" "/tmp/$n.img" "$at" ;;
+			as timeout 30 fsapfsmount -f 2 -p "correct horse" "/tmp/$n.img" "$at" ;;
 		*) as fsapfsmount "/tmp/$n.img" "$at" ;;
 		esac
-		as bash -c 'ls -la "$0"; r=$(find "$0" -maxdepth 2 -name sums | head -1); [ -n "$r" ] && cd "${r%/*}" && pwd && ls -ln Users/ana && md5sum -c sums && readlink "Users/ana/Pictures/a link"' "$at" || echo "FAILED $n"
+		as timeout 60 bash -c 'ls -la "$0"; r=$(find "$0" -maxdepth 2 -name sums | head -1); [ -n "$r" ] && cd "${r%/*}" && pwd && ls -ln Users/ana && md5sum -c sums && readlink "Users/ana/Pictures/a link"' "$at" || echo "FAILED $n"
 	done
 	;;
 esac
