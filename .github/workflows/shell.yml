@@ -69,9 +69,10 @@ jobs:
         run: |
           docker run --rm -v "$PWD":/build -w /build symbiote-build bash -euo pipefail -c '
             cd shell-qt; W=$(mktemp -d /var/tmp/many.XXXX); chmod 755 $W; moc=$(command -v moc6 || ls /usr/lib/qt6/libexec/moc); $moc src/daily/Models.h -o $W/moc.cpp
-            g++ -std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -I. $(pkg-config --cflags Qt6Quick) tests/models.cpp src/daily/Models.cpp $W/moc.cpp -o $W/models $(pkg-config --libs Qt6Quick)
+            cp -r tests $W/tests; sed -i "/if (c < 0 .. (errno == EINTR/d" $W/tests/serve.h; ! grep -n "c < 0 && (errno" $W/tests/serve.h
+            g++ -std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -I. $(pkg-config --cflags Qt6Quick) -I$W/tests $W/tests/models.cpp src/daily/Models.cpp $W/moc.cpp -o $W/models $(pkg-config --libs Qt6Quick)
             one() { h=$W/h$1; mkdir $h; chown nobody $h; setpriv --reuid=65534 --regid=65534 --clear-groups env -i PATH="$PATH" LANG=C.UTF-8 HOME=$h TMPDIR=$h QT_QPA_PLATFORM=offscreen ASAN_OPTIONS=detect_leaks=0 timeout 200 $W/models > $h/log 2>&1 || { echo "== $1"; cat $h/log; }; }
-            export -f one; export W; seq 60 | xargs -P12 -I{} bash -c "one {}"; echo done'
+            export -f one; export W; seq 200 | xargs -P16 -I{} bash -c "one {}"; echo done'
 
       # A newer desktop going in over an older one, and everything that must be
       # refused: another key, a changed file, an old version under a new name.

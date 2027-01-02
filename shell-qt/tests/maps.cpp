@@ -287,7 +287,9 @@ int main(int argc, char **argv)
         CHECK(!m.remove("/etc/passwd").isEmpty() && m.remove(one["file"].toString()).isEmpty());
         CHECK(QDir(Maps::folder()).entryList(QDir::Files | QDir::Hidden).isEmpty());
         CHECK(!m.take(home + "/nothing.pmtiles").isEmpty() && m.take(home + "/stick.pmtiles").isEmpty());
-        CHECK(until([&] { return m.property("mine").toList().size() == 1; }));
+        QStringList added;
+        QObject::connect(&m, &Maps::added, &m, [&](const QString &f) { added << f; });
+        CHECK(until([&] { return added.size() == 1; }) && m.property("mine").toList().size() == 1 && m.property("mine").toList()[0].toMap()["file"] == added[0]);
         CHECK(m.remove(m.property("files").toStringList()[0]).isEmpty());
         // One with a broken piece is not taken.
         QByteArray broken = slurp(home + "/stick.pmtiles");

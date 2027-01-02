@@ -431,6 +431,7 @@ void Maps::check()
             rename(to + s(".pmtiles"), m_title);
             m_job.clear();
             emit jobChanged();
+            emit added(to + s(".pmtiles"));
             emit said(m_title + s(" is here"));
         });
     });

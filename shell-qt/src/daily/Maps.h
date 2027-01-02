@@ -92,6 +92,8 @@ signals:
     void foundChanged();
     void pinsChanged();
     void came();
+    /** Another map is here, by its file. */
+    void added(const QString &file);
     void said(const QString &what);
 
 private:

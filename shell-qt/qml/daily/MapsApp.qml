@@ -25,12 +25,20 @@ AppWindow {
     property bool goneOnline: false
     readonly property bool empty: core.files.length === 0 && !goneOnline
     property bool follow: false
+    property bool opening: false
     readonly property bool going: ["coming", "checking"].indexOf(core.job.state || "") >= 0
 
     Parts.Maps {
         id: core
         onSaid: function (what) { win.say(what) }
         onCame: view.again()
+        // One that somebody opened is shown; one that was downloading does not move what they look at now.
+        onAdded: function (file) {
+            if (!win.opening) return
+            win.opening = false
+            var m = mine.filter(function (m) { return m.file === file })[0]
+            if (m) win.showMap(m)
+        }
         onPlanChanged: {
             var l = plan.sizes || []
             if (l.length && !l.some(function (s) { return s.to === win.detail })) win.detail = l[l.length - 1].to
@@ -66,6 +74,7 @@ AppWindow {
         var no = /\.gpx$/i.test(p) ? core.readGpx(p) : core.take(p)
         win.side = /\.gpx$/i.test(p) ? "pins" : "maps"
         if (no) win.say(no)
+        else if (win.side === "maps") win.opening = true
     }
 
     function far(m) { return m < 1000 ? Math.round(m) + " m" : m < 20000 ? (m / 1000).toFixed(2) + " km" : m < 200000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 1000).toLocaleString(Qt.locale("en_US"), "f", 0) + " km" }
@@ -82,7 +91,7 @@ AppWindow {
     function total() { var t = 0; for (var i = 1; i < line.length; i++) t += core.metres(line[i - 1].lon, line[i - 1].lat, line[i].lon, line[i].lat); return t }
     function cut() {
         if (!goneOnline) { win.ask({ title: "Look at the map online?", text: "To choose what to download, the map is shown from the network: the pieces that you look at are asked of build.protomaps.com. Once an area is here, nothing is asked.", buttons: [{ t: "Look online", a: "y", solid: true }], then: function (a) { if (a) { win.goOnline(true); win.cut() } } }); return }
-        win.measuring = false; win.spot = null; win.side = ""; win.cutting = true; asks.restart()
+        win.measuring = false; win.spot = null; win.side = ""; win.opening = false; win.cutting = true; asks.restart()
     }
     function search(t) { win.near = ""; win.side = t ? "found" : ""; core.find(t, view.lon, view.lat) }
     function closest(k) { win.near = k; win.side = "found"; var me = gps.at.lat !== undefined ? gps.at : { lon: view.lon, lat: view.lat }; core.near(k, me.lon, me.lat) }
