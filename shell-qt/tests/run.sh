@@ -46,6 +46,7 @@ want camera "daily/Camera" "daily/Camera"
 want scanner "daily/Scanner Printers" "daily/Scanner Printers"
 want playing "Playing" "Playing"
 want modes "Modes" "Modes"
+want fingers "Fingers" "Fingers"
 want starter "Starter apps/Desk apps/Folder" "Starter apps/Desk apps/Folder apps/FileJob"
 want elsewhere "apps/Elsewhere" "apps/Elsewhere"
 want looks "" ""
@@ -53,7 +54,7 @@ want machine "Firmware Monitors Inputs" "Firmware Monitors Inputs"
 want survive "daily/Survive daily/Fetch daily/Shelf" "daily/Survive daily/Fetch daily/Shelf"
 want models "daily/Models" "daily/Models"
 want maps "daily/Maps daily/MapView daily/Gps" "daily/Maps daily/MapView daily/Tiles"
-names="files logic backup shop sheet paper slides older iwork reader archive fonts disks movein camera scanner playing modes starter elsewhere looks machine survive models maps"
+names="files logic backup shop sheet paper slides older iwork reader archive fonts disks movein camera scanner playing modes fingers starter elsewhere looks machine survive models maps"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"
@@ -93,7 +94,7 @@ go() {   # name, arguments: in a home of its own
     # has made-up drives on it, what is playing made-up players, and the modes a
     # made-up daemon.
     local bus=()
-    [[ "$1" != shop && "$1" != disks && "$1" != playing && "$1" != modes ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
+    [[ "$1" != shop && "$1" != disks && "$1" != playing && "$1" != modes && "$1" != fingers ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
     "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" SYMBIOTE_OLDER="$work/older.zip" SYMBIOTE_ESCL="$PWD/tests/escl.py" ${SEED:+SEED="$SEED"} \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }

@@ -49,7 +49,7 @@ Item {
         { key: "MOUSE",      label: pointerLabel, glyph: "mouse", more: "mouse touchpad trackpad pointer speed scroll natural tap click left handed cursor wheel" },
         { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", more: "layout language mac command control caps lock escape repeat" },
         { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
-        { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
+        { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock password fingerprint finger reader" },
         { key: "SECURITY",   label: "Security",   glyph: "shield" },
         { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches firmware bios uefi" },
         { key: "HARDWARE",   label: "Hardware",   glyph: "chip", more: "components drivers firmware camera fingerprint sound card not working nvidia graphics geforce rtx gtx" },
@@ -1784,7 +1784,7 @@ Item {
             // ACCOUNT ──────────────────────────────────────────
             Section {
                 key: "ACCOUNT"
-                onShownChanged: { Account.clear(); pwNow.clear(); pwNew.clear(); pwAgain.clear() }
+                onShownChanged: { Account.clear(); pwNow.clear(); pwNew.clear(); pwAgain.clear(); if (shown) Fingers.look(); else Fingers.stop() }
 
                 SettingGroup {
                     title: "You"
@@ -1870,6 +1870,72 @@ Item {
                                 }
                             }
                         }
+                    }
+                }
+
+                SettingGroup {
+                    title: "Fingerprint"
+                    visible: Fingers.present
+                    Repeater {
+                        model: Fingers.known
+                        delegate: SettingRow {
+                            id: finger
+                            required property var modelData
+                            label: modelData.t
+                            hint: "It opens the locked screen"
+                            HudButton { text: "Forget"; variant: "outline"; enabled: Fingers.learning === ""; onClicked: Fingers.forget(finger.modelData.v) }
+                        }
+                    }
+                    SettingRow {
+                        label: Fingers.learning === "" ? (Fingers.known.length ? "Add another" : "Add a finger") : Fingers.say || "Waiting for your password"
+                        hint: Account.hasPassword === "no" ? "An account without a password opens by itself. Set one first."
+                            : Fingers.error ? Fingers.error
+                            : Fingers.learning !== "" ? Fingers.known.length ? "Another finger, or the same one a bit to the side" : "The one you would touch it with"
+                            : "The reader keeps what it learns on this computer. After it was turned off, it is the password that opens it."
+                        separator: Fingers.known.length > 0
+                        stacked: true
+                        Row {
+                            spacing: 10
+                            HudDropdown {
+                                id: whichFinger
+                                property string chosen: ""
+                                visible: Fingers.learning === ""
+                                width: visible ? 190 : 0
+                                options: Fingers.others
+                                current: Fingers.others.some(function (f) { return f.v === whichFinger.chosen }) ? chosen : Fingers.others.length ? Fingers.others[0].v : ""
+                                onPicked: function (v) { chosen = v }
+                            }
+                            HudButton { visible: Fingers.learning === ""; text: "Add"; enabled: Account.hasPassword !== "no" && Fingers.others.length > 0; onClicked: Fingers.learn(whichFinger.current) }
+                            // One square for every time it has to be touched.
+                            Row {
+                                visible: Fingers.ready && Fingers.steps > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3
+                                Repeater {
+                                    model: Fingers.steps
+                                    delegate: Rectangle {
+                                        required property int index
+                                        width: Fingers.steps > 24 ? 6 : 9; height: 9
+                                        color: index < Fingers.step ? Theme.accent : "transparent"
+                                        border { width: 1; color: index < Fingers.step ? Theme.accent : Theme.tint(0.3) }
+                                    }
+                                }
+                            }
+                            HudButton { visible: Fingers.learning !== ""; text: "Cancel"; variant: "outline"; onClicked: Fingers.stop() }
+                        }
+                    }
+                    SettingRow {
+                        visible: Fingers.known.length > 0
+                        label: "Open the locked screen"
+                        hint: "With a finger or with the password, whichever comes first"
+                        HudToggle { on: Fingers.locks; onToggled: Fingers.locks = !Fingers.locks }
+                    }
+                    SettingRow {
+                        visible: Fingers.known.length > 0
+                        label: "In a terminal, with sudo"
+                        hint: "It waits ten seconds for the finger and then asks for the password"
+                        separator: false
+                        HudToggle { on: Fingers.sudo; onToggled: Fingers.setSudo(!Fingers.sudo) }
                     }
                 }
             }

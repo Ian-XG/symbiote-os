@@ -1,0 +1,15 @@
+# A finger for sudo in a terminal: symbiote-finger@on and symbiote-finger@off.
+# Nothing in the polkit rules lets this by, so it asks for the password.
+[Unit]
+Description=A finger in place of the password of sudo: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-finger sudo %i
+ProtectSystem=strict
+ReadWritePaths=/etc/pam.d
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes

@@ -47,6 +47,7 @@ CSS
 
 # The home's own GTK style goes over any program's, and painted the button white
 # on white. So this one is told its settings are where there are none.
+settings=${XDG_CONFIG_HOME:-$HOME/.config}
 export XDG_CONFIG_HOME="$made" NO_AT_BRIDGE=1
 # Our words for its messages: branding/lock.po.
 export LANGUAGE=en@symbiote
@@ -55,16 +56,20 @@ export LANGUAGE=en@symbiote
 # locker is watched meanwhile: if it dies the screen stays locked and black, with
 # nothing to type in, so it is started again, and at last with its own looks.
 rm -f "$made/locked"
-export made
+export made settings layout
 setsid sh -c '
+	# A finger opens it too, if the reader knows one.
+	finger=
+	if [ "$layout" = password ]; then XDG_CONFIG_HOME=$settings symbiote-finger watch & finger=$!; fi
 	n=0
 	while [ $n -lt 8 ]; do
 		if [ $n -lt 4 ]; then set -- --layout "$made/lock.ui" --style "$made/lock.css"; else set --; fi
 		gtklock "$@" --time-format "%H:%M" --date-format "%A %-d %B" \
-			--lock-command "touch $made/locked" && exit 0
+			--lock-command "touch $made/locked" && break
 		n=$((n + 1))
 		sleep 0.5
-	done' >"$made/log" 2>&1 </dev/null &
+	done
+	[ -z "$finger" ] || kill $finger 2>/dev/null' >"$made/log" 2>&1 </dev/null &
 
 n=0
 while [ ! -e "$made/locked" ] && [ $n -lt 40 ]; do sleep 0.1; n=$((n + 1)); done

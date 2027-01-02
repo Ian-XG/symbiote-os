@@ -37,6 +37,7 @@
 #include "NotificationService.h"
 #include "VpnService.h"
 #include "CardDriver.h"
+#include "Fingers.h"
 #include "Firmware.h"
 #include "Inputs.h"
 #include "Modes.h"
@@ -170,6 +171,7 @@ int main(int argc, char *argv[])
     Modes modes;
     CardDriver cardDriver;
     Firmware firmware;
+    Fingers fingers;
     AppLauncher apps;
     PowerActions powerActions;
     // What the security panel says about updates is ten minutes old at most;
@@ -227,6 +229,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Modes"), &modes);
     ctx->setContextProperty(QStringLiteral("CardDriver"), &cardDriver);
     ctx->setContextProperty(QStringLiteral("Firmware"), &firmware);
+    ctx->setContextProperty(QStringLiteral("Fingers"), &fingers);
     ctx->setContextProperty(QStringLiteral("Apps"), &apps);
     ctx->setContextProperty(QStringLiteral("PowerActions"), &powerActions);
     ctx->setContextProperty(QStringLiteral("Store"), &prefsStore);

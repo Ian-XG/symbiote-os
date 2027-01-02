@@ -76,6 +76,18 @@ QVariantList Hardware::pci(const QString &said, const QString &kernel)
     return out;
 }
 
+/* The list of the readers that libfprint can use comes with the system, for
+ * their power, and the ones it cannot are at its end. */
+bool Hardware::readsFingers(const QString &id, const QString &list)
+{
+    QFile f(list);
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    const QByteArray all = f.readAll();
+    const QString want = QStringLiteral("usb:v%1p%2").arg(id.section(u':', 0, 0).toUpper(), id.section(u':', 1).toUpper());
+    const qsizetype at = all.indexOf('\n' + want.toLatin1()), end = all.indexOf("# Known unsupported");
+    return at >= 0 && (end < 0 || at < end);
+}
+
 QVariantList Hardware::usb(const QString &root)
 {
     QVariantList out;
@@ -107,10 +119,10 @@ QVariantList Hardware::usb(const QString &root)
         QString title = what.startsWith(made, Qt::CaseInsensitive) ? what : made + u' ' + what;
         if (title.trimmed().isEmpty())
             title = vendor + u':' + line(at + QStringLiteral("idProduct"));
-        const bool finger = kind == QLatin1String("Fingerprint");
+        const bool finger = kind == QLatin1String("Fingerprint"), reads = finger && readsFingers(vendor + u':' + line(at + QStringLiteral("idProduct")));
         out.append(QVariantMap{{"kind", kind}, {"glyph", glyph}, {"title", title.simplified()}, {"driver", driver},
-                               {"state", finger || (driver.isEmpty() && !all) ? QStringLiteral("none") : QStringLiteral("ok")},
-                               {"note", finger ? QStringLiteral("Signing in with a finger is not there yet") : QString()}});
+                               {"state", (finger && !reads) || (!finger && driver.isEmpty() && !all) ? QStringLiteral("none") : QStringLiteral("ok")},
+                               {"note", reads ? QStringLiteral("Settings → Account teaches it a finger") : finger ? QStringLiteral("There is no driver for this one yet") : QString()}});
     }
     return out;
 }

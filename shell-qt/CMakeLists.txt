@@ -168,6 +168,7 @@ qt_add_executable(symbiote-shell-qt
     src/Modes.cpp
     src/CardDriver.cpp
     src/Firmware.cpp
+    src/Fingers.cpp
     src/Monitors.cpp
     src/Inputs.cpp
     src/Starter.cpp

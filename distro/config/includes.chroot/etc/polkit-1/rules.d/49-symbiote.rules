@@ -121,6 +121,13 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 
+    /* A finger on the reader, to open the screen. Teaching it one, or making it
+     * forget one, asks for the password of whoever it is. */
+    if (action.id === "net.reactivated.fprint.device.verify")
+        return polkit.Result.YES;
+    if (action.id === "net.reactivated.fprint.device.enroll")
+        return polkit.Result.AUTH_SELF_KEEP;
+
     /* Printing, on and off. Which packages that means is on the disk, where
      * only root writes. */
     if (action.id === "org.freedesktop.systemd1.manage-units"

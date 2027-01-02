@@ -44,6 +44,7 @@ starts).
 | Time Machine | **Backup**, which makes copies of its own. Those of Time Machine are not read |
 | Disk Utility, Activity Monitor, Screenshot, TextEdit | **Disks**, **Monitor**, **Capture**, **Editor** |
 | AirDrop | LocalSend, free for iPhone and everything else |
+| Touch ID | The password: the reader of a Mac has no driver here |
 | Safari | Firefox. **Move in** brings the bookmarks |
 | Mail | Thunderbird, in the Store |
 | iMovie, Final Cut | Kdenlive, Shotcut |

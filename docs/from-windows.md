@@ -26,6 +26,7 @@ there you can always go back.
 | Premiere | Kdenlive, Shotcut |
 | Outlook | Thunderbird, in the Store |
 | Camera, Clock, Sticky Notes, Calendar | **Camera**, **Clock**, **Notes** and **Calendar** |
+| Windows Hello | A fingerprint, if the reader has a driver here: *Settings → Account*. Not the face |
 | Windows Scan, Fax and Scan | **Paper Scanner** |
 | Paint | Drawing, in the Store |
 | Media Player, Adobe Reader | **Player** and **Reader** |

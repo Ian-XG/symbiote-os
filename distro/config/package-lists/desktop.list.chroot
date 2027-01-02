@@ -283,6 +283,11 @@ libsane1
 sane-utils
 sane-airscan
 
+# Fingerprint readers: to open the locked screen, and sudo if it is turned on in
+# Settings. The package changes nothing of how passwords are asked by itself.
+fprintd
+libpam-fprintd
+
 # symbiote-persist auto adds a partition in the free space of the boot medium:
 # sfdisk comes with util-linux, partprobe does not.
 parted

@@ -1,0 +1,70 @@
+#!/bin/sh
+# A finger in place of the password.
+#
+#   symbiote-finger watch          while the screen is locked: symbiote-lock does this
+#   symbiote-finger sudo on|off    in a terminal too, as root: Settings does this
+#                                  (symbiote-finger@.service), and it asks for the password
+#
+# fprintd reads the finger and says whose it is. At the sign-in screen it is
+# always the password, which is also what opens the keyring.
+set -u
+PAM=${SYMBIOTE_PAM:-/etc/pam.d}
+LINE='auth	sufficient	pam_fprintd.so max-tries=3 timeout=10	# symbiote-finger'
+
+case "${1:-}" in
+watch)
+	who=$(id -un)
+	command -v fprintd-verify >/dev/null 2>&1 || exit 0
+	[ "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/symbiote/finger-lock" 2>/dev/null)" != off ] || exit 0
+	LC_ALL=C; export LC_ALL
+	fprintd-list "$who" 2>/dev/null | grep -Eq '^ *- #[0-9]+: ' || exit 0
+
+	said=$(mktemp) || exit 1
+	reading=
+	trap '[ -z "$reading" ] || kill "$reading" 2>/dev/null; rm -f "$said"' EXIT
+	trap 'exit 0' TERM INT HUP
+	# Five that are not known, and then it is the password, as with a card.
+	# What is not an answer (the reader went, or the computer slept) is not one
+	# of the five.
+	misses=0 odd=0
+	while [ $misses -lt 5 ] && [ $odd -lt 40 ]; do
+		fprintd-verify >"$said" 2>&1 &
+		reading=$!
+		wait $reading
+		code=$?
+		reading=
+		if [ $code -eq 0 ] && grep -Eq '^Verify result: verify-match \(done\)$' "$said"; then
+			pkill -TERM -u "$(id -u)" -x gtklock
+			exit 0
+		elif grep -q 'verify-no-match' "$said"; then
+			misses=$((misses + 1))
+		else
+			odd=$((odd + 1))
+			sleep 3 &
+			wait $!
+		fi
+	done
+	;;
+sudo)
+	case "${2:-}" in on|off) ;; *) echo "symbiote-finger: sudo on, or sudo off?" >&2; exit 2 ;; esac
+	if [ "$2" = on ]; then
+		found=
+		for f in /lib/*/security/pam_fprintd.so /usr/lib/*/security/pam_fprintd.so; do [ ! -e "$f" ] || found=yes; done
+		[ -n "$found$(printenv SYMBIOTE_PAM)" ] || { echo "symbiote-finger: libpam-fprintd is not installed" >&2; exit 1; }
+	fi
+	for f in "$PAM/sudo" "$PAM/sudo-i"; do
+		[ -f "$f" ] || continue
+		new=$(mktemp "$PAM/.symbiote.XXXXXX") || exit 1
+		# Before the first that asks for anything, and nothing else is touched.
+		awk -v on="$2" -v line="$LINE" '
+			/# symbiote-finger$/ { next }
+			on == "on" && !put && /^(auth[ \t]|@include[ \t]+common-auth)/ { print line; put = 1 }
+			{ print }' "$f" >"$new" && grep -q common-auth "$new" || { rm -f "$new"; exit 1; }
+		chmod --reference="$f" "$new" && chown --reference="$f" "$new" && mv "$new" "$f" || { rm -f "$new"; exit 1; }
+	done
+	;;
+*)
+	sed -n '2,9s/^# \{0,1\}//p' "$0" >&2
+	exit 2
+	;;
+esac

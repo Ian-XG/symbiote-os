@@ -31,6 +31,8 @@ public:
 
     /** What `lspci -Dvmmnnk` says. `kernel` is its log, for what it missed. */
     static QVariantList pci(const QString &said, const QString &kernel);
+    /** Whether a fingerprint reader ("06cb:00bd") is one that can be used. */
+    static bool readsFingers(const QString &id, const QString &list = QStringLiteral("/usr/lib/udev/hwdb.d/60-autosuspend-fingerprint-reader.hwdb"));
     static QVariantList usb(const QString &root = QStringLiteral("/sys/bus/usb/devices"));
 
 signals:

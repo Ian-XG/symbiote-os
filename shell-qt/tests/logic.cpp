@@ -186,6 +186,16 @@ int main(int argc, char **argv)
     for (const QVariant &v : board_)
         parts << v.toMap()["kind"].toString() + '/' + v.toMap()["title"].toString() + '/' + v.toMap()["state"].toString();
     is(parts.join(" | "), "Graphics/Intel Iris Xe Graphics/ok | Sound/Intel Tiger Lake-LP Smart Sound Technology Audio Controller/firmware | Wi-Fi/Broadcom BCM43602 802.11ac Wireless LAN SoC/none", "what each part needs");
+    {
+        QTemporaryDir t;
+        QFile f(t.filePath("readers"));
+        f.open(QIODevice::WriteOnly);
+        f.write("# Supported by libfprint driver synaptics\nusb:v06CBp00BD*\nusb:v06CBp00C2*\n ID_AUTOSUSPEND=1\n\n# Known unsupported devices\nusb:v06CBp009A*\n");
+        f.close();
+        QString reads;
+        for (const char *id : {"06cb:00bd", "06cb:00c2", "06cb:009a", "27c6:5110"}) reads += Hardware::readsFingers(id, f.fileName()) ? 'y' : 'n';
+        is(reads + (Hardware::readsFingers("06cb:00bd", t.filePath("none")) ? "y" : "n"), "yynnn", "fingerprint readers there is a driver for");
+    }
 
     // What polkit's helper says, and whose password is asked for.
     QString kind;
