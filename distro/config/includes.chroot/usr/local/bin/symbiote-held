@@ -1,0 +1,89 @@
+#!/bin/bash
+# Runs one of the apps that open what strangers send, held to what it needs:
+#
+#   symbiote-held PROFILE COMMAND...
+#
+# The files it may touch and the programs it may start are in its AppArmor
+# profile, /etc/apparmor.d/PROFILE. What Debian's kernel does not let a profile
+# decide is which socket may be talked to, and over the session's bus anybody can
+# have a program started or the keyring read. So it gets a place of its own where
+# those are not there: no network, and a bus on which only the desktop, notices
+# and drives answer.
+#
+# Without bubblewrap or its bus it runs with the profile alone, and without
+# AppArmor with the other alone.
+profile=$1
+shift
+# The one thing it is told: that it has to ask the desktop to start others.
+export SYMBIOTE_HELD=1
+
+held=()
+if [ "$profile" != - ] && aa-exec -p "$profile" -- /usr/bin/true 2>/dev/null; then
+	held=(aa-exec -p "$profile" --)
+fi
+
+run=${XDG_RUNTIME_DIR:-}
+bus=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$run/bus}
+if [ ! -d "$run" ] || ! command -v bwrap >/dev/null || ! command -v xdg-dbus-proxy >/dev/null \
+	|| ! bwrap --dev-bind / / --unshare-net true 2>/dev/null; then
+	exec "${held[@]}" "$@"
+fi
+
+mine=$run/symbiote-held.$$
+mkdir -m 700 "$mine" || exec "${held[@]}" "$@"
+# Goes on until nobody holds the other end of its output, which is the app.
+exec 9< <(
+	cd /
+	xdg-dbus-proxy --fd=1 \
+		"$bus" "$mine/bus" --filter \
+			--talk=org.symbiote.Shell --talk=org.freedesktop.Notifications \
+			--talk=org.freedesktop.FileManager1 --talk='org.mpris.MediaPlayer2.*' \
+			--own='org.mpris.MediaPlayer2.*' \
+		unix:path=/run/dbus/system_bus_socket "$mine/system" --filter \
+			--talk=org.freedesktop.UDisks2 --talk=org.freedesktop.Avahi \
+		2>/dev/null
+	rm -rf "$mine"
+)
+if ! read -r -n1 -t 5 -u9; then
+	exec 9<&-
+	exec "${held[@]}" "$@"
+fi
+
+in=(--dev-bind / / --tmpfs "$run" --tmpfs /run/dbus --bind "$mine/bus" "$run/bus" --bind "$mine/system" /run/dbus/system_bus_socket)
+# The screen, the sound, and the phones that are plugged in.
+for it in "${WAYLAND_DISPLAY:-wayland-0}" pipewire-0 pulse gvfs; do
+	[ ! -e "$run/$it" ] || in+=(--bind "$run/$it" "$run/$it")
+done
+# Over X one window can type into another.
+[ ! -d /tmp/.X11-unix ] || in+=(--tmpfs /tmp/.X11-unix)
+# Whoever talks to these has the computer.
+for it in /run/seatd.sock /run/docker.sock /run/containerd/containerd.sock; do
+	[ ! -S "$it" ] || in+=(--ro-bind /dev/null "$it")
+done
+unset DISPLAY SSH_AUTH_SOCK GNOME_KEYRING_CONTROL
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+
+# bubblewrap stays between this and the app, and keeps to itself what it is
+# told. When the session ends the app has to hear it: that is when it puts away
+# what was not saved. And should this be killed, nothing is left behind.
+bwrap "${in[@]}" --unshare-net --unshare-ipc --new-session --die-with-parent --info-fd 7 \
+	-- "${held[@]}" "$@" 7>"$mine/info" &
+told=
+tell() {
+	told=1
+	kill -TERM "$(sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p' "$mine/info")" 2>/dev/null
+}
+trap tell TERM INT HUP
+wait $!
+code=$?
+while [ -n "$told" ]; do
+	told=
+	wait $!
+	code=$?
+done
+# Stopped by a signal: then so is this, for the desktop to say that it was.
+if [ "$code" -gt 128 ] && [ "$code" -lt 160 ]; then
+	trap - TERM INT HUP
+	kill -s $((code - 128)) $$
+fi
+exit "$code"

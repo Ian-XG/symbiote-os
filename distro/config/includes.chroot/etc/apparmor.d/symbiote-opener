@@ -1,0 +1,24 @@
+# Pictures, Archives, Fonts, Writer, Sheet and Slides: they too open what
+# strangers send. What it stops and what it does not is the same as for Reader:
+# see symbiote-reader. Archives also unpacks, with 7z and tar, which are started
+# inside of this.
+#
+# symbiote-app puts them in it. Changes of one's own: local/symbiote-opener
+abi <abi/4.0>,
+include <tunables/global>
+
+profile symbiote-opener flags=(attach_disconnected,mediate_deleted) {
+  include <abstractions/symbiote-app>
+
+  /{,usr/}bin/{tar,gzip,bzip2,xz,zstd,lzma,lzip,7z,7za,7zr,7zz} ixr,
+  /usr/lib/{7zip,p7zip}/** ixmr,
+  # Archives unpacks into a folder that is hidden until it is whole.
+  owner @{HOME}/.*.[0-9]*{,/**} rwlk,
+
+  # Fonts puts new ones in, for whoever asks and nobody else.
+  /{,usr/}bin/{fc-list,fc-scan,fc-cache} ixr,
+  owner @{HOME}/.local/share/fonts/ rw,
+  owner @{HOME}/.local/share/fonts/** rwlk,
+
+  include if exists <local/symbiote-opener>
+}

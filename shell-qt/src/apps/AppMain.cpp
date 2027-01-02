@@ -43,6 +43,8 @@
 
 #include <QImageReader>
 #include <QQmlApplicationEngine>
+#include "../Starter.h"
+#include <QDesktopServices>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -117,6 +119,10 @@ public:
     }
     Q_INVOKABLE void say(const QString &text) { shell(QStringLiteral("say:") + text); }
     Q_INVOKABLE void complain(const QString &text) { qWarning("%s", qPrintable(text)); shell(QStringLiteral("fail:") + text); }
+    Q_INVOKABLE void page(const QUrl &url)
+    {
+        if (!Starter::ask("Page", {url.toString(QUrl::FullyEncoded)})) complain(QStringLiteral("The link was not opened"));
+    }
     /** While `on`, the screen neither locks nor goes dark by itself. */
     Q_INVOKABLE void stayAwake(bool on, const QString &why)
     {
@@ -262,6 +268,10 @@ int runApp(QGuiApplication &app, const QString &name, const QStringList &given)
     if (name == QLatin1String("files"))
         elsewhere = std::make_unique<Elsewhere>();
     Host host;
+    // Held to what it needs: a link is opened by the desktop.
+    if (Starter::held())
+        for (const char *scheme : {"http", "https", "mailto"})
+            QDesktopServices::setUrlHandler(QString::fromLatin1(scheme), &host, "page");
     Printers printers;
     host.title = QString::fromLatin1(which->title);
     host.args = args;

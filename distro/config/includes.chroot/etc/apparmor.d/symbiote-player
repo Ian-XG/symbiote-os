@@ -1,0 +1,17 @@
+# Player: films and music are the files with the most ways to be wrong, and they
+# come from anywhere. What it stops and what it does not is the same as for
+# Reader: see symbiote-reader. It also has the speakers.
+#
+# symbiote-app puts it in it. Changes of one's own: local/symbiote-player
+abi <abi/4.0>,
+include <tunables/global>
+
+profile symbiote-player flags=(attach_disconnected,mediate_deleted) {
+  include <abstractions/symbiote-app>
+
+  /dev/snd/ r,
+  /dev/snd/** rw,
+  owner @{HOME}/.config/pulse/{,**} rwk,
+
+  include if exists <local/symbiote-player>
+}

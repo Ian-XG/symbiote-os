@@ -1,0 +1,87 @@
+# vim:syntax=apparmor
+# What the desktop's own apps that open what strangers send have in common: see
+# symbiote-reader, symbiote-opener and symbiote-player. No network, no keys, no
+# passwords, no browser, nothing to change about how the session starts, and
+# nothing started outside of this: that is asked of the desktop, which starts
+# what is installed and no more (shell-qt/src/Starter.h).
+#
+# What is not stopped: reading and changing the documents of whoever opened it,
+# which is what it is for, and what any window may do to the session, such as
+# looking at the screen.
+  include <abstractions/base>
+  include <abstractions/fonts>
+  include <abstractions/mesa>
+  include <abstractions/dri-common>
+  include <abstractions/dri-enumerate>
+  include <abstractions/freedesktop.org>
+  include <abstractions/private-files-strict>
+
+  deny network inet,
+  deny network inet6,
+  deny network packet,
+  deny network bluetooth,
+  unix,
+
+  # Who answers on it is decided by symbiote-held: Debian's kernel does not.
+  dbus,
+  signal (send, receive) peer=@{profile_name},
+  signal (receive) peer=unconfined,
+  ptrace (read) peer=@{profile_name},
+
+  # The program itself.
+  /opt/symbiote/** mr,
+  /opt/symbiote/shell-qt/symbiote-shell-qt ix,
+  /{,usr/}bin/{true,sh,dash,bash,head,timeout,lsblk,findmnt,gio,udisksctl,lp,lpstat,lpoptions} ixr,
+
+  /{usr,etc,var/lib,run/symbiote}/** r,
+  deny /etc/{shadow,gshadow,sudoers}{,-} r,
+  deny /etc/NetworkManager/system-connections/** r,
+  @{PROC}/ r,
+  @{PROC}/{mounts,meminfo,stat,swaps} r,
+  owner @{PROC}/@{pid}/** r,
+  owner @{PROC}/@{pid}/task/@{tid}/comm rw,
+  @{PROC}/sys/** r,
+  @{sys}/** r,
+  /dev/{null,zero,full,random,urandom,tty} rw,
+  /dev/dri/** rw,
+  /dev/udmabuf rw,
+  /dev/nvidia* rw,
+  /dev/shm/** rwk,
+
+  # Documents, wherever they are. Names that begin with a dot are only for its
+  # own things; abstractions/private-files-strict says no to the rest.
+  / r,
+  /{home,media,mnt,srv,root}/ r,
+  owner @{HOME}/ r,
+  owner @{HOME}/[^.]** rwlk,
+  # What is being written beside where it goes, and put in place when it is whole.
+  owner @{HOME}/.symbiote-*{,/**} rwlk,
+  # Which is looked through for programs.
+  deny @{HOME}/{bin,.local/bin}/{,**} wl,
+  # The desktop's own settings are read here and written by the desktop.
+  deny "@{HOME}/.config/Symbiote Shell/{,**}" wl,
+  owner @{HOME}/.cups/{,lpoptions} rw,
+  owner @{HOME}/** r,
+  owner @{HOME}/.config/symbiote/** rwlk,
+  owner @{HOME}/.config/symbiote/ rw,
+  owner @{HOME}/.local/{share,state}/symbiote/{,**} rwlk,
+  owner @{HOME}/.cache/{symbiote*,mesa_shader_cache*,fontconfig,thumbnails,qtshadercache*}/{,**} rwlk,
+  owner @{HOME}/.local/share/Trash/** rw,
+  deny @{HOME}/.{mozilla,thunderbird,var,hermes,password-store,docker,kube,aws,azure,config/gh,config/gcloud}/** rwk,
+  /media/** rwlk,
+  /run/media/** rwlk,
+  /mnt/** rwlk,
+  /srv/** r,
+  /{tmp,var/tmp}/ r,
+  owner /{tmp,var/tmp}/** rwlk,
+  /run/live/** r,
+  /usr/lib/live/** r,
+  owner /run/user/*/ r,
+  owner /run/user/*/** rwlk,
+  deny /run/user/*/{gnupg,keyring,systemd,gcr,p11-kit}/** rw,
+  deny /run/user/*/{openssh_agent,ssh-agent*} rw,
+  /run/dbus/system_bus_socket rw,
+  /run/cups/cups.sock rw,
+  /run/avahi-daemon/socket rw,
+  /run/udev/** r,
+  /run/mount/utab r,

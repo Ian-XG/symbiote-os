@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QThreadPool>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantMap>
 #include <atomic>
 #include <functional>

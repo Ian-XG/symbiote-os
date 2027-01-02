@@ -25,11 +25,13 @@ BIN="${SYMBIOTE_SHELL_BIN:-/opt/symbiote/shell-qt/symbiote-shell-qt}"
 # Drawn the way the desktop is: with the GPU where it works, and without where
 # the session has found that it does not. symbiote-session decides that, and
 # leaves it in the environment.
-unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS
+unset SYMBIOTE_SHOT SYMBIOTE_OPEN SYMBIOTE_STEPS SYMBIOTE_HELD
 
-# Reader opens what strangers send, so it is held to what it needs: see
-# /etc/apparmor.d/symbiote-reader. Where AppArmor is off it is not.
-if [ "${1:-}" = reader ] && aa-exec -p symbiote-reader -- /usr/bin/true 2>/dev/null; then
-	exec aa-exec -p symbiote-reader -- "$BIN" --app "$@"
-fi
+# These open what strangers send, so they are held to what they need: see
+# symbiote-held and /etc/apparmor.d/symbiote-reader.
+case "${1:-}" in
+	reader) exec symbiote-held symbiote-reader "$BIN" --app "$@" ;;
+	pictures|archive|fonts|writer|sheet|slides) exec symbiote-held symbiote-opener "$BIN" --app "$@" ;;
+	player) exec symbiote-held symbiote-player "$BIN" --app "$@" ;;
+esac
 exec "$BIN" --app "$@"

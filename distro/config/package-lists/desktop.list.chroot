@@ -296,6 +296,9 @@ xdg-desktop-portal-gtk
 
 # Where the Store gets its programs from, and the box each of them runs in.
 flatpak
+# symbiote-held puts the apps that open what strangers send apart with these.
+bubblewrap
+xdg-dbus-proxy
 
 # Drop: the code a phone scans to reach the page that sends and receives.
 qrencode

@@ -176,15 +176,16 @@ static mode_t usual(mode_t m)
     return m & ~mask;
 }
 
-/** From a drive that keeps no permissions, where every file says that anybody
- *  may do anything with it, and run it. */
+/** From a drive that keeps no permissions, where every file says the same of
+ *  itself: that it is a program. */
 static bool plain(int fd, mode_t mode)
 {
     struct statfs fs;
-    if ((mode & 0777) != 0777 || ::fstatfs(fd, &fs) != 0)
+    if ((mode & 0111) != 0111 || ::fstatfs(fd, &fs) != 0)
         return false;
     switch (static_cast<unsigned long>(fs.f_type)) {
-    case 0x4d44: case 0x2011BAB0: case 0x7366746e: case 0x5346544e: case 0x65735546: return true;   // fat, exfat, ntfs3, ntfs, fuse
+    case 0x4d44: case 0x2011BAB0: case 0x7366746e: case 0x5346544e: return true;    // fat, exfat, ntfs3, ntfs
+    case 0x65735546: return (mode & 0777) == 0777;      // fuse: a drive, or another computer that does keep them
     default: return false;
     }
 }
@@ -324,18 +325,20 @@ bool FileJob::copyFile(const QString &src, const QString &dst, bool replace)
     ::close(in);
     if (::close(out) != 0 && !err)
         err = errno;
-    if (!err && !stop) {
+    // Asked once: a file that is in its place is there, whoever says stop after.
+    const bool whole = !err && !stop;
+    if (whole) {
         if (replace)
             err = ::rename(temp.constData(), raw(dst).constData()) == 0 ? 0 : errno;
         else
             err = renameKeeping(QFile::decodeName(temp), dst);
     }
-    if (err || stop)
+    if (err || !whole)
         ::unlink(temp.constData());
     if (err)
         fail(src, err);
-    wrote += !err && !stop;
-    return !err && !stop;
+    wrote += whole && !err;
+    return whole && !err;
 }
 
 bool FileJob::copyLink(const QString &src, const QString &dst, bool replace)

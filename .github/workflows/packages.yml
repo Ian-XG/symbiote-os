@@ -140,15 +140,23 @@ jobs:
           it="$PWD/distro/config/includes.chroot/usr/local/bin/symbiote-nvidia"
           D=/var/lib/symbiote-nvidia
           mkdir /stub
-          printf '#!/bin/sh\nnvidia-detect; echo "--"; cat /stub/said\n' > /stub/detect
+          printf '#!/bin/sh\ncat /stub/said\n' > /stub/detect
           printf '#!/bin/sh\ncase "$1" in --sb-state) echo "SecureBoot enabled";; --test-key) echo "is not enrolled";; --import) echo "$@" > /stub/asked; cat "$4" >> /stub/asked; test -s "$2";; *) exec mokutil "$@";; esac\n' > /stub/mok
           chmod +x /stub/*
           export SYMBIOTE_DETECT=/stub/detect SYMBIOTE_MOKUTIL=/stub/mok SYMBIOTE_CMDLINE=/dev/null
           show() { echo "--- $1"; cat $D/state; }
+          # "! command" is not enough: set -e lets it pass either way.
+          not() { if "$@"; then echo "should not have worked: $*"; exit 1; fi; }
+          blacklisted() { modprobe --showconfig | grep -qi "^blacklist nouveau"; }
+          installed() { dpkg -s "$1" 2>/dev/null | grep -q "ok installed"; }
+
+          echo "== no card at all, asked of the real one"
+          not env SYMBIOTE_DETECT=nvidia-detect "$it" on; show none; grep "no NVIDIA card" $D/state
+          echo "what it can say:"; grep -nE "echo|cat <<" "$(command -v nvidia-detect)" | head -60
 
           echo "== a card it is not made for"
           echo "Uh oh. Your card is not supported by any driver version up to 550.163.01." > /stub/said
-          ! "$it" on; show "too new"; grep -x state=failed $D/state; grep "not made for this card" $D/state
+          not "$it" on; show "too new"; grep -x state=failed $D/state; grep "not made for this card" $D/state
 
           echo "== one it is made for"
           printf 'Your card is supported by all driver versions.\nIt is recommended to install the\n    nvidia-driver\npackage.\n' > /stub/said
@@ -158,16 +166,16 @@ jobs:
           m=$(find /lib/modules -name 'nvidia*drm.ko*' | head -n1); modinfo "$m" | grep -E "^(version|signer|vermagic)"
           modinfo -F signer "$m" | grep .
           grep modeset=1 /etc/modprobe.d/symbiote-nvidia.conf
-          modprobe --showconfig | grep -i "blacklist nouveau"
+          blacklisted; installed nvidia-driver
           grep -E "^(Need to get|After this)|^Fetched" $D/log
 
           echo "== and out"
           "$it" off; show out; grep -x state=undone $D/state
           [ -z "$(find /lib/modules -name 'nvidia*drm.ko*')" ]
-          ! modprobe --showconfig | grep -i "blacklist nouveau"
-          dpkg -s firmware-nvidia-graphics >/dev/null; [ -n "$(ls /boot/vmlinuz-*)" ]
+          not blacklisted; not installed nvidia-driver
+          installed firmware-nvidia-graphics; [ -n "$(ls /boot/vmlinuz-*)" ]
 
           echo "== one that does not build"
           printf '#!/bin/sh\nexit 0\n' > /stub/dkms; chmod +x /stub/dkms
-          ! SYMBIOTE_DKMS=/stub/dkms "$it" on; show "not built"; grep "could not be built" $D/state
-          [ ! -e /etc/modprobe.d/symbiote-nvidia.conf ]; ! dpkg -s nvidia-driver 2>/dev/null | grep "ok installed"
+          not env SYMBIOTE_DKMS=/stub/dkms "$it" on; show "not built"; grep "could not be built" $D/state
+          [ ! -e /etc/modprobe.d/symbiote-nvidia.conf ]; not installed nvidia-driver; not blacklisted

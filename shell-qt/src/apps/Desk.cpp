@@ -1,4 +1,6 @@
 #include "Desk.h"
+
+#include "../Starter.h"
 #include "FileJob.h"
 #include "Folder.h"
 
@@ -402,6 +404,10 @@ void Desk::open(const QString &path)
         emit trouble(QStringLiteral("This is a device, not a document"));
         return;
     }
+    if (Starter::held()) {
+        if (!Starter::ask("Open", {path})) emit trouble(QStringLiteral("The desktop did not open it. Open it from Files"));
+        return;
+    }
     // An installer, of another system or of this one: the Store knows what to say.
     static const QStringList installers = {"exe", "msi", "deb", "rpm", "dmg", "flatpakref"};
     if (f.isFile() && installers.contains(f.suffix().toLower()))
@@ -485,15 +491,27 @@ void Desk::askHandlers(const QString &path)
 
 void Desk::openWith(const QString &file, const QStringList &paths)
 {
+    if (Starter::held()) {
+        if (!Starter::ask("With", {file, paths})) emit trouble(QStringLiteral("That is not opened from here. Open it from Files"));
+        return;
+    }
     start(QStringLiteral("gio"), QStringList{QStringLiteral("launch"), file} + paths);
 }
 
 void Desk::app(const QString &name, const QStringList &args)
 {
+    if (Starter::held()) {
+        if (!Starter::ask("App", {name, args})) emit trouble(QStringLiteral("The desktop did not open it"));
+        return;
+    }
     start(QStringLiteral("symbiote-app"), QStringList{name} + args);
 }
 void Desk::terminal(const QString &folder) { start(QStringLiteral("foot"), {}, folder); }
-void Desk::sendWithDrop(const QStringList &p) { start(QStringLiteral("symbiote-drop"), p); }
+void Desk::sendWithDrop(const QStringList &p)
+{
+    if (!Starter::held()) return start(QStringLiteral("symbiote-drop"), p);
+    if (!Starter::ask("Send", {p})) emit trouble(QStringLiteral("The desktop did not open it"));
+}
 void Desk::archive(const QStringList &p) { app(QStringLiteral("archive"), QStringList{QStringLiteral("--add")} + p); }
 void Desk::extract(const QStringList &p) { app(QStringLiteral("archive"), QStringList{QStringLiteral("--extract-here")} + p); }
 

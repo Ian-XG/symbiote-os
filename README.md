@@ -364,6 +364,11 @@ quietly evaporate are worse than settings that tell you they will.
 - Drop opens one port to local addresses while it is on. polkit lets the
   operator start and stop that one unit, and no other.
 - AppArmor profiles are enabled.
+- What opens files from strangers (Reader, Pictures, Player, Archives, Fonts,
+  Writer, Sheet, Slides) runs apart: no network, no keys or passwords, no
+  browser data, nothing that changes how the session starts, and no starting
+  other programs. "Open with" and links are asked of the desktop, which starts
+  only what is installed. They can still read and change your documents.
 - SSH is masked. There is no remote entry point.
 - polkit grants the operator NetworkManager, BlueZ, mounting and ejecting
   drives, installing signed updates, and shutdown — action by action, not a

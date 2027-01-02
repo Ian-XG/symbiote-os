@@ -57,6 +57,7 @@
 #include "NightLight.h"
 #include "DropService.h"
 #include "FileManagerService.h"
+#include "Starter.h"
 #include "ThemeService.h"
 
 /*
@@ -178,6 +179,8 @@ int main(int argc, char *argv[])
     ThemeService themeService;
     DropService drop;
     FileManagerService fileManager;
+    Starter starter;
+    QObject::connect(&starter, &Starter::trouble, &toplevels, [&toplevels](const QString &why) { toplevels.Open(QStringLiteral("fail:") + why); });
     ClipboardService clipboard;
     Above above;
     Leaving leaving(&toplevels, &powerActions, &above, &medium);

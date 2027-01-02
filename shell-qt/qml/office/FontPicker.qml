@@ -45,7 +45,7 @@ Item {
         }
         for (i = 0; i < own.length; i++) add(own[i].v, "This document", own[i].t, own[i].face)
         if (w === "") {
-            var last = Store.value("office/fonts", "").split("|")
+            var last = Desk.recall("office/fonts", "").split("|")
             for (i = 0; i < last.length; i++) if (there[last[i]]) add(last[i], "Used last")
             put = {}
         }
@@ -62,9 +62,9 @@ Item {
         open = false
         var mine = own.some(function (o) { return o.v === v })
         if (!mine) {
-            var last = Store.value("office/fonts", "").split("|").filter(function (f) { return f !== "" && f !== v })
+            var last = Desk.recall("office/fonts", "").split("|").filter(function (f) { return f !== "" && f !== v })
             last.unshift(v)
-            Store.setValue("office/fonts", last.slice(0, 4).join("|"))
+            Desk.remember("office/fonts", last.slice(0, 4).join("|"))
         }
         if (v !== current) picked(v)
     }

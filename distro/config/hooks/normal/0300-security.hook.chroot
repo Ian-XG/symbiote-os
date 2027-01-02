@@ -10,6 +10,8 @@ systemctl enable nftables.service
 if [ -x /usr/sbin/apparmor_parser ]; then
 	echo "I: enabling AppArmor"
 	systemctl enable apparmor.service || true
+	# One of our own that is not understood would be left out without a word.
+	for it in /etc/apparmor.d/symbiote-*; do apparmor_parser -QTK "$it"; done
 fi
 
 # No remote entry points. Neither should be installed, but an image that calls
