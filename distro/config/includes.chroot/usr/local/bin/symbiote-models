@@ -1,0 +1,55 @@
+#!/bin/bash
+# The server of the language models, for whoever asks and nobody else:
+#
+#   symbiote-models            start it if it is not there, and say where it is
+#   symbiote-models stop
+#   symbiote-models open NAME  talk to a model, in a terminal
+#
+# A model is a file made by strangers, so what reads it sees the folder of the
+# models and nothing else of whoever asked.
+at=127.0.0.1:11434
+home=${OLLAMA_MODELS:-$HOME/.ollama/models}
+run=${XDG_RUNTIME_DIR:-/tmp}/symbiote-models
+there() { [ "$(curl -s --noproxy '*' --max-time 2 "http://$at/")" = "Ollama is running" ]; }
+
+case ${1:-start} in
+stop)
+	pid=$(cat "$run.pid" 2>/dev/null)
+	[ -z "$pid" ] || ! grep -qs bwrap "/proc/$pid/comm" || kill -- "-$pid"
+	rm -f "$run.pid"
+	exit 0
+	;;
+open)
+	[ -n "${2:-}" ] || { echo "Which one?" >&2; exit 1; }
+	exec foot -T "$2" bash -c 'ollama run "$1"; echo; exec "${SHELL:-bash}"' - "$2"
+	;;
+esac
+
+if ! there; then
+	[ -x /opt/ollama/bin/ollama ] || { echo "Ollama is not on this system" >&2; exit 1; }
+	mkdir -p "$home" "$HOME/.ollama" && [ -w "$home" ] || { echo "There is no writing to $home" >&2; exit 1; }
+	cards=()
+	for d in /dev/dri /dev/nvidia*; do [ ! -e "$d" ] || cards+=(--dev-bind "$d" "$d"); done
+	# A session of its own, so that all of it can be told to end.
+	setsid bwrap --unshare-all --share-net --clearenv --cap-drop ALL \
+		--setenv PATH /usr/bin --setenv LC_ALL C.UTF-8 --setenv HOME /home/models \
+		--setenv OLLAMA_HOST "$at" --setenv OLLAMA_MODELS /models --setenv OLLAMA_NO_CLOUD 1 \
+		--setenv OLLAMA_KEEP_ALIVE "${OLLAMA_KEEP_ALIVE:-5m}" --setenv OLLAMA_VULKAN "${OLLAMA_VULKAN:-1}" \
+		${OLLAMA_CONTEXT_LENGTH:+--setenv OLLAMA_CONTEXT_LENGTH "$OLLAMA_CONTEXT_LENGTH"} \
+		${https_proxy:+--setenv HTTPS_PROXY "$https_proxy"} \
+		--ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /opt/ollama /opt/ollama \
+		--ro-bind /etc/ssl /etc/ssl --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /etc/alternatives /etc/alternatives \
+		--ro-bind-try /etc/vulkan /etc/vulkan --ro-bind-try /etc/hosts /etc/hosts --ro-bind-try /etc/nsswitch.conf /etc/nsswitch.conf \
+		--ro-bind-try "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
+		--ro-bind /sys /sys --dev /dev --proc /proc "${cards[@]}" --tmpfs /tmp --chdir /tmp \
+		--dir /home/models --bind "$home" /models \
+		-- /opt/ollama/bin/ollama serve >/dev/null 2>"$run.log" </dev/null &
+	echo $! > "$run.pid"
+	for _ in $(seq 100); do
+		there && break
+		[ -d "/proc/$(cat "$run.pid")" ] || break
+		sleep 0.2
+	done
+	there || { echo "The models could not be started. Why is in $run.log" >&2; exit 1; }
+fi
+echo "http://$at"

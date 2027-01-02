@@ -1,0 +1,8 @@
+#!/bin/sh
+# Ollama, which needs its server to be there. This sees to that, and passes on
+# what was asked. Nothing runs until somebody asks for it.
+case ${1:-} in
+serve | help | completion | -* | "") ;;
+*) [ -n "${OLLAMA_HOST:-}" ] || symbiote-models >/dev/null || exit 1 ;;
+esac
+exec /opt/ollama/bin/ollama "$@"

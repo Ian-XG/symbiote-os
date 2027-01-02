@@ -17,6 +17,9 @@ on:
       - "distro/config/includes.chroot/usr/local/bin/symbiote-printing"
       - "distro/config/includes.chroot/usr/local/bin/symbiote-nvidia"
       - "distro/check-sources.sh"
+      - "distro/config/hooks/**/0600-ollama*"
+      - "distro/config/includes.chroot/usr/local/bin/*ollama"
+      - "distro/config/includes.chroot/usr/local/bin/symbiote-models"
       - "shell-qt/src/daily/**"
       - ".github/workflows/packages.yml"
   pull_request:
@@ -189,3 +192,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash distro/check-sources.sh
+
+  # Ollama put in as the image does it, and a small model that answers.
+  ollama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update -q
+          apt-get install -yq --no-install-recommends curl ca-certificates zstd bubblewrap procps
+      - run: sh distro/config/hooks/*/0600-ollama*
+      - run: find /opt/ollama | head -60; install -m755 distro/config/includes.chroot/usr/local/bin/{ollama,symbiote-models} /usr/local/bin/
+        shell: bash
+      - name: A model that answers
+        shell: bash
+        run: |
+          set -euo pipefail
+          useradd -m who; export XDG_RUNTIME_DIR=/home/who/run; install -d -o who "$XDG_RUNTIME_DIR"
+          as() { setpriv --reuid=who --regid=who --init-groups env HOME=/home/who XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" "$@"; }
+          trap 'tail -60 "$XDG_RUNTIME_DIR/symbiote-models.log"' ERR
+          as ollama list
+          curl -fsS http://127.0.0.1:11434/api/version
+          as ollama pull gemma3:270m | tail -1
+          curl -fsS http://127.0.0.1:11434/api/tags; echo
+          curl -fsS http://127.0.0.1:11434/api/show -d '{"model":"gemma3:270m"}' | head -c 1500; echo
+          curl -fsS http://127.0.0.1:11434/api/generate -d '{"model":"gemma3:270m","prompt":"Say hello","stream":false}'; echo
+          curl -fsS http://127.0.0.1:11434/api/ps; echo
+          as ollama run gemma3:270m "Two plus two?" | grep .
+          grep -iE "vulkan|library=|compute" "$XDG_RUNTIME_DIR/symbiote-models.log" | head
+          curl -sN -m 20 http://127.0.0.1:11434/api/pull -d '{"model":"no-such-thing:1b"}'; echo
+          curl -sN -m 6 http://127.0.0.1:11434/api/pull -d '{"model":"llama3.2:1b"}' | tail -3 || true
+          curl -fsS -X DELETE http://127.0.0.1:11434/api/delete -d '{"model":"gemma3:270m"}' -w '%{http_code}\n'
+          as symbiote-models stop; sleep 1; ! curl -s http://127.0.0.1:11434/

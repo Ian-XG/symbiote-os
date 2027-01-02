@@ -38,11 +38,6 @@ for g in video render input; do
 done
 printf '\n  symbiote os\n\n' > "$TARGET/etc/issue"
 
-if [ -f "$TARGET/etc/systemd/system/ollama.service" ]; then
-	sed -i "s|^User=symbiote$|User=$WHO|; s|/home/symbiote/|/home/$WHO/|" \
-		"$TARGET/etc/systemd/system/ollama.service"
-fi
-
 # A laptop on its battery sleeps when it is shut: awake in a bag it gets hot and
 # goes flat. Plugged in it only locks, so that a long scan goes on.
 LOGIND="$TARGET/etc/systemd/logind.conf.d/10-symbiote.conf"
