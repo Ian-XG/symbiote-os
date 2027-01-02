@@ -96,7 +96,7 @@ jobs:
                 SYMBIOTE_SHOT_DELAY=3000 \
                   timeout 60 /tmp/build/symbiote-shell-qt --app $app >/tmp/app.log 2>&1 || true
                 cat /tmp/app.log
-                if grep -qE "failed to load|is not a type|Cannot assign|unavailable|ReferenceError|TypeError|is not defined" /tmp/app.log; then
+                if grep -qE "failed to load|is not a type|Cannot assign|unavailable|ReferenceError|TypeError|is not defined|not a function" /tmp/app.log; then
                   echo "APP $app: QML ERRORS"; exit 1
                 fi
                 test -f "/build/shots/app-$app.png" || { echo "no shot for $app"; exit 1; }

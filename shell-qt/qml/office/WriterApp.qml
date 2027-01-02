@@ -73,9 +73,9 @@ AppWindow {
                              buttons: [{ t: "Save as…", a: "as", solid: true }], then: function (a) { if (a) win.saveAs(next) } })
         if (next) next(); else say("Saved")
     }
-    function bare(name) { return name.replace(/\.[^.]*$/, "") }
+    function stem(name) { return name.replace(/\.[^.]*$/, "") }
     function saveAs(next) {
-        picker.pick({ title: "Save as", save: true, name: file.path ? bare(file.name) + ".docx" : (file.outline.length ? file.outline[0].t.slice(0, 60).replace(/[\/\n]/g, " ") : "Untitled") + ".docx",
+        picker.pick({ title: "Save as", save: true, name: file.path ? stem(file.name) + ".docx" : (file.outline.length ? file.outline[0].t.slice(0, 60).replace(/[\/\n]/g, " ") : "Untitled") + ".docx",
                       folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) {
                           if (!/\.(docx|txt|md|html?)$/i.test(p)) p += ".docx"
@@ -86,7 +86,7 @@ AppWindow {
                       } })
     }
     function exportAs(kind) {
-        picker.pick({ title: "Export", save: true, name: bare(file.name) + "." + kind, folder: file.path ? Desk.parentOf(file.path) : Desk.home,
+        picker.pick({ title: "Export", save: true, name: stem(file.name) + "." + kind, folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) {
                           if (!/\.(pdf|docx|txt|md|html?)$/i.test(p)) p += "." + kind
                           if (p === file.path) return win.say("That is the file being worked on. Give the copy another name")

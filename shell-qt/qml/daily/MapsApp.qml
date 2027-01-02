@@ -519,6 +519,7 @@ AppWindow {
 
         // ── at the foot ────────────────────────────────────────
         Capsule {
+            id: zoomer
             visible: !win.cutting
             anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 14 }
             ToolButton { glyph: "radar"; on: gps.on; tip: gps.on ? gps.word || "Where I am" : "Where I am, with a GPS receiver"

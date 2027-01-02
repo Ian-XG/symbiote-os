@@ -73,9 +73,12 @@ Window {
         interval: 20000; repeat: true; running: true
         onTriggered: Prefs.minuteNow = Prefs.minuteOf(new Date())
     }
+    /* A window gets its size, and everything in it its place, some frames after
+       it is asked for. The glass looks for where it is until then. */
+    Timer { id: young; interval: 600 }
     // Only while something moves.
     FrameAnimation {
-        running: win.visible && (menu.visible || dialog.visible || win.extra || sparks.busy)
+        running: win.visible && (menu.visible || dialog.visible || win.extra || sparks.busy || young.running)
         onTriggered: Fx.advance(Math.min(0.1, frameTime))
     }
 
@@ -111,8 +114,9 @@ Window {
         width: 1; height: 1
         Component.onCompleted: Fx.ground = ground
     }
-    onWidthChanged: Qt.callLater(win.settled)
-    onHeightChanged: Qt.callLater(win.settled)
+    onVisibleChanged: if (visible) { young.restart(); Qt.callLater(win.settled) }
+    onWidthChanged: { young.restart(); Qt.callLater(win.settled) }
+    onHeightChanged: { young.restart(); Qt.callLater(win.settled) }
     function settled() { Fx.area = Qt.size(Math.max(1, width), Math.max(1, height)); Fx.advance(0) }
 
     // By the top it is moved, and pressed twice it fills the screen.

@@ -57,6 +57,12 @@ Item {
     /* And once more when everything around it has found its place: what shows
        itself late is asked before it is where it is going to be. */
     function found() { locate(); Qt.callLater(locate) }
+    // What is held to the right or the foot moves when its window gets its size.
+    Connections {
+        target: glass.parent
+        function onXChanged() { glass.found() }
+        function onYChanged() { glass.found() }
+    }
     onVisibleChanged: found()
     onWidthChanged: found()
     onHeightChanged: found()

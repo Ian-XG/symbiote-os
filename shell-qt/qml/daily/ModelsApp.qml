@@ -26,12 +26,12 @@ AppWindow {
         sheet.forceActiveFocus()
     }
     // What is here comes first, once there is something.
-    property bool settled: false
+    property bool looked: false
     Connections {
         target: core
         function onChanged() {
-            if (win.settled || core.state !== "ready") return
-            win.settled = true
+            if (win.looked || core.state !== "ready") return
+            win.looked = true
             Qt.callLater(function () { if (core.mine.length && win.page === "chosen") win.page = "mine" })
         }
     }
