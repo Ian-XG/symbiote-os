@@ -15,7 +15,8 @@ on:
 
 jobs:
   read:
-    runs-on: ubuntu-latest
+    # An older kernel, which the module for APFS still builds on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +24,9 @@ jobs:
         run: |
           set -eu
           sudo apt-get update -qq
-          sudo apt-get install -y -qq apfs-dkms apfsprogs hfsprogs linux-modules-extra-$(uname -r) linux-headers-$(uname -r) >/dev/null
+          sudo apt-get install -y -qq linux-headers-$(uname -r) >/dev/null
+          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) >/dev/null || true
+          sudo apt-get install -y -qq apfs-dkms apfsprogs hfsprogs >/dev/null || { cat /var/lib/dkms/*/*/build/make.log | tail -40; exit 1; }
           sudo modprobe apfs; sudo modprobe hfsplus
           mkdir -p disks at
           truncate -s 300M disks/apfs.img; mkapfs -L "Macintosh HD - Data" disks/apfs.img
