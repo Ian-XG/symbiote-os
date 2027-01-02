@@ -1411,7 +1411,7 @@ Item {
                             : now === "idle" ? (CardDriver.code ? "The blue screen was passed without the key. Take it out and put it in again to be asked once more" : "The desktop goes on without it. Take it out, and the card has the one it had")
                             : now === "failed" ? CardDriver.error
                             : Updates.live ? "For games, video and hashcat. It can be put in once the system is installed"
-                            : "For games, video and hashcat. About 1 GB from Debian, some minutes, and a restart. It is not free software. The desktop does not need it"
+                            : "For games, video and hashcat. It downloads 260 MB from Debian and takes 860 on the disk, some minutes and a restart. It is not free software, and the desktop does not need it"
                         separator: now === "busy"
                         Row {
                             spacing: 8

@@ -208,6 +208,11 @@ void Desk::unmount(const QString &device)
         [this](int, const QByteArray &, const QByteArray &) { lookForDrives(); });
 }
 
+void Desk::letGo(const QString &device)
+{
+    start(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")}, QStringLiteral("/"));
+}
+
 void Desk::mount(const QString &device, bool look)
 {
     QStringList args{QStringLiteral("mount"), QStringLiteral("-b"), device, QStringLiteral("--no-user-interaction")};

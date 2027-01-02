@@ -98,7 +98,7 @@ AppWindow {
                   then: function (a) { if (a) { win.leaving = true; move.stop() } } })
             return
         }
-        mine.forEach(function (d) { Desk.unmount(d) })
+        mine.forEach(function (d) { Desk.letGo(d) })
     }
     function number(n) { return Number(n).toLocaleString(Qt.locale("en_US"), "f", 0) }
     function many(n, one) { return number(n) + " " + one + (n === 1 ? "" : "s") }

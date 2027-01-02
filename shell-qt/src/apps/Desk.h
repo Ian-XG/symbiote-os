@@ -39,6 +39,8 @@ public:
     Q_INVOKABLE void unlock(const QString &device, const QString &passphrase, bool look = false);
     /** Closed, and not turned off: it is a part of this computer. */
     Q_INVOKABLE void unmount(const QString &device);
+    /** The same as the last thing a window does: it goes on without it. */
+    Q_INVOKABLE void letGo(const QString &device);
     Q_INVOKABLE void eject(const QString &device);
 
     Q_INVOKABLE void putFiles(const QStringList &paths, bool cut);
