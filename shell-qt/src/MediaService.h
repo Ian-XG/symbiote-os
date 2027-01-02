@@ -2,6 +2,9 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QVariantMap>
+
+#include "Monitors.h"
 
 /*
  * Volume and screen brightness.
@@ -17,7 +20,9 @@
  * Brightness is written straight to sysfs. brightnessctl exists and is
  * installed as the fallback for machines where the sysfs node is not writable,
  * but on this one a udev rule hands the `video` group write access, and the
- * operator is in that group.
+ * operator is in that group. A monitor on a cable has none of that and is asked
+ * over the cable: see Monitors. Where there is no backlight, "the brightness",
+ * its keys and its slider are those of the monitors.
  */
 class MediaService : public QObject
 {
@@ -27,7 +32,13 @@ class MediaService : public QObject
     Q_PROPERTY(bool audioAvailable READ audioAvailable NOTIFY changed)
 
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
+    /** There is no screen of its own, and more than one monitor: "the brightness" is that of all. */
+    Q_PROPERTY(bool together READ together NOTIFY changed)
     Q_PROPERTY(bool backlightAvailable READ backlightAvailable NOTIFY changed)
+    /** Monitors that have a brightness of their own besides that one: [{ id, name }] */
+    Q_PROPERTY(QVariantList monitors READ monitors NOTIFY monitorsChanged)
+    /** What each of them has, by its id */
+    Q_PROPERTY(QVariantMap lights READ lights NOTIFY changed)
 
 public:
     explicit MediaService(QObject *parent = nullptr);
@@ -36,8 +47,11 @@ public:
     bool muted() const { return m_muted; }
     bool audioAvailable() const { return m_audioAvailable; }
 
-    int brightness() const { return m_brightness; }
-    bool backlightAvailable() const { return !m_backlightPath.isEmpty(); }
+    int brightness() const { return m_backlightPath.isEmpty() && !m_monitors.all().isEmpty() ? m_monitors.light(m_monitors.all().first().bus) : m_brightness; }
+    bool together() const { return m_backlightPath.isEmpty() && m_monitors.all().size() > 1; }
+    bool backlightAvailable() const { return !m_backlightPath.isEmpty() || !m_monitors.all().isEmpty(); }
+    QVariantList monitors() const;
+    QVariantMap lights() const;
 
     Q_INVOKABLE void setVolume(int percent);
     Q_INVOKABLE void toggleMute();
@@ -47,12 +61,16 @@ public:
        a reading taken before the first one landed. */
     Q_INVOKABLE void setMuted(bool muted);
     Q_INVOKABLE void setBrightness(int percent);
+    Q_INVOKABLE void setLight(const QString &id, int percent) { m_monitors.setLight(id, percent); }
+    /** Somebody may have used the buttons below the screen. */
+    Q_INVOKABLE void lookAtMonitors() { m_monitors.look(); }
     /** Nudge by a step, for the media keys. */
     Q_INVOKABLE void stepVolume(int delta);
     Q_INVOKABLE void stepBrightness(int delta);
 
 signals:
     void changed();
+    void monitorsChanged();
 
 private slots:
     void refresh();
@@ -67,6 +85,7 @@ private:
     QString m_backlightPath;
     qint64 m_backlightMax = 0;
     int m_brightness = 0;
+    Monitors m_monitors;
 
     QTimer m_timer;
 };

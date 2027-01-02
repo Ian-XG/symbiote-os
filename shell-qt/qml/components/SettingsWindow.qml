@@ -33,6 +33,7 @@ Item {
 
     /* Order matters: what people change often at the top, what only reports
        at the bottom. `key` is what the capture harness and Main.qml address. */
+    readonly property string pointerLabel: Inputs.pad ? "Mouse & touchpad" : "Mouse"
     readonly property var sections: [
         { key: "APPEARANCE", label: "Appearance", glyph: "settings", more: "dark light theme glass wallpaper animation" },
         { key: "NIGHT",      label: "Night",      glyph: "moon", more: "blue light warm dark" },
@@ -45,11 +46,12 @@ Item {
         { key: "VPN",        label: "VPN",        glyph: "lock" },
         { key: "PRINTERS",   label: "Printers",   glyph: "printer", more: "print scan scanner paper cups" },
         { key: "DEFAULT APPS", label: "Default apps", glyph: "app", first: true, more: "browser open with pdf video music pictures mail" },
-        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard" },
+        { key: "MOUSE",      label: pointerLabel, glyph: "mouse", more: "mouse touchpad trackpad pointer speed scroll natural tap click left handed cursor wheel" },
+        { key: "KEYBOARD",   label: "Keyboard",   glyph: "keyboard", more: "layout language mac command control caps lock escape repeat" },
         { key: "SHORTCUTS",  label: "Shortcuts",  glyph: "shortcut" },
         { key: "ACCOUNT",    label: "Account",    glyph: "key", first: true, more: "user name sign in login lock" },
         { key: "SECURITY",   label: "Security",   glyph: "shield" },
-        { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches" },
+        { key: "UPDATES",    label: "Updates",    glyph: "download", more: "upgrade version release security patches firmware bios uefi" },
         { key: "HARDWARE",   label: "Hardware",   glyph: "chip", more: "components drivers firmware camera fingerprint sound card not working nvidia graphics geforce rtx gtx" },
         { key: "SYSTEM",     label: "System",     glyph: "pulse" },
         { key: "ABOUT",      label: "About",      glyph: "info" }
@@ -132,6 +134,8 @@ Item {
         bodyScroll.contentY = 0
         if (section === "DEFAULT APPS") Defaults.look()
         if (section === "HARDWARE") Hardware.look()
+        if (section === "SCREENS") Media.lookAtMonitors()
+        if (section === "MOUSE") Inputs.look()
     }
 
     /* Draggable, and it has to be: the window is centred on the desktop and
@@ -943,21 +947,40 @@ Item {
                 SettingGroup {
                     title: "Display"
                     SettingRow {
-                        label: "Screen brightness"
+                        label: Media.together ? "All the monitors" : "Screen brightness"
                         hint: Media.backlightAvailable
                               ? "Never goes fully dark — an unlit panel hides the control that undoes it."
-                              : "No backlight on this machine, or an external display."
+                              : "This screen does not take it from the computer: use the buttons it has."
                         stacked: true
-                        separator: false
+                        separator: Media.monitors.length > 0
                         HudSlider {
                             width: parent ? parent.width : 300
-                            label: "Backlight"
+                            label: Media.together ? "Light" : "Backlight"
                             value: Media.brightness
                             minimum: 5
                             enabled: Media.backlightAvailable
                             absent: !Media.backlightAvailable
-                            absentText: "no backlight — external display?"
+                            absentText: "this screen has its own buttons"
                             onMoved: function (v) { Media.setBrightness(v) }
+                        }
+                    }
+                    Repeater {
+                        model: Media.monitors
+                        SettingRow {
+                            id: monRow
+                            required property var modelData
+                            required property int index
+                            label: modelData.name
+                            hint: "The light of the monitor itself, sent over its cable."
+                            stacked: true
+                            separator: index < Media.monitors.length - 1
+                            HudSlider {
+                                width: parent ? parent.width : 300
+                                label: "Light"
+                                value: Media.lights[monRow.modelData.id] || 0
+                                minimum: 5
+                                onMoved: function (v) { Media.setLight(monRow.modelData.id, v) }
+                            }
                         }
                     }
                 }
@@ -1194,6 +1217,62 @@ Item {
                 }
             }
 
+            // MOUSE ────────────────────────────────────────────
+            component Flip: SettingRow {
+                id: flip
+                required property string what
+                /** What is written and what is asked are opposites. */
+                property bool other: false
+                HudToggle { on: !!Inputs.now[flip.what] !== flip.other; onToggled: Inputs.set(flip.what, !Inputs.now[flip.what]) }
+            }
+            component Slide: SettingRow {
+                id: slide
+                required property string what
+                property string word: ""
+                property int from: -100
+                property int to: 100
+                stacked: true
+                HudSlider {
+                    width: parent ? parent.width : 300
+                    label: slide.word
+                    suffix: slide.from < 0 ? "" : "%"
+                    minimum: slide.from; maximum: slide.to
+                    value: Inputs.now[slide.what]
+                    onMoved: function (v) { Inputs.set(slide.what, v) }
+                }
+            }
+            Section {
+                key: "MOUSE"
+
+                SettingGroup {
+                    title: "Touchpad"
+                    visible: Inputs.pad
+                    Slide { what: "padSpeed"; label: "Speed"; hint: "How far the pointer goes for the same finger."; word: "Pointer" }
+                    Flip { what: "padNatural"; label: "The page follows the fingers"; hint: "Fingers up, page up, as on a phone or a Mac. Off is as on Windows of old." }
+                    Flip { what: "tap"; label: "Tap to click"; hint: "One finger clicks, two open the menu, three are the middle button." }
+                    SettingRow {
+                        label: "Pressing it"
+                        hint: Inputs.now.corners ? "The lower right corner opens the menu." : "With two fingers anywhere it opens the menu."
+                        HudSegmented {
+                            options: [{ v: "two", t: "Two fingers" }, { v: "corner", t: "Corner" }]
+                            current: Inputs.now.corners ? "corner" : "two"
+                            onPicked: function (v) { Inputs.set("corners", v === "corner") }
+                        }
+                    }
+                    Slide { what: "padScroll"; label: "Scrolling"; hint: "How far the page goes."; word: "Page"; from: 20; to: 300 }
+                    Flip { what: "typing"; label: "Quiet while you type"; hint: "So that the palm does not move the pointer." }
+                    Flip { what: "alone"; label: "Off with a mouse"; hint: "While a mouse is plugged in."; separator: false }
+                }
+                SettingGroup {
+                    title: "Mouse"
+                    Slide { what: "mouseSpeed"; label: "Speed"; hint: "How far the pointer goes for the same hand."; word: "Pointer" }
+                    Flip { what: "steady"; other: true; label: "Faster goes further"; hint: "The pointer gains when the mouse is moved quickly. Off, the same distance is always the same, which is better for games." }
+                    Flip { what: "mouseNatural"; label: "The page follows the wheel"; hint: "As on a Mac. Off is as on Windows." }
+                    Slide { what: "mouseScroll"; label: "Wheel"; hint: "How far the page goes for each step."; word: "Page"; from: 20; to: 300 }
+                    Flip { what: "left"; label: "For the left hand"; hint: "The right button clicks, and the left one opens the menu."; separator: false }
+                }
+            }
+
             // KEYBOARD ─────────────────────────────────────────
             Section {
                 key: "KEYBOARD"
@@ -1204,7 +1283,6 @@ Item {
                         label: "Keyboard layout"
                         hint: "If a password you know is refused, look here first: on the wrong "
                             + "layout some of its letters come out as others."
-                        separator: false
                         HudDropdown {
                             options: {
                                 var out = []
@@ -1215,6 +1293,53 @@ Item {
                             }
                             current: Keyboard.layout
                             onPicked: function (v) { Keyboard.setLayout(v) }
+                        }
+                    }
+                    SettingRow {
+                        label: "And another"
+                        hint: "For a second language. Alt and Shift together change from one to the other."
+                        separator: false
+                        HudDropdown {
+                            options: [{ v: "", t: "None" }].concat(Keyboard.layouts.filter(function (l) { return l.code !== Keyboard.layout }).map(function (l) { return { v: l.code, t: l.name } }))
+                            current: Inputs.now.also === Keyboard.layout ? "" : Inputs.now.also
+                            onPicked: function (v) { Inputs.set("also", v) }
+                        }
+                    }
+                }
+                SettingGroup {
+                    title: "Keys"
+                    Flip {
+                        what: "mac"
+                        label: "As on a Mac"
+                        hint: "Command copies, pastes, saves and closes. With it, Tab goes to another window, Space opens the programs, Shift and 3, 4 or 5 take a picture, and in a terminal Control is still Control. On other keyboards Command is the key with the logo."
+                    }
+                    SettingRow {
+                        label: "Caps Lock"
+                        hint: "A big key for something seldom used."
+                        HudDropdown {
+                            options: [{ v: "", t: "Caps Lock" }, { v: "escape", t: "Escape" }, { v: "ctrl", t: "Control" }]
+                            current: Inputs.now.caps
+                            onPicked: function (v) { Inputs.set("caps", v) }
+                        }
+                    }
+                    SettingRow {
+                        label: "A key held down"
+                        hint: "How long until it repeats, and how fast it does."
+                        separator: false
+                        Row {
+                            spacing: 8
+                            HudDropdown {
+                                width: 120
+                                options: [{ v: "250", t: "Soon" }, { v: "400", t: "Less soon" }, { v: "600", t: "Normal" }, { v: "900", t: "Late" }]
+                                current: String(Inputs.now.delay)
+                                onPicked: function (v) { Inputs.set("delay", Number(v)) }
+                            }
+                            HudDropdown {
+                                width: 110
+                                options: [{ v: "12", t: "Slow" }, { v: "25", t: "Normal" }, { v: "40", t: "Fast" }, { v: "60", t: "Very fast" }]
+                                current: String(Inputs.now.rate)
+                                onPicked: function (v) { Inputs.set("rate", Number(v)) }
+                            }
                         }
                     }
                 }
@@ -1990,6 +2115,68 @@ Item {
                                 text: "Install"
                                 variant: "solid"
                                 onClicked: Updates.installDesktop()
+                            }
+                        }
+                    }
+                }
+
+                SettingGroup {
+                    id: fw
+                    title: "Firmware"
+                    readonly property string now: Firmware.busy && Firmware.state !== "installing" ? "checking" : Firmware.state
+                    Notice {
+                        visible: Firmware.news.some(function (n) { return n.locks }) && !Updates.live
+                        text: "One of these changes how the computer starts. If there is a Windows here with BitLocker, have its recovery key at hand: it may ask for it once."
+                    }
+                    SettingRow {
+                        label: fw.now === "checking" ? "Looking for firmware" : fw.now === "installing" ? "Putting it in"
+                             : fw.now === "failed" ? "That did not work" : fw.now === "done" ? "It is in"
+                             : fw.now === "restart" ? "Restart to finish" : fw.now === "shutdown" ? "Shut down to finish"
+                             : fw.now === "ready" ? (Firmware.news.length ? (Firmware.news.length === 1 ? "1 part has newer firmware" : Firmware.news.length + " parts have newer firmware")
+                                                     : Firmware.parts.length ? "Everything has the newest" : "No part of this computer gets it this way")
+                             : "Of the computer and its parts"
+                        hint: Firmware.busy ? (Firmware.step || "One moment") : fw.now === "failed" ? Firmware.error
+                            : fw.now === "restart" ? "It is written before the system starts, and takes some minutes. Leave it on and plugged in"
+                            : fw.now === "shutdown" ? "It is used once the computer was fully off"
+                            : fw.now === "ready" && !Firmware.news.length && Firmware.parts.length ? Firmware.parts.map(function (p) { return p.name }).filter(function (n, i, l) { return l.indexOf(n) === i }).slice(0, 6).join(", ")
+                            : "The computer's own program, and those of its drives, docks and mice, from fwupd.org and signed by their makers. The whole list comes: nobody is told what you have"
+                        separator: Firmware.busy || newsOf.count > 0
+                        Row {
+                            spacing: 8
+                            visible: !Firmware.busy
+                            HudButton { visible: fw.now === "restart"; text: "Restart"; hold: true; onClicked: Leaving.begin("restart") }
+                            HudButton { visible: fw.now === "shutdown"; text: "Shut down"; hold: true; onClicked: Leaving.begin("shutdown") }
+                            HudButton { visible: fw.now !== "restart" && fw.now !== "shutdown"; text: fw.now === "failed" ? "Look again" : "Look"; onClicked: Firmware.check() }
+                        }
+                    }
+                    Item {
+                        visible: Firmware.state === "installing"
+                        width: parent.width; height: 26
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            height: 4; radius: 2; color: Theme.rule
+                            Rectangle { height: parent.height; radius: 2; color: Theme.accent; width: parent.width * Firmware.percent / 100
+                                        Behavior on width { NumberAnimation { duration: Prefs.dur(Theme.durMed) } } }
+                        }
+                    }
+                    Repeater {
+                        id: newsOf
+                        model: Firmware.busy ? [] : Firmware.news
+                        SettingRow {
+                            id: fwRow
+                            required property var modelData
+                            required property int index
+                            label: modelData.name
+                            hint: [modelData.here + " → " + modelData.there, modelData.urgency === "critical" || modelData.urgency === "high" ? "Important" : "",
+                                   modelData.restart ? "Needs a restart" : "", modelData.plug ? "Plugged in" : ""].filter(function (t) { return t }).join("   ·   ")
+                                  + (modelData.notes || modelData.what ? "\n" + (modelData.notes || modelData.what).slice(0, 400) : "")
+                            separator: index < newsOf.count - 1
+                            HudButton {
+                                visible: !Updates.live && fw.now !== "restart" && fw.now !== "shutdown"
+                                text: "Put it in"
+                                // What is written here is what the computer starts with.
+                                hold: true
+                                onClicked: Firmware.install(fwRow.modelData.id)
                             }
                         }
                     }

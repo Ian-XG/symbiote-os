@@ -112,14 +112,25 @@ Item {
 
             HudSlider {
                 width: parent.width
-                label: "Brightness"
+                label: Media.together ? "All the monitors" : "Brightness"
                 value: Media.brightness
                 enabled: Media.backlightAvailable
                 absent: !Media.backlightAvailable
-                absentText: "no backlight — external display?"
+                absentText: "this screen has its own buttons"
                 // 5% floor: a black panel hides the control that undoes it.
                 minimum: 5
                 onMoved: function (v) { Media.setBrightness(v) }
+            }
+            Repeater {
+                model: Media.monitors
+                HudSlider {
+                    required property var modelData
+                    width: parent ? parent.width : 0
+                    label: modelData.name
+                    value: Media.lights[modelData.id] || 0
+                    minimum: 5
+                    onMoved: function (v) { Media.setLight(modelData.id, v) }
+                }
             }
 
             Rectangle { width: parent.width; height: 1; color: Theme.rule }

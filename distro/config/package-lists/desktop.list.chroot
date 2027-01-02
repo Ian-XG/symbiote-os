@@ -267,6 +267,16 @@ pciutils
 # already above; brightness needs its own tool.
 brightnessctl
 
+# The light of monitors on a cable, which is told over that cable; firmware of
+# the computer and its parts, from Settings; Thunderbolt docks; the processor
+# kept from overheating; and the screen that turns with the computer.
+ddcutil
+fwupd
+fwupd-amd64-signed
+bolt
+thermald
+iio-sensor-proxy
+
 # symbiote-persist auto adds a partition in the free space of the boot medium:
 # sfdisk comes with util-linux, partprobe does not.
 parted

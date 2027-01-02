@@ -1,0 +1,112 @@
+#!/bin/bash
+# Firmware of the computer itself, its drives and what is plugged into it, for
+# Settings, Updates. Run as root by symbiote-firmware@check.service, and by
+# symbiote-firmware@ID.service for one part, by the id that fwupd gives it.
+#
+# The makers put it on fwupd.org, signed. What comes is the whole list, and it is
+# matched here: nobody is told which computer asks. Nothing is asked before
+# somebody presses the button, and nothing is ever sent back.
+set -o pipefail
+DIR=${SYMBIOTE_FIRMWARE_DIR:-/var/lib/symbiote-firmware}
+FW="${SYMBIOTE_FWUPDMGR:-fwupdmgr}"
+LOG=$DIR/log
+export LC_ALL=C.UTF-8 NO_COLOR=1 TERM=dumb
+umask 022
+mkdir -p "$DIR"
+
+put() {   # state percent step error part
+	printf 'state=%s\npercent=%s\nstep=%s\nerror=%s\npart=%s\nchecked=%s\n' \
+		"$1" "$2" "$3" "${4//$'\n'/ }" "$5" "$CHECKED" > "$DIR/state.new"
+	mv "$DIR/state.new" "$DIR/state"
+}
+CHECKED=$(sed -n 's/^checked=\([0-9]*\)$/\1/p' "$DIR/state" 2>/dev/null)
+fail() {   # what to say when what was said is of no use, part
+	local said
+	# It always warns of what it does not find, whatever it was asked for.
+	said=$(grep -vE '^(WARNING|See https?:)' "$LOG" | tail -c 3000)
+	case "$said" in
+		*"AC power"*) said="It needs to be plugged in: a computer that runs out half way may not start again." ;;
+		*"attery"*"at least"*|*"attery"*low*) said="There is not enough battery. Charge it first." ;;
+		*resolv*|*"ould not connect"*|*"etwork is unreachable"*|*"ailed to connect to server"*|*"ailed to download"*) said="There is no way to the internet, or fwupd.org does not answer." ;;
+		*ignature*|*hecksum*) said="What came is not what the maker signed, and was thrown away." ;;
+		*"ESP "*|*"EFI System Partition"*) said="There is no partition for it to start from." ;;
+		*) said=$1 ;;
+	esac
+	put failed 0 "" "$said" "$2"
+	exit 1
+}
+json() {   # a list, or nothing when it says there is none
+	local out
+	out=$($FW "$@" --json 2>>"$LOG")
+	jq -e '.Devices' <<<"$out" 2>/dev/null && return 0
+	printf '%s\n' "$out" >> "$LOG"
+	if grep -qiE "no updat|no upgrades|nothing to do|no devices|up to date" <<<"$out$(tail -n3 "$LOG")"; then echo '[]'; else return 1; fi
+}
+look() {
+	local all new
+	all=$(json get-devices) || return 1
+	new=$(json get-updates) || return 1
+	jq -n --argjson all "$all" --argjson new "$new" '{
+		parts: [$all[] | select((.Flags // []) | index("updatable")) | {name: (.Name // "A part"), version: (.Version // "")}],
+		news: [$new[] | select((.Releases // []) | length > 0) | .Releases[0] as $r | {
+			id: .DeviceId, name: (.Name // $r.Name // "A part"), vendor: (.Vendor // $r.Vendor // ""),
+			here: (.Version // ""), there: ($r.Version // ""),
+			what: ($r.Summary // ""), notes: (($r.Description // "") | gsub("</(p|li|ul|ol)>"; "\n") | gsub("<li>"; "– ") | gsub("<[^>]*>"; "") | gsub("\n{2,}"; "\n") | gsub("^\\s+|\\s+$"; "") | .[0:4000]),
+			urgency: ($r.Urgency // ""), size: ($r.Size // 0), seconds: ($r.InstallDuration // 0),
+			plug: ((.Flags // []) | index("require-ac") != null),
+			restart: ((.Flags // []) | (index("needs-reboot") != null) or (index("needs-shutdown") != null)),
+			locks: ((.Flags // []) | index("affects-fde") != null)
+		}]}' > "$DIR/list.new" && mv "$DIR/list.new" "$DIR/list.json"
+}
+follow() {   # part
+	local line part step last=
+	while IFS= read -r line; do
+		[[ $line =~ ^(.*)…?:\ *([0-9]+)%$ ]] || { [ -z "$line" ] || printf '%s\n' "$line" >> "$LOG"; continue; }
+		step=${BASH_REMATCH[1]%…} part=${BASH_REMATCH[2]}
+		case "$step" in
+			Downloading*) step="Downloading it" ;;
+			Authenticating*|Decompressing*) step="Checking that the maker signed it" ;;
+			Writing*|Erasing*) step="Writing it. Do not turn the computer off" ;;
+			Verifying*|Reading*) step="Reading back what was written" ;;
+			Restarting*|Waiting*|Loading*) step="Waiting for it to come back" ;;
+			Scheduling*) step="Leaving it for the next start" ;;
+			*) step="One moment" ;;
+		esac
+		[ "$part$step" != "$last" ] || continue
+		last=$part$step
+		put installing "$part" "$step" "" "$1"
+	done
+}
+
+case "$1" in
+check)
+	: > "$LOG"
+	put checking 0 "Asking for the list"
+	$FW enable-remote lvfs --assume-yes >> "$LOG" 2>&1
+	$FW refresh --force >> "$LOG" 2>&1 || fail "The list could not be brought."
+	put checking 50 "Looking at the parts of this computer"
+	look || fail "The parts of this computer could not be read."
+	CHECKED=$(date +%s)
+	put ready 0
+	;;
+ended)
+	grep -qxE 'state=(checking|installing)' "$DIR/state" 2>/dev/null || exit 0
+	: >> "$LOG"
+	put failed 0 "" "It was stopped before it was done. Leave the computer on and look again."
+	;;
+*)
+	[[ $1 =~ ^[0-9a-f]{40}$ ]] || { echo "usage: symbiote-firmware check|ID" >&2; exit 2; }
+	: > "$LOG"
+	put installing 0 "Getting ready" "" "$1"
+	! grep -qw boot=live "${SYMBIOTE_CMDLINE:-/proc/cmdline}" || fail "Install the system first: a live one is not there at the next start to see it through." "$1"
+	$FW update "$1" --assume-yes --no-reboot-check --no-unreported-check 2>&1 </dev/null | stdbuf -oL tr '\r' '\n' | follow "$1"
+	[ "${PIPESTATUS[0]}" = 0 ] || fail "It was not put in, and the part goes on with what it had." "$1"
+	after=$($FW get-devices --json 2>>"$LOG" | jq -r --arg id "$1" '.Devices[] | select(.DeviceId == $id) | (.Flags // [])[]' 2>/dev/null)
+	look
+	case " ${after//$'\n'/ } " in
+		*" needs-shutdown "*) put shutdown 100 "" "" "$1" ;;
+		*" needs-reboot "*|*" needs-activation "*) put restart 100 "" "" "$1" ;;
+		*) put done 100 "" "" "$1" ;;
+	esac
+	;;
+esac

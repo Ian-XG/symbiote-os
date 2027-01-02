@@ -1,0 +1,25 @@
+# Game controllers, for whoever sits at the computer.
+#
+# The kernel has drivers for these and games see their buttons without this. What
+# is missing is the rest of the controller: its motion, its light, its touchpad,
+# and the settings that Steam and the emulators write into it, which go through a
+# file that only the administrator can open. The rules that come with Steam give
+# it to whoever logind says is sitting there, and here nobody is signed in that
+# way, so it is given to the group that can already read keyboards and mice.
+
+# Sony, Nintendo, Valve, Microsoft, 8BitDo, Logitech and HORI, on a cable or a receiver
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0268|05c4|09cc|0ba0|0ce6|0df2|0e5f", GROUP="input", MODE="0660"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e|28de|2dc8|0f0d", GROUP="input", MODE="0660"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="028e|02d1|02dd|02e0|02ea|02fd|0b00|0b05|0b12|0b13|0b20|0b22", GROUP="input", MODE="0660"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c216|c218|c219|c21d|c21e|c21f", GROUP="input", MODE="0660"
+
+# The same over Bluetooth, where the numbers are in the name of the device
+SUBSYSTEM=="hidraw", KERNELS=="0005:054C:0268.*|0005:054C:05C4.*|0005:054C:09CC.*|0005:054C:0CE6.*|0005:054C:0DF2.*", GROUP="input", MODE="0660"
+SUBSYSTEM=="hidraw", KERNELS=="0005:057E:*|0005:28DE:*|0005:2DC8:*", GROUP="input", MODE="0660"
+SUBSYSTEM=="hidraw", KERNELS=="0005:045E:02E0.*|0005:045E:02FD.*|0005:045E:0B05.*|0005:045E:0B13.*|0005:045E:0B20.*|0005:045E:0B22.*", GROUP="input", MODE="0660"
+
+# Steam writes to its own controllers, and to their receiver, as USB devices
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="28de", GROUP="input", MODE="0660"
+
+# The controller that Steam makes up, out of the real one and what was chosen for it
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

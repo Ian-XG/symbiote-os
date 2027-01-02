@@ -37,6 +37,8 @@
 #include "NotificationService.h"
 #include "VpnService.h"
 #include "CardDriver.h"
+#include "Firmware.h"
+#include "Inputs.h"
 #include "Modes.h"
 #include "PowerService.h"
 #include "AppLauncher.h"
@@ -167,6 +169,7 @@ int main(int argc, char *argv[])
     PowerService power;
     Modes modes;
     CardDriver cardDriver;
+    Firmware firmware;
     AppLauncher apps;
     PowerActions powerActions;
     // What the security panel says about updates is ten minutes old at most;
@@ -179,6 +182,8 @@ int main(int argc, char *argv[])
     ToplevelManager toplevels;
     MediaService media;
     KeyboardService keyboard;
+    Inputs inputs;
+    QObject::connect(&keyboard, &KeyboardService::changed, &inputs, &Inputs::again);
     WorkArea workArea;
     LiveMedium medium;
     NightLight nightLight;
@@ -221,6 +226,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Power"), &power);
     ctx->setContextProperty(QStringLiteral("Modes"), &modes);
     ctx->setContextProperty(QStringLiteral("CardDriver"), &cardDriver);
+    ctx->setContextProperty(QStringLiteral("Firmware"), &firmware);
     ctx->setContextProperty(QStringLiteral("Apps"), &apps);
     ctx->setContextProperty(QStringLiteral("PowerActions"), &powerActions);
     ctx->setContextProperty(QStringLiteral("Store"), &prefsStore);
@@ -228,6 +234,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Media"), &media);
     ctx->setContextProperty(QStringLiteral("Photos"), &photos);
     ctx->setContextProperty(QStringLiteral("Keyboard"), &keyboard);
+    ctx->setContextProperty(QStringLiteral("Inputs"), &inputs);
     ctx->setContextProperty(QStringLiteral("Medium"), &medium);
     ctx->setContextProperty(QStringLiteral("WorkArea"), &workArea);
     ctx->setContextProperty(QStringLiteral("NightLight"), &nightLight);

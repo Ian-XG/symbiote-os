@@ -292,4 +292,6 @@ fi
 # bottom; apps launched later appear above it as real windows.
 # One path, no shell syntax: labwc's -s splits its argument on whitespace and
 # execs it directly. See symbiote-startup.
-exec labwc -s /usr/local/bin/symbiote-startup
+# -m: what is in ~/.config/labwc/rc.xml goes over the one of the system, and does
+# not take its place. Settings writes the mouse, the touchpad and the keys there.
+exec labwc -m -s /usr/local/bin/symbiote-startup

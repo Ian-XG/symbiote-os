@@ -41,3 +41,8 @@ systemctl disable tor@default.service 2>/dev/null || true
 # day by itself, which takes minutes of processor and asks the network about its
 # own version.
 systemctl disable lynis.timer 2>/dev/null || true
+
+# The same for firmware: Settings looks for it when somebody asks. This would do
+# it every day, and share what it downloads with the local network.
+systemctl disable fwupd-refresh.timer 2>/dev/null || true
+systemctl mask passim.service 2>/dev/null || true

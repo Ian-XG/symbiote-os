@@ -1,0 +1,12 @@
+# Started by Settings: symbiote-firmware@check.service looks for newer firmware,
+# symbiote-firmware@ID.service puts in that of one part. polkit lets whoever may
+# use sudo start these.
+[Unit]
+Description=Firmware: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/symbiote-firmware %i
+ExecStopPost=/usr/local/bin/symbiote-firmware ended
+StateDirectory=symbiote-firmware
+TimeoutStartSec=infinity

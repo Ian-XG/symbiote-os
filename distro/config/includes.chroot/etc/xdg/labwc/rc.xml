@@ -204,11 +204,10 @@
       <action name="Execute"><command>symbiote-media stop</command></action>
     </keybind>
     <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes">
-      <action name="Execute"><command>brightnessctl set 5%+</command></action>
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s brighter</command></action>
     </keybind>
     <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes">
-      <!-- Never to zero: a dark panel hides the control that would undo it. -->
-      <action name="Execute"><command>brightnessctl set 5%- -n 5</command></action>
+      <action name="Execute"><command>busctl --user call org.symbiote.Shell /windows org.symbiote.Windows Open s dimmer</command></action>
     </keybind>
 
     <!-- No VT-switch binding here. labwc has no "VTSwitch" action — that was

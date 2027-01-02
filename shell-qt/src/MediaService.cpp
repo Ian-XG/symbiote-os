@@ -27,6 +27,8 @@ constexpr auto SINK = "@DEFAULT_AUDIO_SINK@";
 MediaService::MediaService(QObject *parent) : QObject(parent)
 {
     findBacklight();
+    connect(&m_monitors, &Monitors::changed, this, &MediaService::monitorsChanged);
+    connect(&m_monitors, &Monitors::lightChanged, this, &MediaService::changed);
     refresh();
     connect(&m_timer, &QTimer::timeout, this, &MediaService::refresh);
     /* Something else can change the volume — a media key handled by the
@@ -138,8 +140,33 @@ void MediaService::stepVolume(int delta)
     setVolume(m_volume + delta);
 }
 
+QVariantList MediaService::monitors() const
+{
+    // One alone, and no screen of its own: that is what "the brightness" is.
+    QVariantList l;
+    if (m_backlightPath.isEmpty() && m_monitors.all().size() < 2)
+        return l;
+    for (const Monitors::One &o : m_monitors.all())
+        l << QVariantMap{{QStringLiteral("id"), o.bus}, {QStringLiteral("name"), o.name}};
+    return l;
+}
+
+QVariantMap MediaService::lights() const
+{
+    QVariantMap m;
+    for (const Monitors::One &o : m_monitors.all())
+        m.insert(o.bus, m_monitors.light(o.bus));
+    return m;
+}
+
 void MediaService::setBrightness(int percent)
 {
+    if (m_backlightPath.isEmpty()) {
+        const QList<Monitors::One> all = m_monitors.all();
+        for (const Monitors::One &o : all)
+            m_monitors.setLight(o.bus, percent);
+        return;
+    }
     if (m_backlightPath.isEmpty() || m_backlightMax <= 0)
         return;
     /* Never all the way to zero. A backlight at 0 is a black screen with no
@@ -163,5 +190,10 @@ void MediaService::setBrightness(int percent)
 
 void MediaService::stepBrightness(int delta)
 {
-    setBrightness(m_brightness + delta);
+    if (!together())
+        return setBrightness(brightness() + delta);
+    // Each from where it is: two different monitors look the same at different levels.
+    const QList<Monitors::One> all = m_monitors.all();
+    for (const Monitors::One &o : all)
+        m_monitors.setLight(o.bus, m_monitors.light(o.bus) + delta);
 }

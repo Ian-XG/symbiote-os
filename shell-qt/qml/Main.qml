@@ -474,6 +474,8 @@ Window {
             switch (what) {
             case "programs":  Apps.refresh(); break
             case "hush":      Above.hush(); break
+            case "brighter":  Media.stepBrightness(5); break
+            case "dimmer":    Media.stepBrightness(-5); break
             case "clipboard": win.clipOpen = !win.clipOpen; break
             case "record":    Recorder.toggle(win.screen.name); break
             case "applications": win.launcherOpen = !win.launcherOpen; break

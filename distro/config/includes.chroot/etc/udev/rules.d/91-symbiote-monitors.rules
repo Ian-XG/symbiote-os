@@ -1,0 +1,6 @@
+# Let the desktop change how bright a monitor on a cable is.
+#
+# That is said over the same small bus in the cable on which the monitor tells
+# what it is. Only the buses of the graphics card: the others in a computer lead
+# to its memory and its sensors, and stay with the administrator.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", ATTRS{class}=="0x03[08]*", GROUP="video", MODE="0660"

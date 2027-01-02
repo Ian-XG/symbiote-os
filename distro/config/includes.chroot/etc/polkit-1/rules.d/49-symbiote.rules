@@ -106,6 +106,14 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 
+    /* Newer firmware for the computer and its parts: looking, and one part at a
+     * time. fwupd takes only what its maker signed. */
+    if (action.id === "org.freedesktop.systemd1.manage-units"
+        && action.lookup("verb") === "start"
+        && /^symbiote-firmware@(check|[0-9a-f]{40})\.service$/.test(action.lookup("unit") || "")) {
+        return polkit.Result.YES;
+    }
+
     /* Printing, on and off. Which packages that means is on the disk, where
      * only root writes. */
     if (action.id === "org.freedesktop.systemd1.manage-units"
