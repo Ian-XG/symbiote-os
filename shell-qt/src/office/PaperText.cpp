@@ -1,3 +1,4 @@
+#include "Iwa.h"
 #include "Paper.h"
 
 #include "PaperLayout.h"
@@ -409,6 +410,8 @@ QString readText(PaperModel *m, const QString &path, const QString &ending, QStr
 {
     if (ending == QLatin1String("odt") || ending == QLatin1String("ott"))
         return readOdt(m, path, losses);
+    if (Iwa::is(path))
+        return readPages(m, path, losses);
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
         return f.errorString();

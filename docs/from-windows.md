@@ -42,8 +42,8 @@ Windows rather than over it.
 **Your files** open as they are: Office documents, PDF, pictures (HEIC from an
 iPhone and camera raw too), music and video of every usual kind, zip, 7z and
 rar, disc images, and drives in NTFS, exFAT or locked with BitLocker. Old `.doc`,
-`.xls` and `.ppt` need LibreOffice. Opening anything unknown shows the program
-in the Store that opens it.
+`.xls` and `.ppt` open too, and are saved as the new kinds. Opening anything
+unknown shows the program in the Store that opens it.
 
 ## 3. Live from the stick for a few days
 

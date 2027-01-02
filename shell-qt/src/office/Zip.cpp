@@ -13,13 +13,18 @@ static quint32 u32(const char *p) { return qFromLittleEndian<quint32>(p); }
 
 QString Zip::open(const QString &path)
 {
-    m_at.clear();
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
         return f.errorString();
     if (f.size() > qint64(LARGEST))
         return QStringLiteral("The file is too large to open here");
-    m_all = f.readAll();
+    return take(f.readAll());
+}
+
+QString Zip::take(const QByteArray &all)
+{
+    m_at.clear();
+    m_all = all;
     const char *d = m_all.constData();
     const qsizetype n = m_all.size();
     if (m_all.startsWith("\xD0\xCF\x11\xE0"))

@@ -18,9 +18,9 @@ const QList<Kind> &all()
         {"video", "Video", ".mp4 .mkv .webm .mov .avi", {"video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg"}},
         {"music", "Music", ".mp3 .flac .wav .ogg .m4a", {"audio/mpeg", "audio/flac", "audio/x-wav", "audio/ogg", "audio/mp4", "audio/x-m4a"}},
         {"text", "Text", ".txt .md", {"text/plain", "text/markdown"}},
-        {"documents", "Documents", ".docx .odt .doc", {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text", "application/msword"}},
-        {"sheets", "Spreadsheets", ".xlsx .ods .xls .csv", {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.ms-excel", "text/csv"}},
-        {"slides", "Presentations", ".pptx .odp .ppt", {"application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.presentation", "application/vnd.ms-powerpoint"}},
+        {"documents", "Documents", ".docx .odt .doc .pages", {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text", "application/msword", "application/vnd.apple.pages"}},
+        {"sheets", "Spreadsheets", ".xlsx .ods .xls .numbers .csv", {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.spreadsheet", "application/vnd.ms-excel", "text/csv", "application/vnd.apple.numbers"}},
+        {"slides", "Presentations", ".pptx .odp .ppt .key", {"application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.oasis.opendocument.presentation", "application/vnd.ms-powerpoint", "application/vnd.apple.keynote"}},
     };
     return k;
 }

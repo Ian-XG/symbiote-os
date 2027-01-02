@@ -12,6 +12,8 @@
 QString readXlsx(const QString &path, SheetCore &book, QStringList *losses);
 /** The same of the two others, which are only read. */
 QString readOds(const QString &path, SheetCore &book, QStringList *losses);
+/** One of Numbers. Only read, like those before. */
+QString readNumbers(const QString &path, SheetCore &book, QStringList *losses);
 QString readXls(const QString &path, SheetCore &book, QStringList *losses);
 QByteArray writeXlsx(SheetCore &book, QString *why);
 

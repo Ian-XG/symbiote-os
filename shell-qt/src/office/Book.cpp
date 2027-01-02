@@ -1,4 +1,5 @@
 #include "Book.h"
+#include "Iwa.h"
 
 #include "SheetPaper.h"
 #include "SheetXlsx.h"
@@ -54,11 +55,14 @@ bool Book::run(const QString &what, const std::function<void()> &f)
 QString Book::read(const QString &path, QStringList *losses)
 {
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
+    const bool mac = Iwa::is(path);          // which may be a folder
+    if (!mac && !f.open(QIODevice::ReadOnly))
         return f.errorString();
-    const QByteArray head = f.peek(4);
+    const QByteArray head = mac ? QByteArray() : f.peek(4);
     QString why;
-    if (head.startsWith("PK")) {
+    if (mac) {
+        why = readNumbers(path, core, losses);
+    } else if (head.startsWith("PK")) {
         Zip zip;
         const bool open = zip.open(path).isEmpty() && zip.has(QStringLiteral("content.xml"));
         why = open ? readOds(path, core, losses) : readXlsx(path, core, losses);

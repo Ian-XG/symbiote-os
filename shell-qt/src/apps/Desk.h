@@ -62,6 +62,8 @@ public:
     Q_INVOKABLE void archive(const QStringList &paths);
     Q_INVOKABLE void extract(const QStringList &paths);
 
+    /** A document of a Mac that is a folder with its parts in it: which of our apps opens it. */
+    Q_INVOKABLE static QString bundle(const QString &path);
     Q_INVOKABLE bool isFolder(const QString &path) const;
     Q_INVOKABLE bool exists(const QString &path) const;
     Q_INVOKABLE bool writable(const QString &folder) const;

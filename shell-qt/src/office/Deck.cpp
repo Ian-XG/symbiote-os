@@ -1,5 +1,6 @@
 #include "Deck.h"
 
+#include "Iwa.h"
 #include "Zip.h"
 
 #include <QBuffer>
@@ -170,7 +171,7 @@ QString Deck::read(const QString &path, QStringList *losses)
     const bool open = zip.open(path).isEmpty() && zip.has(QStringLiteral("content.xml"));
     QFile f(path);
     const bool old = f.open(QIODevice::ReadOnly) && f.read(4) == "\xD0\xCF\x11\xE0";
-    const QString why = old ? readPpt(path, &s, losses) : open ? readOdp(path, &s, losses) : readPptx(path, &s, losses);
+    const QString why = Iwa::is(path) ? readKey(path, &s, losses) : old ? readPpt(path, &s, losses) : open ? readOdp(path, &s, losses) : readPptx(path, &s, losses);
     if (!why.isEmpty())
         return why;
     adopt(s);

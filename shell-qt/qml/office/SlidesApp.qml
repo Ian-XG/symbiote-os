@@ -54,7 +54,7 @@ AppWindow {
         if (next) next(); else say("Saved")
     }
     /** Kinds that are opened here and not written: what is saved is a .pptx next to them. */
-    function older(path) { return /\.(odp|otp|ppt|pps|pot)$/i.test(path) }
+    function older(path) { return /\.(odp|otp|ppt|pps|pot|key)$/i.test(path) }
     function plainName() { return file.name ? file.name.replace(/\.[^.]*$/, "") : (file.titleOf(0) || "Presentation").replace(/[\/\\:*?"<>|\n]/g, " ").slice(0, 60).trim() }
     function saveAs(next) {
         picker.pick({ title: "Save as", save: true, name: plainName() + ".pptx", folder: file.path ? Desk.parentOf(file.path) : Desk.home,
@@ -86,7 +86,7 @@ AppWindow {
         leaving(function () { win.sure = true; win.close() })
     }
     function open() {
-        picker.pick({ title: "Open", only: ["pptx", "ppsx", "potx", "pptm", "odp", "ppt", "pps"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
+        picker.pick({ title: "Open", only: ["pptx", "ppsx", "potx", "pptm", "odp", "ppt", "pps", "key"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) { if (file.untouched) win.load(p); else Desk.app("slides", [p]); canvas.forceActiveFocus() } })
     }
     function picture(to) {
@@ -161,7 +161,7 @@ AppWindow {
                 var p = d.hasUrls ? Desk.toPaths(d.urls) : [], at = canvas.toSlide(d.x, d.y)
                 d.accept(Qt.CopyAction)
                 if (!p.length) { if (d.hasText) file.dropText(d.text, at.x, at.y); return }
-                if (/\.(pptx|ppsx|potx|pptm|odp|ppt|pps)$/i.test(p[0])) { if (file.untouched) win.load(p[0]); else Desk.app("slides", p); return }
+                if (/\.(pptx|ppsx|potx|pptm|odp|ppt|pps|key)$/i.test(p[0])) { if (file.untouched) win.load(p[0]); else Desk.app("slides", p); return }
                 chooser.mode = ""
                 for (var i = 0; i < Math.min(p.length, 30); i++) { var no = file.addPicture(p[i], at.x + i * 14, at.y + i * 14); if (no) win.say(no) }
             }
@@ -517,7 +517,7 @@ AppWindow {
                 id: lost
                 property string dropped: ""
                 visible: file.losses.length > 0 && dropped !== file.path
-                words: "Slides shows this file, but cannot keep all of it: " + file.losses.join("; ").toLowerCase()
+                words: (win.older(file.path) ? "Not all of it came over. Here it is without: " : "Slides shows this file, but cannot keep all of it: ") + file.losses.join("; ").toLowerCase()
                 HudButton { implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "All right"; onClicked: lost.dropped = file.path }
             }
             Item {

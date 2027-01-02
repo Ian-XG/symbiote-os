@@ -42,7 +42,7 @@ AppWindow {
     }
 
     // ── files ──────────────────────────────────────────────────
-    readonly property var kinds: ["docx", "txt", "md", "html", "htm", "odt", "rtf", "doc"]
+    readonly property var kinds: ["docx", "txt", "md", "html", "htm", "odt", "rtf", "doc", "pages"]
     function load(path) {
         var no = file.load(path)
         if (no) return ask({ title: "It could not be opened", text: Desk.nameOf(path) + ": " + no + ".\nThe file has not been touched." })
@@ -51,8 +51,10 @@ AppWindow {
     }
     /** Writer keeps everything in .docx only; the others are copies of the words. */
     function keeps(path) { return /\.docx$/i.test(path) }
+    /** And these are only read: what is saved is a .docx next to them. */
+    function older(path) { return /\.(odt|ott|rtf|doc|dot|pages)$/i.test(path) }
     function save(next, anyway, known) {
-        if (!file.path) return saveAs(next)
+        if (!file.path || older(file.path)) return saveAs(next)
         if (!keeps(file.path)) return ask({ title: "Save as a Writer document?", text: "“" + file.name + "” can hold the words, but not the pages and all of how they look.",
             buttons: [{ t: "Keep the format", a: "plain" }, { t: "Save as .docx…", a: "as", solid: true }],
             then: function (a) { if (a === "as") win.saveAs(next); else if (a === "plain") win.write(next, anyway) } })
@@ -447,7 +449,7 @@ AppWindow {
             Notice {
                 visible: file.losses.length > 0 && !hush
                 property bool hush: false
-                words: "Some of this file is not kept when it is saved: " + file.losses.join(", ")
+                words: (win.older(file.path) ? "Not all of it came over. Here it is without: " : "Some of this file is not kept when it is saved: ") + file.losses.join(", ")
                 HudButton { implicitHeight: Theme.ctrlHeightSm; variant: "ghost"; text: "All right"; onClicked: parent.parent.hush = true }
             }
             Notice {

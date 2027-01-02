@@ -141,14 +141,14 @@ AppWindow {
         var it = folder.at(row)
         if (!it.path) return
         if (trash) return say("Put it back first to open it", "Put back", function () { Work.restore([it.path]) })
-        if (it.dir) go(it.path)
+        if (it.dir && !Desk.bundle(it.path)) go(it.path)
         else Desk.open(it.path)
     }
     function openSelected() {
         var s = folder.selected()
         if (s.length === 1) return open(folder.rowOf(s[0]))
         if (s.length > 12) return say("That would be " + s.length + " windows. Open fewer at a time")
-        for (var i = 0; i < s.length; i++) if (!Desk.isFolder(s[i])) Desk.open(s[i])
+        for (var i = 0; i < s.length; i++) if (!Desk.isFolder(s[i]) || Desk.bundle(s[i])) Desk.open(s[i])
     }
     /** Into the part that nothing floats over. */
     function show(row) {

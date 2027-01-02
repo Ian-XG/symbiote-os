@@ -385,6 +385,7 @@ QString readPptx(const QString &path, State *out, QStringList *losses);
 QString readPptx(const QByteArray &bytes, State *out);
 /** Only read: what is saved is a .pptx. */
 QString readOdp(const QString &path, State *out, QStringList *losses);
+QString readKey(const QString &path, State *out, QStringList *losses);
 QString readPpt(const QString &path, State *out, QStringList *losses);
 /** `kind`: "pptx", "ppsx" (opens as a show) or "potx" (a template). */
 QByteArray writePptx(const State &s, const QString &kind, QString *why);

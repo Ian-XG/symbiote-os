@@ -41,7 +41,7 @@ AppWindow {
         grid.forceActiveFocus()
     }
     /** Kinds that are opened here and not written: what is saved is an .xlsx next to them. */
-    function older(path) { return /\.(ods|ots|xls|xlt)$/i.test(path) }
+    function older(path) { return /\.(ods|ots|xls|xlt|numbers)$/i.test(path) }
     function text(path) { return /\.(csv|tsv|tab|txt)$/i.test(path) }
     /** Then `next`, if it was saved. */
     function save(next, anyway) {
@@ -103,7 +103,7 @@ AppWindow {
         leaving(function () { win.sure = true; win.close() })
     }
     function open() {
-        picker.pick({ title: "Open", only: ["xlsx", "xlsm", "ods", "xls", "csv", "tsv", "txt"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
+        picker.pick({ title: "Open", only: ["xlsx", "xlsm", "ods", "xls", "numbers", "csv", "tsv", "txt"], folder: file.path ? Desk.parentOf(file.path) : Desk.home,
                       then: function (p) { win.take(p); grid.forceActiveFocus() } })
     }
     // A window that is in use is left alone.

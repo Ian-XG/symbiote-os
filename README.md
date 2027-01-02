@@ -160,9 +160,9 @@ said before it is saved over.
 | | |
 | --- | --- |
 | ![Writer](docs/img/writer.png) | ![Sheet](docs/img/sheet.png) |
-| **Writer**: pages, styles, tables, footnotes and contents, with a report to begin with. `.docx`, Markdown, HTML and text; reads `.odt` and `.rtf`. | **Sheet**: three hundred functions, charts, filters and colours that depend on the value. `.xlsx`, `.csv` and `.tsv`. |
+| **Writer**: pages, styles, tables, footnotes and contents, with a report to begin with. `.docx`, Markdown, HTML and text; reads `.odt`, `.rtf`, `.doc` and `.pages`. | **Sheet**: three hundred functions, charts, filters and colours that depend on the value. `.xlsx`, `.csv` and `.tsv`; reads `.ods`, `.xls` and `.numbers`. |
 | ![Slides](docs/img/slides.png) | ![The findings of a scan](docs/img/sheet-dark.png) |
-| **Slides**: thirteen templates, none of which carries a mark of ours, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`. | All three in the dark as well, and all three export PDF. |
+| **Slides**: thirteen templates, none of which carries a mark of ours, charts, transitions, and a window with the notes and the next slide for whoever talks. `.pptx`; reads `.odp`, `.ppt` and `.key`. | All three in the dark as well, and all three export PDF. |
 
 Thirty free font families come with the system, listed in their own letters and
 by kind, and any other that is installed joins them.
@@ -322,7 +322,8 @@ the button and never by itself: a machine that is used to look at networks
 should not talk on one without being asked. A newer Symbiote OS is installed
 from the same page, without touching your files, if it is signed by the project.
 
-[Coming from Windows](docs/from-windows.md) goes through the whole move, step by step.
+[Coming from Windows](docs/from-windows.md) and [coming from a Mac](docs/from-mac.md)
+go through the whole move, step by step.
 
 **Next to Windows.** Choose *Install alongside*, press the partition to make
 smaller in the first bar and move the divider in the second. Windows stays in

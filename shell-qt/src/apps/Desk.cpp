@@ -476,6 +476,17 @@ bool Desk::program(const QString &mime)
         || mime.contains(QLatin1String("msdownload")) || mime.contains(QLatin1String("appimage"));
 }
 
+QString Desk::bundle(const QString &path)
+{
+    static const QHash<QString, QString> apps{{QStringLiteral("pages"), QStringLiteral("writer")}, {QStringLiteral("numbers"), QStringLiteral("sheet")}, {QStringLiteral("key"), QStringLiteral("slides")}};
+    const QFileInfo f(path);
+    const QString app = apps.value(f.suffix().toLower());
+    if (app.isEmpty() || !f.isDir()) return {};
+    for (const char *part : {"/Index.zip", "/index.xml", "/index.xml.gz", "/index.apxl", "/index.apxl.gz"})
+        if (QFileInfo::exists(path + QLatin1String(part))) return app;
+    return {};
+}
+
 void Desk::open(const QString &path)
 {
     const QFileInfo f(path);
@@ -500,7 +511,17 @@ void Desk::open(const QString &path)
     static const QStringList installers = {"exe", "msi", "deb", "rpm", "dmg", "flatpakref"};
     if (f.isFile() && installers.contains(f.suffix().toLower()))
         return app(QStringLiteral("store"), {path});
-    const QString mime = QMimeDatabase().mimeTypeForFile(f).name();
+    if (const QString own = bundle(path); !own.isEmpty())
+        return app(own, {path});
+    QString mime = QMimeDatabase().mimeTypeForFile(f).name();
+    // A .key is a presentation, and far more often what a server keeps secret.
+    if (f.isFile() && mime == QLatin1String("application/vnd.apple.keynote"))
+        if (QFile k(path); k.open(QIODevice::ReadOnly) && !k.read(2).startsWith("PK")) {
+            k.seek(0);
+            mime = QMimeDatabase().mimeTypeForData(k.read(4096)).name();
+            if (mime.startsWith(QLatin1String("text/")) || mime.contains(QLatin1String("pem")) || mime.contains(QLatin1String("pgp")))
+                return app(QStringLiteral("editor"), {path});
+        }
     // A disc in a file is opened like a disc.
     if (f.isFile() && (mime.contains(QLatin1String("cd-image")) || mime.contains(QLatin1String("iso9660")) || mime == QLatin1String("application/x-raw-disk-image")))
         return openDisc(path);

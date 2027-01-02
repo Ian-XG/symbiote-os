@@ -15,6 +15,8 @@ class Zip
 public:
     /** Returns why not, or nothing. */
     QString open(const QString &path);
+    /** The same of one that is in here already. */
+    QString take(const QByteArray &all);
     QStringList names() const { return m_at.keys(); }
     bool has(const QString &name) const { return m_at.contains(name.toLower()); }
     QByteArray file(const QString &name) const;

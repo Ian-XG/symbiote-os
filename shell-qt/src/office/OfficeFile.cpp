@@ -1,4 +1,5 @@
 #include "OfficeFile.h"
+#include "Iwa.h"
 #include "../Printers.h"
 #include "../apps/Drafts.h"
 
@@ -75,7 +76,7 @@ QString OfficeFile::load(const QString &path)
     const QFileInfo f(path);
     if (!f.exists())
         return QStringLiteral("There is no such file");
-    if (f.isDir())
+    if (f.isDir() && !Iwa::is(path))
         return QStringLiteral("That is a folder");
     if (!f.isReadable())
         return QStringLiteral("You are not allowed to read it");
