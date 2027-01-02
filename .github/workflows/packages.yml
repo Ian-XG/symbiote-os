@@ -219,7 +219,7 @@ jobs:
           curl -fsS http://127.0.0.1:11434/api/version
           as ollama pull gemma3:270m | tail -1
           curl -fsS http://127.0.0.1:11434/api/tags; echo
-          curl -fsS http://127.0.0.1:11434/api/show -d '{"model":"gemma3:270m"}' | head -c 1500; echo
+          curl -fsS http://127.0.0.1:11434/api/show -d '{"model":"gemma3:270m"}' -o /tmp/show; head -c 1500 /tmp/show; echo
           curl -fsS http://127.0.0.1:11434/api/generate -d '{"model":"gemma3:270m","prompt":"Say hello","stream":false}'; echo
           curl -fsS http://127.0.0.1:11434/api/ps; echo
           as ollama run gemma3:270m "Two plus two?" | grep .

@@ -323,7 +323,8 @@ QString Maps::get(const QString &title, int to)
     h.west = m_area.left(); h.south = m_area.top(); h.east = m_area.right(); h.north = m_area.bottom();
     m_start = qint64(h.data);
     m_size = m_start + qint64(sum);
-    if (double(m_size) * 1.1 + 300e6 > room()) return s("It does not fit on the disk");
+    // The list of its places takes up to a third more.
+    if (double(m_size) * 1.3 + 300e6 > room()) return s("It does not fit on the disk");
 
     QDir().mkpath(folder());
     QFile f(part());
@@ -459,7 +460,7 @@ QString Maps::take(const QString &file)
     auto f = std::make_shared<File>(file);
     if (!f->good()) return s("That is not a map that can be read here. They are files that end in .pmtiles, with streets and not pictures");
     const QFileInfo i(file);
-    if (i.size() * 1.1 + 300e6 > room()) return s("It does not fit on the disk");
+    if (double(i.size()) * 1.3 + 300e6 > room()) return s("It does not fit on the disk");
     if (const QString st = m_job.value(s("state")).toString(); st == u"coming" || st == u"checking") return s("One at a time: another is coming");
     if (!m_job.isEmpty()) return s("There is another that did not end. Go on with it or throw it away first");
     QDir().mkpath(folder());

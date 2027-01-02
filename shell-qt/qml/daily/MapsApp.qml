@@ -366,7 +366,7 @@ AppWindow {
                         width: parent.width
                         spacing: 10
                         Column {
-                            width: parent.width - 54
+                            width: parent.width - 66
                             spacing: 3
                             Words { text: "Look online" }
                             Small { width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.25; text: core.liveError || "What is not here is asked of build.protomaps.com, which can tell where you look" }
@@ -507,7 +507,7 @@ AppWindow {
                 x: 24; y: 24; width: parent.width - 48
                 spacing: 12
                 Text { text: "No maps here yet"; color: Theme.accent; font.family: Theme.face; font.pixelSize: 24; font.weight: Font.Thin }
-                Words { width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.35; color: Theme.textMuted; text: "Download the area where you live, and those where you go, while there is a connection: they then work without one. A city is some 15 to 100 MB. To choose, the map is looked at online, and build.protomaps.com is asked for the pieces you see." }
+                Words { width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.35; color: Theme.textMuted; text: "Download the area where you live, and those where you go, while there is a connection: they then work without one. A city takes from 15 to 250 MB, and a whole country such as Mexico or Spain about 3 GB. To choose, the map is looked at online, and build.protomaps.com is asked for the pieces you see." }
                 Row { spacing: 8
                       HudButton { text: "Look online"; variant: "solid"; onClicked: win.goOnline(true) }
                       HudButton { text: "From a file…"; onClicked: picking.pick({ title: "Choose a .pmtiles file", only: ["pmtiles"], folder: Desk.home, then: function (p) { win.bring(p) } }) } }

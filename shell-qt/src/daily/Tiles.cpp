@@ -353,7 +353,7 @@ bool decode(const QByteArray &d, Tile &out, bool words)
                         switch (keys[qsizetype(a)]) {
                         case Kind: x.kind = v.text; break;
                         case Detail: x.detail = v.text; break;
-                        case Name: x.name = QString::fromUtf8(v.text).left(120); break;
+                        case Name: x.name = QString::fromUtf8(v.text).left(120).remove(QChar::ReplacementCharacter); break;
                         case English: x.english = QString::fromUtf8(v.text).left(120); break;
                         case Ref: x.ref = QString::fromUtf8(v.text).left(12); break;
                         case From: x.from = qint8(std::clamp(v.number, 0.0, 30.0)); break;
