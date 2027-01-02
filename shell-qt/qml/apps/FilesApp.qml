@@ -251,7 +251,10 @@ AppWindow {
 
     // The password goes to the disk service and nowhere else.
     function unlock(device, name, why) {
-        win.ask({ title: "Unlock " + name, text: why || "It is encrypted.", field: "Password", secret: true,
+        var it = Desk.drives.find(function (d) { return d.device === device }) || {}
+        var whose = it.fs === "BitLocker" ? "It is locked with BitLocker: its password opens it, or the recovery key that Windows gave."
+                  : it.fs === "apfs" ? "It is locked as a Mac does it: the password there opens it." : "It is encrypted, and has a password of its own."
+        win.ask({ title: "Unlock " + name, text: why || whose, field: "Password", secret: true,
             buttons: [{ t: "Unlock", a: "yes", solid: true }],
             then: function (a, text) {
                 if (a === "") return ""
