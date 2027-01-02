@@ -1,0 +1,38 @@
+# Can the disk of a Mac be read with what is on the image?
+#
+# The kernel of the runner writes one in each of the two forms they have, and
+# Debian's own tools read them back, as somebody who is not the administrator.
+name: Mac disks
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mac.yml"
+      - "distro/check-mac.sh"
+      - "distro/config/includes.chroot/usr/local/bin/symbiote-mac"
+      - "distro/config/includes.chroot/etc/udev/rules.d/93-symbiote-mac.rules"
+  workflow_dispatch:
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the disks
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apfs-dkms apfsprogs hfsprogs linux-modules-extra-$(uname -r) linux-headers-$(uname -r) >/dev/null
+          sudo modprobe apfs; sudo modprobe hfsplus
+          mkdir -p disks at
+          truncate -s 300M disks/apfs.img; mkapfs -L "Macintosh HD - Data" disks/apfs.img
+          truncate -s 200M disks/hfsplus.img; mkfs.hfsplus -v "Macintosh HD" disks/hfsplus.img
+          for kind in apfs hfsplus; do
+            sudo mount -t $kind -o loop$([ $kind = apfs ] && echo ,readwrite) disks/$kind.img at
+            sudo bash distro/check-mac.sh fill at
+            sudo umount at
+          done
+      - name: Read them in Debian
+        run: |
+          docker run --rm --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined -v "$PWD:/w" -w /w debian:trixie bash distro/check-mac.sh read
