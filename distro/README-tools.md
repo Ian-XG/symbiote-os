@@ -70,7 +70,9 @@ shipping a launcher entry that fails when clicked.
 
 - **PentAI** — `0500-pentai.hook.chroot` clones it into a virtualenv at
   `/opt/pentai`.
-- **Ollama** — `0600-ollama.hook.chroot` installs the upstream binary and
-  prunes its CUDA/ROCm runners (~1.3 GB of GPU blobs). No model is shipped;
-  `ollama-setup` pulls one on first run, stating the sizes first. Without a
-  persistence partition a pulled model lives in RAM and is gone on reboot.
+- **Ollama** — `0600-ollama.hook.chroot` installs the upstream release in
+  `/opt/ollama`, checked against its sum, without the CUDA and ROCm runners: it
+  uses the processor, or the graphics card through Vulkan. Nothing runs until
+  `ollama` or the Models app is used, and then it is confined to the models'
+  folder. No model is shipped: Models downloads them and says how large each is.
+  Without a persistence partition they are in RAM and gone on reboot.

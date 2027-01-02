@@ -256,6 +256,7 @@ QtObject {
         { id: "camera",   glyph: "camera",   title: "Camera",       short: "Camera",   code: "CAM_48", kind: "app",  category: "", search: "webcam photo picture video film selfie" },
         { id: "movein",   glyph: "transit",  title: "Move in",      short: "Move in",  code: "MOV_49", kind: "app",  category: "", search: "windows migrate transfer import documents bookmarks onedrive old computer" },
         { id: "survival", glyph: "ring",     title: "Survival",     short: "Survival", code: "SOS_50", kind: "app",  category: "", search: "blackout power cut emergency offline guide first aid water kit morse sos library wikipedia medicine off grid cyberdeck" },
+        { id: "models",   glyph: "model",    title: "Models",       short: "Models",   code: "LLM_52", kind: "app",  category: "", search: "ai language model llm ollama gguf quantized local download llama qwen gemma mistral" },
         { id: "backup",   glyph: "backup",   title: "Backup",       short: "Backup",   code: "BAK_08", kind: "app",  category: "", search: "copy restore restic drive safe recover" },
         { id: "store",    glyph: "store",    title: "Store",        short: "Store",    code: "GET_09", kind: "app",  category: "", search: "install programs apps software download flathub flatpak discord spotify steam chrome games" },
         { id: "writer", glyph: "writer", title: "Writer", short: "Writer", code: "DOC_30", kind: "app", category: "", search: "word document letter docx office" },

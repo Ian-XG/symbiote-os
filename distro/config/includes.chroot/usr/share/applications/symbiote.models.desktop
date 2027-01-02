@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Models
+Comment=Language models to download and use on this computer
+Exec=symbiote-app models
+Icon=help-about
+Terminal=false
+Categories=Utility;
+Keywords=ai;llm;ollama;gguf;language model;
+StartupWMClass=symbiote.models

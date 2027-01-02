@@ -71,15 +71,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
         {"camera", {"symbiote-app", {"camera"}}},
         {"movein", {"symbiote-app", {"movein"}}},
         {"survival", {"symbiote-app", {"survival"}}},
-        /* Ollama has no interface of its own; the terminal client is the
-           interface. Listing the models first turns an empty prompt into
-           something you can act on. */
-        {"ollama",   {"foot", {"-T", "Local Models", "sh", "-c",
-                               "ollama list 2>/dev/null || echo 'ollama is not running — "
-                               "sudo systemctl start ollama'; echo; "
-                               "echo 'Pull a model:  ollama pull llama3.2'; "
-                               "echo 'Then talk to it:  ollama run llama3.2'; echo; "
-                               "exec ${SHELL:-sh}"}}},
+        {"models", {"symbiote-app", {"models"}}},
         /* PentAI asks for a provider and a key on first run, so it opens in a
            terminal that stays after it exits — otherwise the wizard would
            flash past and the window would vanish. */
@@ -100,7 +92,7 @@ AppLauncher::AppLauncher(QObject *parent) : QObject(parent)
              {"symbiote.pictures", "pictures"}, {"symbiote.monitor", "monitor"},
              {"symbiote.calculator", "calculator"}, {"symbiote.scan", "scan"}, {"symbiote.backup", "backup"}, {"symbiote.store", "store"},
              {"symbiote.writer", "writer"}, {"symbiote.sheet", "sheet"}, {"symbiote.slides", "slides"},
-             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}, {"symbiote.camera", "camera"}, {"symbiote.movein", "movein"}, {"symbiote.survival", "survival"}})
+             {"symbiote.clock", "clock"}, {"symbiote.notes", "notes"}, {"symbiote.calendar", "calendar"}, {"symbiote.player", "player"}, {"symbiote.reader", "reader"}, {"symbiote.archive", "archive"}, {"symbiote.fonts", "fonts"}, {"symbiote.disks", "disks"}, {"symbiote.camera", "camera"}, {"symbiote.movein", "movein"}, {"symbiote.survival", "survival"}, {"symbiote.models", "models"}})
         m_byWindow.insert(QString::fromLatin1(window), {{"id", QString::fromLatin1(id)}});
 
     m_ownWindows = m_byWindow;
@@ -682,14 +674,11 @@ void AppLauncher::scanCommandLineTools()
         {"aa-status",   "apparmor",     "Defense",             "shield",   "sudo aa-status 2>&1 | head -30", ""},
         {"cryptsetup",  "cryptsetup",   "Defense",             "shield",   "cryptsetup --help 2>&1 | head -30", ""},
         // ── local ai ──────────────────────────────────────────────────────────
-        /* PentAI and Ollama both install a .desktop entry from their hooks,
-           so they are already in the discovered list — but only if the hook
-           ran, which needs network at build time. Naming them here as well
-           means the launcher lists them even on an image where the entry did
-           not get written, and the de-duplication below drops whichever copy
-           the discovered list already has. */
+        /* PentAI installs a .desktop entry from its hook, which needs the
+           network while the image is built. Named here as well, it is listed
+           without one too; the de-duplication below drops the second. */
         {"pentai",      "pentai",       "Local AI",            "agent",    "pentai", ""},
-        {"ollama",      "ollama",       "Local AI",            "agent",    "ollama-setup", ""},
+        {"ollama",      "ollama",       "Local AI",            "agent",    "ollama --help; echo; ollama list", ""},
     };
 
     /* Everything the curated list already covers, so a tool does not appear

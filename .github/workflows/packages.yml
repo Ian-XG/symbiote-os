@@ -226,5 +226,13 @@ jobs:
           grep -iE "vulkan|library=|compute" "$XDG_RUNTIME_DIR/symbiote-models.log" | head
           curl -sN -m 20 http://127.0.0.1:11434/api/pull -d '{"model":"no-such-thing:1b"}'; echo
           curl -sN -m 6 http://127.0.0.1:11434/api/pull -d '{"model":"llama3.2:1b"}' | tail -3 || true
+          # From a file, as Models does with one from a stick
+          big=$(ls -S /home/who/.ollama/models/blobs/sha256-* | grep -v partial | head -5 | while read -r f; do [ "$(head -c4 "$f")" = GGUF ] && echo "$f" && break; done)
+          install -d -o who /home/who/stick; cp "$big" "/home/who/stick/a model.gguf"; chown who /home/who/stick/*
+          printf 'FROM "%s"\n' "/home/who/stick/a model.gguf" > /tmp/Modelfile; chmod 644 /tmp/Modelfile
+          as ollama create from-a-file -f /tmp/Modelfile | tail -1
+          as ollama list | grep from-a-file
+          ls -la /home/who/.ollama/models/blobs
           curl -fsS -X DELETE http://127.0.0.1:11434/api/delete -d '{"model":"gemma3:270m"}' -w '%{http_code}\n'
-          as symbiote-models stop; sleep 1; ! curl -s http://127.0.0.1:11434/
+          as symbiote-models stop; sleep 1
+          if curl -s http://127.0.0.1:11434/; then echo "still there"; exit 1; fi

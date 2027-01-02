@@ -5,7 +5,8 @@
 #   symbiote-models stop
 #   symbiote-models open NAME  talk to a model, in a terminal
 #
-# A model is a file made by strangers, so what reads it sees the folder of the
+# What came of a download that was cut is kept when it starts again: Models can
+# throw it away. A model is a file made by strangers, so what reads it sees the folder of the
 # models and nothing else of whoever asked.
 at=127.0.0.1:11434
 home=${OLLAMA_MODELS:-$HOME/.ollama/models}
@@ -33,7 +34,7 @@ if ! there; then
 	# A session of its own, so that all of it can be told to end.
 	setsid bwrap --unshare-all --share-net --clearenv --cap-drop ALL \
 		--setenv PATH /usr/bin --setenv LC_ALL C.UTF-8 --setenv HOME /home/models \
-		--setenv OLLAMA_HOST "$at" --setenv OLLAMA_MODELS /models --setenv OLLAMA_NO_CLOUD 1 \
+		--setenv OLLAMA_HOST "$at" --setenv OLLAMA_MODELS /models --setenv OLLAMA_NO_CLOUD 1 --setenv OLLAMA_NOPRUNE 1 \
 		--setenv OLLAMA_KEEP_ALIVE "${OLLAMA_KEEP_ALIVE:-5m}" --setenv OLLAMA_VULKAN "${OLLAMA_VULKAN:-1}" \
 		${OLLAMA_CONTEXT_LENGTH:+--setenv OLLAMA_CONTEXT_LENGTH "$OLLAMA_CONTEXT_LENGTH"} \
 		${https_proxy:+--setenv HTTPS_PROXY "$https_proxy"} \

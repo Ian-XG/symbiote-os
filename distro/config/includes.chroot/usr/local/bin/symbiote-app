@@ -14,6 +14,7 @@
 #   symbiote-app camera
 #   symbiote-app movein [FOLDER]...
 #   symbiote-app survival [PAGE]
+#   symbiote-app models
 #   symbiote-app store [INSTALLER]
 #   symbiote-app scan [TARGET]
 #   symbiote-app capture [PICTURE]
