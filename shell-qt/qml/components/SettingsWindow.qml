@@ -39,6 +39,7 @@ Item {
         { key: "TASKBAR",    label: "Taskbar",    glyph: "taskbar" },
         { key: "SCREENS",    label: "Screens",    glyph: "display", more: "monitor resolution scale rotate refresh hdmi" },
         { key: "SOUND", label: "Sound", glyph: "volume", more: "speaker headphones microphone volume audio output input" },
+        { key: "POWER",      label: "Power",      glyph: "power", more: "battery saver performance balanced sleep suspend lock screen off idle energy" },
         { key: "NETWORK",    label: "Network",    glyph: "wifi", first: true, more: "wi-fi internet hotspot ethernet password country" },
         { key: "BLUETOOTH",  label: "Bluetooth",  glyph: "bluetooth", more: "headphones mouse pair" },
         { key: "VPN",        label: "VPN",        glyph: "lock" },
@@ -54,6 +55,10 @@ Item {
         { key: "ABOUT",      label: "About",      glyph: "info" }
     ]
 
+    function minutes(list) {
+        return list.map(function (m) { return { v: String(m), t: m === 60 ? "1 hour" : m > 60 ? m / 60 + " hours" : m + " minutes" } })
+                   .concat([{ v: "0", t: "Never" }])
+    }
     /** Where a row starts. The ones marked `first` open a group: the look, the
         connections, the keys, the machine. */
     function rowTop(index) {
@@ -1404,6 +1409,86 @@ Item {
                         }
                     }
                 }
+            }
+
+            // POWER ────────────────────────────────────────────
+            Section {
+                key: "POWER"
+
+                SettingGroup {
+                    title: "Battery"
+                    visible: Power.present
+                    SettingRow {
+                        label: Power.percent + "%"
+                        hint: Power.onAc ? (Power.remaining ? Power.remaining + " to full" : Power.state === "full" ? "Full" : "Plugged in")
+                                         : Power.remaining ? "About " + Power.remaining + " left" : "On battery"
+                        separator: false
+                        BatteryGauge { percent: Power.percent; charging: Power.onAc; showLabel: false }
+                    }
+                }
+
+                SettingGroup {
+                    title: "How hard it works"
+                    SettingRow {
+                        label: "Mode"
+                        hint: !Modes.list.length ? "This computer has one way of working, and it is in it"
+                            : Modes.now === "power-saver" ? "Slower and quieter, and the battery lasts longer"
+                            : Modes.now === "performance" ? (Modes.held || "As fast as it can, with more heat and noise")
+                            : "Fast when it has to be, quiet when it does not"
+                        separator: false
+                        HudSegmented {
+                            visible: Modes.list.length > 0
+                            options: Modes.list
+                            current: Modes.now
+                            onPicked: function (v) { Modes.set(v) }
+                        }
+                    }
+                }
+
+                SettingGroup {
+                    title: "When nobody is there"
+                    note: "Not while something plays or is shown"
+                    SettingRow {
+                        label: "Lock after"
+                        HudDropdown {
+                            options: root.minutes([2, 5, 10, 15, 30, 60])
+                            current: String(Prefs.idleLock)
+                            onPicked: function (v) { Prefs.idleLock = parseInt(v); Modes.idleChanged() }
+                        }
+                    }
+                    SettingRow {
+                        label: "Turn the screen off after"
+                        separator: !Updates.live
+                        HudDropdown {
+                            options: root.minutes([2, 5, 10, 15, 30, 60])
+                            current: String(Prefs.idleScreen)
+                            onPicked: function (v) { Prefs.idleScreen = parseInt(v); Modes.idleChanged() }
+                        }
+                    }
+                    SettingRow {
+                        visible: !Updates.live && Power.present
+                        label: "Sleep after, on battery"
+                        HudDropdown {
+                            options: root.minutes([10, 15, 30, 60, 120])
+                            current: String(Prefs.sleepBattery)
+                            onPicked: function (v) { Prefs.sleepBattery = parseInt(v); Modes.idleChanged() }
+                        }
+                    }
+                    SettingRow {
+                        visible: !Updates.live
+                        label: Power.present ? "Sleep after, plugged in" : "Sleep after"
+                        separator: false
+                        HudDropdown {
+                            options: root.minutes([15, 30, 60, 120, 240])
+                            current: String(Prefs.sleepMains)
+                            onPicked: function (v) { Prefs.sleepMains = parseInt(v); Modes.idleChanged() }
+                        }
+                    }
+                }
+            }
+            Connections {
+                target: Modes
+                function onRefused(why) { root.told(why, true) }
             }
 
             // SYSTEM ───────────────────────────────────────────

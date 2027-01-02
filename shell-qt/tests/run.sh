@@ -39,8 +39,9 @@ want fonts "daily/Fonts" "daily/Fonts"
 want disks "daily/Disks" "daily/Disks"
 want camera "daily/Camera" "daily/Camera"
 want playing "Playing" "Playing"
+want modes "Modes" "Modes"
 want elsewhere "apps/Elsewhere" "apps/Elsewhere"
-names="files logic backup shop sheet paper slides reader archive fonts disks camera playing elsewhere"
+names="files logic backup shop sheet paper slides reader archive fonts disks camera playing modes elsewhere"
 
 object() { local o=${1//\//_}; echo "$work/${o%.cpp}.o"; }
 flags="-std=c++17 -fPIC -g1 -O1 -fsanitize=address,undefined -Wall -Wextra -I. -I$work -Isrc/office $(pkg-config --cflags Qt6Quick Qt6DBus gio-2.0)"
@@ -76,9 +77,10 @@ go() {   # name, arguments: in a home of its own
     fi
     # Taking a program out with its data asks the session's bus, and putting one
     # in asks the system's whether this person may: one stands in for both. Disks
-    # has made-up drives on it, and what is playing made-up players.
+    # has made-up drives on it, what is playing made-up players, and the modes a
+    # made-up daemon.
     local bus=()
-    [[ "$1" != shop && "$1" != disks && "$1" != playing ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
+    [[ "$1" != shop && "$1" != disks && "$1" != playing && "$1" != modes ]] || bus=(dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS exec "$@"' -)
     "${in[@]}" "${as[@]}" env -i PATH="$PATH" LANG=C.UTF-8 HOME="$home" TMPDIR="$home" QT_QPA_PLATFORM=offscreen SYMBIOTE_PDF_FILE="$work/symbiote-pdf.so" \
         ASAN_OPTIONS=detect_leaks=0 timeout 200 "${bus[@]}" "$work/$1" "${@:2}" > "$work/out/$1" 2>&1
 }

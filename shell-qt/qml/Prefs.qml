@@ -37,6 +37,10 @@ QtObject {
         dim        = Store.value("night/dim",            dim)
         nightFrom  = Store.value("night/from",           nightFrom)
         nightTo    = Store.value("night/to",             nightTo)
+        idleLock   = Store.value("power/lock",           idleLock)
+        idleScreen = Store.value("power/screen",         idleScreen)
+        sleepBattery = Store.value("power/sleepBattery", sleepBattery)
+        sleepMains = Store.value("power/sleepMains",     sleepMains)
 
         taskbarEdge = Store.value("layout/taskbarEdge", taskbarEdge)
         taskbarSize = Store.value("layout/taskbarSize", taskbarSize)
@@ -65,6 +69,10 @@ QtObject {
     onDimChanged:        if (loaded) Store.setValue("night/dim", dim)
     onNightFromChanged:  if (loaded) Store.setValue("night/from", nightFrom)
     onNightToChanged:    if (loaded) Store.setValue("night/to", nightTo)
+    onIdleLockChanged:     if (loaded) Store.setValue("power/lock", idleLock)
+    onIdleScreenChanged:   if (loaded) Store.setValue("power/screen", idleScreen)
+    onSleepBatteryChanged: if (loaded) Store.setValue("power/sleepBattery", sleepBattery)
+    onSleepMainsChanged:   if (loaded) Store.setValue("power/sleepMains", sleepMains)
     onDesktopIdsChanged: if (loaded) Store.setValue("layout/desktopIds", desktopIds.join(","))
     onTaskbarIdsChanged: if (loaded) Store.setValue("layout/taskbarIds", taskbarIds.join(","))
     onTaskbarEdgeChanged:   if (loaded) Store.setValue("layout/taskbarEdge", taskbarEdge)
@@ -98,6 +106,13 @@ QtObject {
     /** Minutes after midnight. Night may well run past it. */
     property int nightFrom: 20 * 60
     property int nightTo: 7 * 60
+
+    /* Minutes with nobody there; 0 is never. symbiote-idle reads them from the
+       same file, and has the same ones for when there is none. */
+    property int idleLock: 10
+    property int idleScreen: 15
+    property int sleepBattery: 30
+    property int sleepMains: 0
 
     function minuteOf(d) { return d.getHours() * 60 + d.getMinutes() }
     /** Kept by the desktop's clock. */

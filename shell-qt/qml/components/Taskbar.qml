@@ -67,6 +67,7 @@ Item {
     signal wifiRequested()
     signal powerRequested()
     signal mediaRequested()
+    signal batteryRequested()
     signal dropRequested()
     signal menuToggled()
 
@@ -626,6 +627,8 @@ Item {
                 percent: root.battery
                 charging: root.batteryCharging
                 present: root.batteryPresent
+                TapHandler { onTapped: root.batteryRequested() }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
 
             BarRule {}

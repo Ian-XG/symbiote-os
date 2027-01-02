@@ -45,6 +45,7 @@ public:
     }
 
     Q_INVOKABLE void powerOff() { run(QStringLiteral("poweroff")); }
+    Q_INVOKABLE void sleep()    { run(QStringLiteral("suspend")); }
     Q_INVOKABLE void restart()  { run(QStringLiteral("reboot")); }
     /* Ends the compositor, and everything on the screen with it. greetd is told
        that the session is over and shows the sign-in screen; on the live image,

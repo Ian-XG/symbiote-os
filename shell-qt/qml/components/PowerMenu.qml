@@ -94,6 +94,14 @@ Item {
                 text: "Lock screen"
                 onClicked: { root.dismissed(); PowerActions.lockScreen() }
             }
+            /* Nor does this, on a disk. A live system runs from a stick that may
+               be gone when it wakes, so there it is not offered. */
+            HudButton {
+                visible: !Updates.live
+                fill: true
+                text: "Sleep"
+                onClicked: { root.dismissed(); PowerActions.sleep() }
+            }
             HudButton {
                 fill: true; hold: true
                 text: "Log out"

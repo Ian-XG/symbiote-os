@@ -46,14 +46,20 @@ polkit.addRule(function (action, subject) {
     if (/^org\.freedesktop\.udisks2\.(filesystem-(mount|mount-other-seat|mount-system|unmount-others)|encrypted-(unlock|unlock-other-seat|unlock-system|lock-others)|eject-media|eject-media-other-seat|eject-media-system|power-off-drive|power-off-drive-other-seat|loop-setup|modify-device)$/.test(action.id))
         return polkit.Result.YES;
 
-    /* Shutdown and restart, for the power menu. Without these the only way
+    /* Shutdown, restart and sleep, for the power menu. Without these the only way
        off the machine is the button on the case. */
     if (action.id === "org.freedesktop.login1.power-off"
         || action.id === "org.freedesktop.login1.reboot"
+        || action.id === "org.freedesktop.login1.suspend"
+        || action.id === "org.freedesktop.login1.suspend-multiple-sessions"
         || action.id === "org.freedesktop.login1.power-off-multiple-sessions"
         || action.id === "org.freedesktop.login1.reboot-multiple-sessions") {
         return polkit.Result.YES;
     }
+
+    /* Saver, balanced or performance. */
+    if (action.id === "org.freedesktop.UPower.PowerProfiles.switch-profile")
+        return polkit.Result.YES;
 
     /* The clock's timezone.
      *

@@ -1363,6 +1363,7 @@ Window {
         onPowerRequested: win.powerOpen = !win.powerOpen
         powerOpen: win.powerOpen
         onMediaRequested: win.mediaOpen = !win.mediaOpen
+        onBatteryRequested: { settingsPanel.section = "POWER"; win.openSettings() }
         mediaOpen: win.mediaOpen
         onDropRequested: win.dropOpen = !win.dropOpen
         dropOpen: win.dropOpen

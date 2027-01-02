@@ -29,24 +29,58 @@ if [ "${1:-}" = --unless-watched ]; then
 fi
 U='symbiote-idle --unless-watched'
 
-# On the firmware's own screen (see symbiote-session) it only locks: what is put
-# out there does not come on again.
-if [ -n "$SYMBIOTE_BASIC" ]; then
-	exec swayidle -w timeout 600 "$U symbiote-lock" before-sleep 'symbiote-lock'
+# Settings → Power changed something: whoever started this starts it again, and
+# it is read anew.
+if [ "${1:-}" = --again ]; then
+	exec pkill -u "$(id -u)" -x swayidle
 fi
 
+# Whether it runs from its battery. A machine without one never does.
+on_battery() {
+	has=""
+	for p in "${SYMBIOTE_SUPPLY:-/sys/class/power_supply}"/*; do
+		case "$(cat "$p/type" 2>/dev/null)" in
+			Battery) [ "$(cat "$p/scope" 2>/dev/null)" = Device ] || has=yes ;;
+			*) [ "$(cat "$p/online" 2>/dev/null)" = 1 ] && return 1 ;;
+		esac
+	done
+	[ -n "$has" ]
+}
+if [ "${1:-}" = --sleep ]; then
+	if on_battery; then now=battery; else now=mains; fi
+	[ "$now" = "$2" ] || exit 0
+	exec systemctl suspend
+fi
+
+# What was chosen in Settings, in minutes; 0 is never.
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/Symbiote Shell/shell.conf"
+chosen() {
+	said=$(sed -n '/^\[power\]/,/^\[/s/^'"$1"'=\([0-9]\{1,3\}\)$/\1/p' "$CONF" 2>/dev/null | tail -n1)
+	echo "${said:-$2}"
+}
+lock=$(chosen lock 10)
+screen=$(chosen screen 15)
+battery=$(chosen sleepBattery 30)
+mains=$(chosen sleepMains 0)
+
+# A live system sleeps only when told to: it runs from a stick that may be gone
+# when it wakes, with everything since the start in memory.
+if grep -qw boot=live "${SYMBIOTE_CMDLINE:-/proc/cmdline}"; then
+	battery=0
+	mains=0
+fi
+# On the firmware's own screen (see symbiote-session) what is put out does not
+# come on again.
+[ -z "$SYMBIOTE_BASIC" ] || screen=0
+
+set -- -w
 if [ -n "$DIM" ]; then
-	exec swayidle -w \
-		timeout 300  "$U brightnessctl -s set 10%" \
-		     resume  'brightnessctl -r' \
-		timeout 600  "$U symbiote-lock" \
-		timeout 900  "$U wlopm --off '*'" \
-		     resume  'wlopm --on "*"' \
-		before-sleep 'symbiote-lock'
+	first=$lock
+	[ "$first" -gt 0 ] && { [ "$screen" -eq 0 ] || [ "$first" -le "$screen" ]; } || first=$screen
+	[ "$first" -eq 0 ] || set -- "$@" timeout $((first * 30)) "$U brightnessctl -s set 10%" resume 'brightnessctl -r'
 fi
-
-exec swayidle -w \
-	timeout 600  "$U symbiote-lock" \
-	timeout 900  "$U wlopm --off '*'" \
-	     resume  'wlopm --on "*"' \
-	before-sleep 'symbiote-lock'
+[ "$lock" -eq 0 ] || set -- "$@" timeout $((lock * 60)) "$U symbiote-lock"
+[ "$screen" -eq 0 ] || set -- "$@" timeout $((screen * 60)) "$U wlopm --off '*'" resume 'wlopm --on "*"'
+[ "$battery" -eq 0 ] || set -- "$@" timeout $((battery * 60)) "$U symbiote-idle --sleep battery"
+[ "$mains" -eq 0 ] || set -- "$@" timeout $((mains * 60)) "$U symbiote-idle --sleep mains"
+exec swayidle "$@" before-sleep 'symbiote-lock'
